@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light" data-accent="amiya">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eceffa">
+  <meta name="description" content="冻鱼的小站 · 个人书桌与技术博客">
+  <meta name="site-root" content="%BASE_URL%">
+  <title>冻鱼的小站 · 书桌</title>
+  <link rel="icon" type="image/svg+xml" href="./src/assets/favicon.svg">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8a1 1 0 0 1 1.5-.86l9.4 6.2a1 1 0 0 1 0 1.72l-9.4 6.2A1 1 0 0 1 8 18.2Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="2" height="14" rx="1"/><path d="m18 5-9 6.2a1 1 0 0 0 0 1.6L18 19a1 1 0 0 0 1.6-.8V5.8A1 1 0 0 0 18 5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="17" y="5" width="2" height="14" rx="1"/><path d="m6 5 9 6.2a1 1 0 0 1 0 1.6L6 19a1 1 0 0 1-1.6-.8V5.8A1 1 0 0 1 6 5"/></symbol>
+    <symbol id="i-sequence" viewBox="0 0 24 24"><path d="M11 5h9m-9 7h9m-9 7h9M4 5l2-1v6m-2 0h4m-4 5c0-2 4-2 4 0 0 1.5-4 2.5-4 5h4"/></symbol>
+    <symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4m4-4H7a4 4 0 0 0-4 4v1m4 11-4-4 4-4m-4 4h14a4 4 0 0 0 4-4v-1m-10-2 1-1v4"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="m18 3 3 3-3 3m0 6 3 3-3 3M3 6h2c3 0 4 2 7 6s4 6 7 6h2M3 18h2c3 0 4-2 7-6s4-6 7-6h2"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v4m11-5h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 15a9 9 0 0 1-11.7-11.7A9 9 0 1 0 20.8 15Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+    <symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6h12M4 12h12M4 18h8m5-6v7"/><circle cx="15.5" cy="19" r="2"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7m2.8-9.8a9 9 0 0 1 0 12.6"/></symbol>
+    <symbol id="i-volume-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm11 4-6 6m0-6 6 6"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.5 1.4-4.5-2.5-6-3m12 5v-3.8c0-1.1.1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.5 5.4 2.8 5.4 2.8a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.2c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+    <symbol id="i-douyin" viewBox="0 0 24 24"><path d="M14 4v10.2a3.8 3.8 0 1 1-3-3.7m3-6.5c.6 2.3 2.4 4 4.8 4.4"/></symbol>
+    <symbol id="i-xiaohongshu" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M7.5 10h9M7.5 14h5.5m3.2-1.2 1.3 1.2-1.3 1.2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 5a15 15 0 0 1 15 15M4 12a8 8 0 0 1 8 8"/><circle cx="5.5" cy="18.5" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  </svg>
+
+  <header class="top-bar" id="top-bar">
+    <div class="bar-left">
+      <button class="brand-btn" id="brand-home" type="button">
+        <i class="brand-crest" aria-hidden="true"></i>
+        <span>冻鱼的小站</span>
+      </button>
+      <nav class="space-nav" id="space-nav" aria-label="视图切换">
+        <i class="nav-slider" id="nav-slider" aria-hidden="true"></i>
+        <button class="nav-tab" type="button" data-space-nav="desk" aria-current="page">书桌</button>
+        <button class="nav-tab" type="button" data-space-nav="articles" aria-current="false">文章</button>
+        <button class="nav-tab" type="button" data-space-nav="projects" aria-current="false">项目</button>
+      </nav>
+    </div>
+
+    <div class="bar-music" id="bar-music" role="group" aria-label="塞壬唱片播放条">
+      <span class="bar-music-beacon" aria-hidden="true"></span>
+      <button class="bar-icon-btn" type="button" data-music-step="-1" aria-label="上一首"><svg class="icon"><use href="#i-prev"/></svg></button>
+      <button class="bar-icon-btn is-bar-play" type="button" data-music-play aria-label="播放音乐"><svg class="icon"><use href="#i-play"/></svg></button>
+      <button class="bar-icon-btn" type="button" data-music-step="1" aria-label="下一首"><svg class="icon"><use href="#i-next"/></svg></button>
+      <button class="bar-music-open" type="button" data-music-open title="打开播放器与歌单浮窗" aria-label="打开播放器与歌单浮窗">
+        <span class="bar-music-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="bar-music-title" id="bar-music-title"></span>
+        <span class="bar-music-lyric" id="bar-music-lyric" hidden></span>
+      </button>
+    </div>
+
+    <div class="bar-right">
+      <button class="bar-chip" id="bar-cmd-k" type="button" title="打开终端浮窗 (⌘K)" aria-label="打开终端浮窗">
+        <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><kbd>⌘K</kbd>
+      </button>
+      <button class="bar-clock" id="clock-trigger" type="button" aria-expanded="false" aria-controls="calendar-modal" title="打开桌面月历">
+        <time id="bar-time"></time><span class="bar-clock-sep" aria-hidden="true">·</span><span id="bar-date"></span>
+      </button>
+      <button class="bar-icon-btn bar-mode-btn" id="mode-toggle" type="button" aria-label="切换书桌明暗">
+        <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+    </div>
+    <div class="bar-progress" aria-hidden="true"></div>
+  </header>
+
+  <dialog class="calendar-modal" id="calendar-modal" aria-label="桌面月历"></dialog>
+
+  <main class="stage">
+    <section class="space space-desk is-active" id="space-desk" aria-label="个人书桌">
+      <div class="desk-surface" id="desk-surface">
+        <canvas class="desk-canvas" id="desk-canvas" aria-hidden="true"></canvas>
+        <div class="desk-mat-marks" aria-hidden="true">
+          <span class="mat-corner is-tl"></span>
+          <span class="mat-corner is-tr"></span>
+          <span class="mat-corner is-bl"></span>
+          <span class="mat-corner is-br"></span>
+          <span class="mat-label-tl">CLOSURE.DESK // 01</span>
+          <span class="mat-label-bl">RHODES ISLAND · WORKBENCH</span>
+          <span class="mat-ruler-left"></span>
+          <span class="mat-ruler-top"></span>
+        </div>
+        <svg class="desk-clue-strings" id="desk-clue-strings" aria-hidden="true"></svg>
+        <svg class="desk-clue-pins" id="desk-clue-pins" aria-hidden="true"></svg>
+
+        <div class="desk-island">
+          <div class="desk-col-left">
+            <div class="desk-left-upper">
+              <section class="social-board" id="desk-card-slot" aria-label="社媒与通讯频道"></section>
+
+              <div class="closure-window-wrap">
+                <!-- 卫戍协议双层幽灵叠加底窗与柔和霓虹光晕 -->
+                <div class="closure-halo-glow" aria-hidden="true"></div>
+                <div class="closure-ghost-back" aria-hidden="true"><span>CLOSURE</span></div>
+                <div class="closure-ghost-mid" aria-hidden="true"><span>CLOSURE // 02</span></div>
+
+                <!-- 窗外不规则可露希尔元素装饰（全部 pointer-events: none 不影响操作） -->
+                <div class="cw-deco-tag-tl" aria-hidden="true"><span>&gt;&gt; [ CLOSURE ]</span></div>
+
+                <div class="cw-deco-broadcast-tr" aria-hidden="true">
+                  <span class="cw-bc-air"><i></i>ON-AIR</span>
+                  <span class="cw-bc-fm">1.23 FM</span>
+                </div>
+
+                <svg class="cw-deco-spark-tr" viewBox="0 0 60 60" aria-hidden="true">
+                  <path d="M30 2 C31 21 39 29 58 30 C39 31 31 39 30 58 C29 39 21 31 2 30 C21 29 29 21 30 2 Z" fill="url(#cw-sp-grad-a)"/>
+                  <path d="M12 6 C12.5 11.5 14.5 13.5 20 14 C14.5 14.5 12.5 16.5 12 22 C11.5 16.5 9.5 14.5 4 14 C9.5 13.5 11.5 11.5 12 6 Z" fill="#1ed8cc"/>
+                  <defs>
+                    <linearGradient id="cw-sp-grad-a" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ff3e9d"/>
+                      <stop offset="55%" stop-color="#5460ef"/>
+                      <stop offset="100%" stop-color="#1ed8cc"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+
+                <div class="cw-deco-caution-l" aria-hidden="true">
+                  <span class="cw-caution-mark">▲</span>
+                  <span class="cw-caution-txt">CAUTION</span>
+                </div>
+
+                <svg class="cw-deco-cube-l" viewBox="0 0 56 56" aria-hidden="true">
+                  <!-- 卫戍协议标志性 3D XYZ 线框方块 -->
+                  <polygon points="28,12 42,20 42,36 28,44 14,36 14,20" fill="rgba(84,96,239,0.16)" stroke="#444fd8" stroke-width="1.6"/>
+                  <polyline points="14,20 28,28 42,20" fill="none" stroke="#444fd8" stroke-width="1.4"/>
+                  <line x1="28" y1="28" x2="28" y2="44" stroke="#444fd8" stroke-width="1.4"/>
+                  <line x1="28" y1="28" x2="28" y2="4" stroke="#1ed8cc" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="28" y1="28" x2="50" y2="39" stroke="#f5cc2e" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="28" y1="28" x2="7" y2="39" stroke="#ff3e9d" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="28" cy="4" r="2.2" fill="#1ed8cc"/>
+                  <circle cx="50" cy="39" r="2.2" fill="#f5cc2e"/>
+                  <circle cx="7" cy="39" r="2.2" fill="#ff3e9d"/>
+                </svg>
+
+                <div class="cw-deco-stamp-br" aria-hidden="true">
+                  <svg class="cw-deco-cursor" viewBox="0 0 24 24">
+                    <path d="M5 3 L19 13 L12.5 14.5 L15.5 21 L12.5 22 L9.5 15.5 L5 19 Z" fill="#1b213b" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="cw-stamp-pill">ZOOT // OS</span>
+                </div>
+
+                <svg class="cw-deco-spark-bl" viewBox="0 0 36 36" aria-hidden="true">
+                  <path d="M18 2 C19 13 23 17 34 18 C23 19 19 23 18 34 C17 23 13 19 2 18 C13 17 17 13 18 2 Z" fill="#ff3e9d"/>
+                </svg>
+
+                <article class="desk-terminal closure-window" id="desk-terminal" aria-label="交互终端">
+                  <header class="term-chrome closure-titlebar">
+                    <div class="closure-title-left">
+                      <img class="closure-win-icon" id="closure-win-icon" alt="" aria-hidden="true">
+                      <span class="closure-win-brand">CLOSURE</span>
+                      <span class="closure-win-sep" aria-hidden="true">//</span>
+                      <span class="term-title">felix@frozenf1sh.top</span>
+                    </div>
+                    <div class="closure-win-right">
+                      <div class="closure-win-btns">
+                        <button class="cw-btn is-min" type="button" id="term-min-btn" title="休眠 / 唤醒终端" aria-label="休眠或唤醒终端">−</button>
+                        <button class="cw-btn is-max" type="button" id="term-max-btn" title="放大至居中终端浮窗" aria-label="放大终端浮窗">□</button>
+                        <button class="cw-btn is-close" type="button" id="term-clear-btn" title="清屏（空屏再点恢复欢迎页）" aria-label="清空或重置终端">×</button>
+                      </div>
+                    </div>
+                  </header>
+                  <div class="closure-subbar" aria-hidden="true">
+                    <span class="closure-arrows">◂ ▸ ◉</span>
+                    <span class="closure-path">~/home/felix</span>
+                    <span class="closure-freq">RHODES // ⌘K</span>
+                  </div>
+                  <div class="term-body" id="desk-terminal-body"></div>
+                  <button class="term-sleep-veil" id="term-sleep-veil" type="button" hidden aria-label="唤醒终端">
+                    <span class="term-sleep-badge"><i></i>STANDBY // SLEEP</span>
+                    <strong class="term-sleep-title">CLOSURE TERMINAL</strong>
+                    <span class="term-sleep-hint">点击任意处或按 − 键唤醒终端</span>
+                  </button>
+                </article>
+              </div>
+            </div>
+
+            <section class="notes-stack" id="desk-notes-slot" aria-label="最近文章"></section>
+          </div>
+
+          <div class="desk-col-right">
+            <div class="desk-right-top">
+              <section class="github-card" id="desk-github-slot" aria-label="GitHub 提交热力图"></section>
+              <section class="tear-calendar" id="desk-calendar-slot" aria-label="今日日历"></section>
+            </div>
+            <div class="desk-right-mid">
+              <section class="sticky-note" id="desk-sticky-slot" aria-label="便利贴"></section>
+              <section class="cd-slot" id="desk-cd-slot" aria-label="塞壬唱片播放器"></section>
+            </div>
+            <div class="desk-right-bottom">
+              <section class="photo-stack" id="desk-photo-slot" aria-label="方舟相片叠"></section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="space space-articles" id="space-articles" aria-label="阅览室" inert>
+      <div class="reading-room">
+        <aside class="reading-archive" id="reading-archive" aria-label="文章归档"></aside>
+        <section class="reading-article" id="reading-article" aria-label="文章正文"></section>
+      </div>
+    </section>
+
+    <section class="space space-projects" id="space-projects" aria-label="项目与实验" inert></section>
+  </main>
+
+  <div class="closure-guide" id="closure-guide"></div>
+  <div class="space-transition" id="space-transition" aria-hidden="true"></div>
+  <dialog class="photo-lightbox" id="photo-lightbox" aria-label="画作大图预览"></dialog>
+  <dialog class="music-modal" id="music-modal" aria-label="塞壬唱片播放器与歌单"></dialog>
+  <dialog class="terminal-modal" id="terminal-modal" aria-label="居中放大终端浮窗"></dialog>
+  <audio id="player-audio" preload="none"></audio>
+  <!-- static-page -->
+</body>
+</html>
