@@ -57,13 +57,35 @@ test("书桌相片叠平滑消融、灯箱、近况便笺、GitHub 热力图与�
   await expect(page.locator("#space-projects")).toHaveClass(/is-active/);
   await expect(page.locator(".project-card")).toHaveCount(4);
 
+  // 筛选时固定货架高度不跳变，且每张商品卡统一为单枚可露希尔 GitHub 按钮
+  const trackHBefore = Math.round((await page.locator("#projects-grid").boundingBox()).height);
+  await expect(page.locator(".shop-card .shop-buy-btn")).toHaveCount(4);
   await page.locator('#projects-filters [data-status="wip"]').click();
   await expect(page.locator(".project-card")).toHaveCount(1);
+  expect(Math.round((await page.locator("#projects-grid").boundingBox()).height)).toBe(trackHBefore);
   await page.locator('#projects-filters [data-status=""]').click();
   await expect(page.locator(".project-card")).toHaveCount(4);
 
-  // 点击项目卡关联文章直达阅览室
-  await page.locator('.project-card .prj-post-link').first().click();
+  // 独立个人履历时间线（左新右旧：2026 — NOW 在最左侧）
+  await expect(page.locator("#tl-list .tl-node")).toHaveCount(4);
+  await expect(page.locator("#tl-list .tl-node").first()).toContainText("2026 — NOW");
+
+  // 点击商品卡直接在原位横向展开（推开相邻卡片），再点另一张卡切换展开，最后展开第一张跳关联笔记
+  const card2 = page.locator('.shop-card[data-project-id="desk-blog-backend"]');
+  const collapsedW = Math.round((await card2.boundingBox()).width);
+  await card2.locator(".shop-cover").click();
+  await expect(card2).toHaveClass(/is-expanded/);
+  await page.waitForTimeout(420);
+  expect(Math.round((await card2.boundingBox()).width)).toBeGreaterThan(collapsedW + 200);
+  // 再点一次收起
+  await card2.locator(".shop-cover").click();
+  await expect(card2).not.toHaveClass(/is-expanded/);
+
+  // 展开 Closure Desk 并点击抽屉内关联笔记直达阅览室
+  const card1 = page.locator('.shop-card[data-project-id="closure-desk"]');
+  await card1.locator(".shop-cover").click();
+  await expect(card1).toHaveClass(/is-expanded/);
+  await card1.locator(".prj-post-link").click();
   await expect(page).toHaveURL(/\/articles\/blog-as-desktop\/$/);
   await expect(page.locator("#space-articles")).toHaveClass(/is-active/);
 });

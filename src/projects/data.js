@@ -1,18 +1,24 @@
 /**
  * 项目展示数据契约（对齐后端 projects 表结构，后续直接由 ListProjects RPC 注入）。
- * 支持可选 coverUrl（Cloudflare R2 封面图），未配置时自动渲染卫戍工程蓝图纹饰。
+ * 优先渲染 coverUrl（Cloudflare R2 16:10 项目实景图/封面图）；未配置时渲染对应主题的定制橱窗插画。
  */
 export const projects = [
   {
     id: "closure-desk",
     slug: "closure-desk",
     code: "PRJ // 01",
+    badge: "★ PICK",
     name: "Closure Desk",
     tagline: "清透纸感书桌 × 可露希尔卫戍协议风个人博客",
-    description: "放弃千篇一律的列表博客与拟真 OS 外壳，用拍立得藏图叠、拟物 CD 盒、3D 微倾交互终端、线索墙连线、活页阅览室与可露希尔小跑拉幕转场重构个人数字书桌。",
+    description: "放弃千篇一律的列表博客与拟真 OS 外壳，用拍立得藏图叠、拟物 CD 盒、3D 微倾交互终端、后景线索网、活页阅览室与可露希尔小跑拉幕转场重构个人数字书桌。",
     status: "active",
     year: "2026",
     techStack: ["Vite", "Vanilla JS", "Shiki", "Playwright"],
+    specs: [
+      { label: "BUILD", value: "~140ms" },
+      { label: "SPACES", value: "3 维空间" },
+      { label: "RUNTIME", value: "零框架直出" },
+    ],
     repoUrl: "https://github.com/frozenf1sh/closure-desk",
     demoUrl: "https://frozenf1sh.top",
     relatedPostSlug: "blog-as-desktop",
@@ -24,12 +30,18 @@ export const projects = [
     id: "desk-blog-backend",
     slug: "desk-blog-backend",
     code: "PRJ // 02",
+    badge: "NEW",
     name: "Desk Blog · Go Service",
     tagline: "Go 模块化单体博客后端：Connect RPC + PostgreSQL + R2",
     description: "基于 Protobuf / Connect RPC 构建的单作者博客服务。文章采用草稿与发布快照双态乐观锁，媒体层支持 Cloudflare R2 私有暂存桶校验转存与 GitHub 贡献定时快照缓存。",
     status: "wip",
     year: "2026",
     techStack: ["Golang", "Connect RPC", "PostgreSQL", "Cloudflare R2"],
+    specs: [
+      { label: "PROTOCOL", value: "Connect RPC" },
+      { label: "STORAGE", value: "PG + R2" },
+      { label: "SYNC", value: "定时热力缓存" },
+    ],
     repoUrl: "https://github.com/frozenf1sh",
     demoUrl: "",
     relatedPostSlug: "browser-terminal",
@@ -41,12 +53,18 @@ export const projects = [
     id: "pod-lens",
     slug: "pod-lens",
     code: "PRJ // 03",
+    badge: "",
     name: "PodLens CLI",
     tagline: "面向云原生排障的轻量级 Kubernetes 终端观测面板",
     description: "聚焦 Pod 事件流、容器日志联动检索与快速资源画像，单二进制零外部依赖，适合在 SSH 会话里秒级定位线上异常。",
     status: "active",
     year: "2025",
     techStack: ["Golang", "Kubernetes", "Cloud Native", "TUI"],
+    specs: [
+      { label: "BINARY", value: "单文件零依赖" },
+      { label: "STREAM", value: "Watch 增量流" },
+      { label: "TARGET", value: "SSH 排障" },
+    ],
     repoUrl: "https://github.com/frozenf1sh",
     demoUrl: "",
     relatedPostSlug: "",
@@ -58,18 +76,66 @@ export const projects = [
     id: "tiny-raster",
     slug: "tiny-raster",
     code: "PRJ // 04",
+    badge: "",
     name: "TinyRaster",
     tagline: "用 Rust 从零实现的软件光栅化与 PBR 着色实验器",
     description: "完整实现透视矫正插值、切线空间法线贴图、Shadow Mapping 与简易延迟渲染管线，作为图形学与渲染管线底层原理的实战手记。",
     status: "archived",
     year: "2025",
     techStack: ["Rust", "Graphics", "Linear Algebra", "Shaders"],
+    specs: [
+      { label: "PIPELINE", value: "纯 CPU 软光栅" },
+      { label: "SHADING", value: "PBR + 阴影" },
+      { label: "LANG", value: "Safe Rust" },
+    ],
     repoUrl: "https://github.com/frozenf1sh",
     demoUrl: "",
     relatedPostSlug: "markdown-showcase",
     coverUrl: "",
     schematic: "graphics",
     featured: false,
+  },
+];
+
+/**
+ * 个人履历时间线（与项目橱窗方向一致：左新右旧；独立于项目，适合维护教育、实习与研发经历）。
+ */
+export const timeline = [
+  {
+    id: "tl-now",
+    period: "2026 — NOW",
+    tag: "现阶段",
+    title: "全栈研发与个人开源",
+    org: "独立项目 · Closure Desk",
+    summary: "持续打磨交互书桌、Go 服务与云原生工具",
+    tone: "current",
+  },
+  {
+    id: "tl-intern-2",
+    period: "2025.06 — 2025.12",
+    tag: "实习",
+    title: "后端研发实习生",
+    org: "云原生基础架构方向",
+    summary: "参与 Go 微服务、容器调度与可观测性建设",
+    tone: "pink",
+  },
+  {
+    id: "tl-intern-1",
+    period: "2024.07 — 2024.10",
+    tag: "实习",
+    title: "软件工程实习生",
+    org: "平台工程与研发效能",
+    summary: "负责核心接口重构、存储优化与自动化测试",
+    tone: "cyan",
+  },
+  {
+    id: "tl-edu",
+    period: "2022.09 — 2026.06",
+    tag: "教育",
+    title: "计算机科学与技术 · 本科",
+    org: "系统架构 / 图形学方向",
+    summary: "主修操作系统、计算机网络与渲染管线底层",
+    tone: "indigo",
   },
 ];
 
