@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"connectrpc.com/connect"
 	commonv1 "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/common/v1"
+	mediapb "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/media/v1"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
+	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -59,4 +62,12 @@ func mountedPublic(mux *http.ServeMux, path string, h http.Handler) {
 // adminOptions 给新管理服务添加默认写校验。
 func adminOptions(logger *slog.Logger, sessions *auth.Service, reads ...string) []connect.HandlerOption {
 	return append(resourceOptions(logger), connect.WithInterceptors(authorizeAdmin(sessions, reads...)))
+}
+
+// fileRef 返回仅由可见父资源确认的媒体路由。
+func fileRef(base *url.URL, id, kind string) *mediapb.FileRef {
+	if id == "" || kind == "" {
+		return nil
+	}
+	return &mediapb.FileRef{Id: id, Url: media.URL(base, id, false), ContentType: kind}
 }

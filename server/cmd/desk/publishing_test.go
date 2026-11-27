@@ -44,7 +44,7 @@ func TestPublishingHTTP(t *testing.T) {
 	}, pool, logger, provider.Client())
 	requireOK(t, err)
 	service := publishing.NewService(postgres.NewStore(pool), markdown.New(), key, nil)
-	app.Config.Handler = newHandler(pool, service, nil, sessions, site, logger)
+	app.Config.Handler = newHandler(pool, service, nil, sessions, site, key, logger)
 	app.StartTLS()
 	t.Cleanup(app.Close)
 	browser := testClient(t, app)

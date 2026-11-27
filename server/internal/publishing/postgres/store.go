@@ -151,6 +151,13 @@ func changeDraft(ctx context.Context, tx pgx.Tx, change publishing.Change) (publ
 		if post.LiveRevision != "" {
 			return publishing.EditorialPost{}, false, fmt.Errorf("%w：请先撤回文章", publishing.ErrPrecondition)
 		}
+		var referenced bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from projects where related_post_id=$1)`, id).Scan(&referenced); err != nil {
+			return publishing.EditorialPost{}, false, err
+		}
+		if referenced {
+			return publishing.EditorialPost{}, false, fmt.Errorf("%w：请先解除项目关联", publishing.ErrPrecondition)
+		}
 		if _, err := tx.Exec(ctx, `delete from post_drafts where post_id = $1`, id); err != nil {
 			return publishing.EditorialPost{}, false, err
 		}

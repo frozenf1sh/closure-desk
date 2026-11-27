@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	gallerypg "github.com/frozenf1sh/closure-desk/server/internal/gallery/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	projectpg "github.com/frozenf1sh/closure-desk/server/internal/portfolio/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing/markdown"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing/postgres"
@@ -105,7 +107,7 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 	service := publishing.NewService(postgres.NewStore(pool), markdown.New(), config.Auth.Key,
 		func(id string, private bool) string { return media.URL(config.Auth.SiteURL, id, private) })
 	server := &http.Server{
-		Addr: config.Listen, Handler: newHandler(pool, service, assets, sessions, config.Auth.SiteURL, logger),
+		Addr: config.Listen, Handler: newHandler(pool, service, assets, sessions, config.Auth.SiteURL, config.Auth.Key, logger),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute,
 	}
@@ -129,11 +131,13 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 }
 
 // newHandler 挂载公开页面、Connect、探针和启用时的认证入口。
-func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.Service, sessions *auth.Service, site *url.URL, logger *slog.Logger) http.Handler {
+func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.Service, sessions *auth.Service, site *url.URL, key []byte, logger *slog.Logger) http.Handler {
 	app := http.NewServeMux()
 	api := http.NewServeMux()
 	rpc.Mount(api, service, sessions, logger)
 	rpc.MountSite(api, siteService(pool), site.String(), sessions, logger)
+	rpc.MountPortfolio(api, projectpg.New(pool), timelineStore(pool), site, key, sessions, logger)
+	rpc.MountGallery(api, gallerypg.New(pool), site, key, sessions, logger)
 	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
 	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
 	web.Mount(app, service, site, logger)
