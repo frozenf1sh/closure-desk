@@ -12,6 +12,14 @@
 
 ## 本地开发
 
+一键启动本地全栈联调（自动拉起或复用本地 Docker PostgreSQL、自动执行迁移、启用本机回环 `DEV_ADMIN_AUTH=1`，并同时启动 Go 后端与 Vite 前端）：
+
+```sh
+./scripts/dev.sh
+```
+
+也可以按需单独运行前端检查或后端命令：
+
 ```sh
 pnpm -C web install --frozen-lockfile
 pnpm -C web dev      # 默认 http://127.0.0.1:4401/
@@ -23,7 +31,7 @@ pnpm -C web test:e2e # 生产构建 + Playwright 端到端测试
 
 ## 本地后端
 
-Go 模块化单体服务覆盖全部七组业务领域（`publishing`、`site`、`portfolio`、`gallery`、`music`、`activity`、`media`），提供公开/管理 Connect RPC、无 JavaScript 页面直达与 Vite 页面壳注入、Chroma 双主题代码高亮、四种自定义提示块、私有 R2 媒体交付、RSS、`/interests.json` 以及全站旧数据迁移工具。需要本地 PostgreSQL 数据库，下面的命令在仓库根目录运行。
+Go 模块化单体服务覆盖全部八组业务领域（`publishing`、`site`、`portfolio`、`gallery`、`friends`、`music`、`activity`、`media`），提供公开/管理 Connect RPC、无 JavaScript 页面直达与 Vite 页面壳注入、Chroma 双主题代码高亮、四种自定义提示块、私有 R2 媒体交付、RSS、`/interests.json` 以及全站旧数据迁移工具。需要本地 PostgreSQL 数据库，下面的命令在仓库根目录运行。
 
 ```sh
 mise install
