@@ -14,6 +14,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/frozenf1sh/closure-desk/server/internal/activity"
+	"github.com/frozenf1sh/closure-desk/server/internal/activity/github"
+	activitypg "github.com/frozenf1sh/closure-desk/server/internal/activity/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	gallerypg "github.com/frozenf1sh/closure-desk/server/internal/gallery/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
@@ -103,8 +106,15 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 	}
 	assets := mediaService(pool, objects, config.Auth.SiteURL, config.Auth.Key)
 	if assets != nil {
-		stopCleanup := startMediaCleanup(ctx, assets, logger)
+		stopCleanup := startWorker(ctx, "媒体清理", 45*time.Second, assets.CleanupBatch, logger)
 		defer stopCleanup()
+	}
+	if token := os.Getenv("DESK_GITHUB_TOKEN"); token != "" {
+		store, source := activitypg.New(pool), github.New(token)
+		stopSync := startWorker(ctx, "GitHub 同步", 30*time.Second, func(ctx context.Context) error {
+			return activity.SyncOne(ctx, store, source, time.Now())
+		}, logger)
+		defer stopSync()
 	}
 	service := publishing.NewService(postgres.NewStore(pool), markdown.New(), config.Auth.Key,
 		func(id string, private bool) string { return media.URL(config.Auth.SiteURL, id, private) })
@@ -141,6 +151,7 @@ func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.S
 	rpc.MountPortfolio(api, projectpg.New(pool), timelineStore(pool), site, key, sessions, logger)
 	rpc.MountGallery(api, gallerypg.New(pool), site, key, sessions, logger)
 	rpc.MountMusic(api, musicpg.New(pool), siren.New(), site, key, sessions, logger)
+	rpc.MountActivity(api, activitypg.New(pool), sessions, logger)
 	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
 	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
 	web.Mount(app, service, site, logger)

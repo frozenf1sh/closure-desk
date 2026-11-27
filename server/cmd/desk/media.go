@@ -51,8 +51,8 @@ func mediaService(pool *pgxpool.Pool, objects media.Objects, site *url.URL, key 
 	return media.NewService(mediapg.NewStore(pool), objects, site, key)
 }
 
-// startMediaCleanup 启动清理 worker，并返回等待其退出的关闭函数。
-func startMediaCleanup(ctx context.Context, service *media.Service, logger *slog.Logger) func() {
+// startWorker 轮询已持久化的后台任务，并在关闭时等待退出。
+func startWorker(ctx context.Context, name string, timeout time.Duration, work func(context.Context) error, logger *slog.Logger) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
@@ -60,11 +60,11 @@ func startMediaCleanup(ctx context.Context, service *media.Service, logger *slog
 		timer := time.NewTicker(time.Minute)
 		defer timer.Stop()
 		for ctx.Err() == nil {
-			batch, finish := context.WithTimeout(ctx, 45*time.Second)
-			err := service.CleanupBatch(batch)
+			batch, finish := context.WithTimeout(ctx, timeout)
+			err := work(batch)
 			finish()
 			if err != nil && ctx.Err() == nil {
-				logger.Warn("媒体清理批次部分失败", "error", err)
+				logger.Warn("后台任务失败", "worker", name, "error", err)
 			}
 			select {
 			case <-ctx.Done():
