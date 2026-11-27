@@ -12,7 +12,9 @@ enum ContactTarget {
 }
 
 message SocialLink {
-  string key = 1;
+  reserved 1;
+  reserved "key";
+
   string label = 2;
   string handle = 3;
   string icon = 4;

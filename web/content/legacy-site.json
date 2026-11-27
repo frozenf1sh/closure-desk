@@ -17,7 +17,6 @@
     "pod_status": "Running",
     "social_links": [
       {
-        "key": "github",
         "label": "GitHub",
         "handle": "@frozenf1sh",
         "icon": "github",
@@ -25,7 +24,6 @@
         "contact": 1
       },
       {
-        "key": "douyin",
         "label": "抖音",
         "handle": "Douyin",
         "icon": "douyin",
@@ -33,7 +31,6 @@
         "link_url": "https://v.douyin.com/BdPK1zZecMg"
       },
       {
-        "key": "xiaohongshu",
         "label": "小红书",
         "handle": "REDnote",
         "icon": "xiaohongshu",
@@ -41,7 +38,6 @@
         "link_url": "https://xhslink.cn/o/4Dj6V4mo4F8"
       },
       {
-        "key": "email",
         "label": "Email",
         "handle": "frozenfish233@outlook.com",
         "icon": "mail",
@@ -49,7 +45,6 @@
         "contact": 2
       },
       {
-        "key": "rss",
         "label": "RSS 订阅",
         "handle": "feed.xml",
         "icon": "rss",
@@ -155,7 +150,6 @@
   "timeline": {
     "entries": [
       {
-        "key": "tl-now",
         "organization": "独立项目 · Closure Desk",
         "period": "2026 — NOW",
         "tag": "现阶段",
@@ -164,7 +158,6 @@
         "tone": "current"
       },
       {
-        "key": "tl-intern-2",
         "organization": "云原生基础架构方向",
         "period": "2025.06 — 2025.12",
         "tag": "实习",
@@ -173,7 +166,6 @@
         "tone": "pink"
       },
       {
-        "key": "tl-intern-1",
         "organization": "平台工程与研发效能",
         "period": "2024.07 — 2024.10",
         "tag": "实习",
@@ -182,7 +174,6 @@
         "tone": "cyan"
       },
       {
-        "key": "tl-edu",
         "organization": "系统架构 / 图形学方向",
         "period": "2022.09 — 2026.06",
         "tag": "教育",
@@ -228,7 +219,6 @@
           "repo_url": "https://github.com/frozenf1sh/closure-desk",
           "demo_url": "https://frozenf1sh.top",
           "schematic": "desk",
-          "featured": true,
           "sort_order": 0
         }
       }
@@ -268,7 +258,6 @@
           "repo_url": "https://github.com/frozenf1sh",
           "demo_url": "",
           "schematic": "backend",
-          "featured": true,
           "sort_order": 1
         }
       }
@@ -308,7 +297,6 @@
           "repo_url": "https://github.com/frozenf1sh",
           "demo_url": "",
           "schematic": "k8s",
-          "featured": false,
           "sort_order": 2
         }
       }
@@ -348,7 +336,6 @@
           "repo_url": "https://github.com/frozenf1sh",
           "demo_url": "",
           "schematic": "graphics",
-          "featured": false,
           "sort_order": 3
         }
       }
@@ -359,7 +346,6 @@
       "key": "amiya-starlight",
       "file": "amiya-starlight.webp",
       "details": {
-        "title": "星海苍焰 · 阿米娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -367,7 +353,6 @@
         "characters": [
           "阿米娅"
         ],
-        "tone": "amiya",
         "focal_x": 50,
         "focal_y": 30,
         "sort_order": 0
@@ -377,7 +362,6 @@
       "key": "theresa-starlight",
       "file": "theresa-starlight.webp",
       "details": {
-        "title": "双翼星穹 · 特蕾西娅 & 阿米娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -386,7 +370,6 @@
           "特蕾西娅",
           "阿米娅"
         ],
-        "tone": "theresa",
         "focal_x": 50,
         "focal_y": 24,
         "sort_order": 1
@@ -396,7 +379,6 @@
       "key": "amiya-crown",
       "file": "amiya-crown.webp",
       "details": {
-        "title": "花海冠冕 · 医疗阿米娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -404,7 +386,6 @@
         "characters": [
           "阿米娅"
         ],
-        "tone": "amiya",
         "focal_x": 50,
         "focal_y": 22,
         "sort_order": 2
@@ -414,7 +395,6 @@
       "key": "theresa-babel",
       "file": "theresa-babel.webp",
       "details": {
-        "title": "巴别塔残响 · 特蕾西娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -422,7 +402,6 @@
         "characters": [
           "特蕾西娅"
         ],
-        "tone": "theresa",
         "focal_x": 50,
         "focal_y": 20,
         "sort_order": 3
@@ -432,7 +411,6 @@
       "key": "amiya-greenhouse",
       "file": "amiya-greenhouse.webp",
       "details": {
-        "title": "温室雏菊 · 阿米娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -440,7 +418,6 @@
         "characters": [
           "阿米娅"
         ],
-        "tone": "amiya",
         "focal_x": 50,
         "focal_y": 24,
         "sort_order": 4
@@ -450,7 +427,6 @@
       "key": "theresa-bouquet",
       "file": "theresa-bouquet.webp",
       "details": {
-        "title": "夜鸽蓝束 · 特蕾西娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -458,7 +434,6 @@
         "characters": [
           "特蕾西娅"
         ],
-        "tone": "theresa",
         "focal_x": 50,
         "focal_y": 28,
         "sort_order": 5
@@ -468,7 +443,6 @@
       "key": "theresa-ink",
       "file": "theresa-ink.webp",
       "details": {
-        "title": "文明的存续 · 特蕾西娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -476,7 +450,6 @@
         "characters": [
           "特蕾西娅"
         ],
-        "tone": "theresa",
         "focal_x": 50,
         "focal_y": 28,
         "sort_order": 6
@@ -486,7 +459,6 @@
       "key": "theresa-salon",
       "file": "theresa-salon.webp",
       "details": {
-        "title": "光影回廊 · 特蕾西娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -494,7 +466,6 @@
         "characters": [
           "特蕾西娅"
         ],
-        "tone": "theresa",
         "focal_x": 50,
         "focal_y": 24,
         "sort_order": 7
@@ -504,7 +475,6 @@
       "key": "amiya-garden",
       "file": "amiya-garden.webp",
       "details": {
-        "title": "晨光花束 · 阿米娅",
         "artist_name": "",
         "artist_url": "",
         "source_platform": "",
@@ -512,7 +482,6 @@
         "characters": [
           "阿米娅"
         ],
-        "tone": "amiya",
         "focal_x": 50,
         "focal_y": 20,
         "sort_order": 8
@@ -526,8 +495,7 @@
         "title": "Misty Memory (Day Version)",
         "source": {
           "monster_siren_cid": "048708"
-        },
-        "sort_order": 0
+        }
       }
     },
     {
@@ -536,8 +504,7 @@
         "title": "Radiant",
         "source": {
           "monster_siren_cid": "048738"
-        },
-        "sort_order": 1
+        }
       }
     },
     {
@@ -546,8 +513,7 @@
         "title": "Lullabye",
         "source": {
           "monster_siren_cid": "125014"
-        },
-        "sort_order": 2
+        }
       }
     },
     {
@@ -556,8 +522,7 @@
         "title": "Morning Dew",
         "source": {
           "monster_siren_cid": "232276"
-        },
-        "sort_order": 3
+        }
       }
     },
     {
@@ -566,8 +531,7 @@
         "title": "Misty Memory (Night Version)",
         "source": {
           "monster_siren_cid": "306816"
-        },
-        "sort_order": 4
+        }
       }
     },
     {
@@ -576,8 +540,7 @@
         "title": "Awaken",
         "source": {
           "monster_siren_cid": "461182"
-        },
-        "sort_order": 5
+        }
       }
     },
     {
@@ -586,8 +549,7 @@
         "title": "夏日远去之后",
         "source": {
           "monster_siren_cid": "779450"
-        },
-        "sort_order": 6
+        }
       }
     },
     {
@@ -596,8 +558,7 @@
         "title": "Control's Wishes",
         "source": {
           "monster_siren_cid": "880337"
-        },
-        "sort_order": 7
+        }
       }
     },
     {
@@ -606,8 +567,7 @@
         "title": "Magic Theorem",
         "source": {
           "monster_siren_cid": "880368"
-        },
-        "sort_order": 8
+        }
       }
     },
     {
@@ -616,8 +576,7 @@
         "title": "路标晃悠悠",
         "source": {
           "monster_siren_cid": "953937"
-        },
-        "sort_order": 9
+        }
       }
     },
     {
@@ -626,8 +585,7 @@
         "title": "Speed of Light (Instrumental)",
         "source": {
           "monster_siren_cid": "125012"
-        },
-        "sort_order": 10
+        }
       }
     },
     {
@@ -636,8 +594,7 @@
         "title": "夏日远去之后 (Instrumental)",
         "source": {
           "monster_siren_cid": "125039"
-        },
-        "sort_order": 11
+        }
       }
     },
     {
@@ -646,8 +603,7 @@
         "title": "Awaken (Instrumental)",
         "source": {
           "monster_siren_cid": "232299"
-        },
-        "sort_order": 12
+        }
       }
     },
     {
@@ -656,8 +612,7 @@
         "title": "Lullabye (Instrumental)",
         "source": {
           "monster_siren_cid": "514588"
-        },
-        "sort_order": 13
+        }
       }
     },
     {
@@ -666,8 +621,7 @@
         "title": "Morning Dew (Instrumental)",
         "source": {
           "monster_siren_cid": "779493"
-        },
-        "sort_order": 14
+        }
       }
     },
     {
@@ -676,8 +630,7 @@
         "title": "Misty Memory (Acoustic)",
         "source": {
           "monster_siren_cid": "880333"
-        },
-        "sort_order": 15
+        }
       }
     }
   ],

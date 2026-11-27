@@ -69,7 +69,7 @@ func TestWebPagesAndCompat(t *testing.T) {
 	_, err = portfolioAdmin.UpdateTimeline(ctx, writeRequest(&portfoliopb.UpdateTimelineRequest{
 		Mutation: mutation("1"),
 		Timeline: &portfoliopb.Timeline{
-			Entries: []*portfoliopb.TimelineEntry{{Key: "tl-now", Period: "2026 — NOW", Title: "研发", Organization: "Closure Desk", Tone: "current"}},
+			Entries: []*portfoliopb.TimelineEntry{{Period: "2026 — NOW", Title: "研发", Organization: "Closure Desk", Tone: "current"}},
 		},
 	}, api.origin, api.csrf))
 	requireOK(t, err)

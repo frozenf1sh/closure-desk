@@ -45,6 +45,8 @@ func replay(ctx context.Context, db rowReader, key publishing.ReceiptKey) (publi
 // Apply 认领回执、复查版本并提交内容变更。收到重放时返回原结果。
 func (s *Store) Apply(ctx context.Context, change publishing.Change) (publishing.EditorialPost, error) {
 	var result publishing.EditorialPost
+	var restoredSource string
+	var restoredAttachments []publishing.Attachment
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		key := change.Receipt
 		claimed, err := receipts.Claim(ctx, tx, key)
@@ -56,6 +58,12 @@ func (s *Store) Apply(ctx context.Context, change publishing.Change) (publishing
 			result, found, err = replay(ctx, tx, key)
 			if err == nil && !found {
 				return errors.New("写入回执在事务期间丢失")
+			}
+			if err == nil && change.Action == publishing.Discard && result.ID != "" {
+				if current, readErr := draftByID(ctx, tx, result.ID); readErr == nil {
+					restoredSource = current.Source
+					restoredAttachments = current.Attachments
+				}
 			}
 			return err
 		}
@@ -77,6 +85,10 @@ func (s *Store) Apply(ctx context.Context, change publishing.Change) (publishing
 				return err
 			}
 		}
+		if change.Action == publishing.Discard {
+			restoredSource = result.Source
+			restoredAttachments = result.Attachments
+		}
 		// 原稿由同摘要的创建或保存请求提供，回执无需长期保留原稿副本。
 		result.Source = ""
 		result.Attachments = nil
@@ -85,9 +97,15 @@ func (s *Store) Apply(ctx context.Context, change publishing.Change) (publishing
 		}
 		return receipts.Save(ctx, tx, key, result)
 	})
-	if err == nil && (change.Action == publishing.Create || change.Action == publishing.Save) {
-		result.Source = change.Source
-		result.Attachments = change.Attachments
+	if err == nil {
+		switch change.Action {
+		case publishing.Create, publishing.Save:
+			result.Source = change.Source
+			result.Attachments = change.Attachments
+		case publishing.Discard:
+			result.Source = restoredSource
+			result.Attachments = restoredAttachments
+		}
 	}
 	return result, err
 }
@@ -97,7 +115,8 @@ func create(ctx context.Context, tx pgx.Tx, change publishing.Change) (publishin
 	var id string
 	err := tx.QueryRow(ctx, `insert into posts (slug) values ($1) returning id::text`, change.Slug).Scan(&id)
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "posts_slug_key" {
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
+		(pgErr.ConstraintName == "posts_slug_key" || pgErr.ConstraintName == "posts_active_slug_key") {
 		return publishing.EditorialPost{}, publishing.ErrExists
 	}
 	if err != nil {
@@ -130,6 +149,7 @@ func changeDraft(ctx context.Context, tx pgx.Tx, change publishing.Change) (publ
 	if err != nil {
 		return publishing.EditorialPost{}, false, err
 	}
+	var restoredRevision string
 	switch change.Action {
 	case publishing.Save:
 		_, err = tx.Exec(ctx, `update post_drafts set title = $2, source_markdown = $3 where post_id = $1`,
@@ -147,6 +167,14 @@ func changeDraft(ctx context.Context, tx pgx.Tx, change publishing.Change) (publ
 			return post, false, nil
 		}
 		err = clearPublication(ctx, tx, id)
+	case publishing.Discard:
+		if post.LiveRevision == "" {
+			return publishing.EditorialPost{}, false, fmt.Errorf("%w：文章尚未发布，没有可恢复的线上版本", publishing.ErrPrecondition)
+		}
+		if post.LiveRevision == post.DraftRevision {
+			return post, false, nil
+		}
+		restoredRevision, err = restoreDraftFromPublished(ctx, tx, id)
 	case publishing.Delete:
 		if post.LiveRevision != "" {
 			return publishing.EditorialPost{}, false, fmt.Errorf("%w：请先撤回文章", publishing.ErrPrecondition)
@@ -172,16 +200,52 @@ func changeDraft(ctx context.Context, tx pgx.Tx, change publishing.Change) (publ
 	if err != nil {
 		return publishing.EditorialPost{}, false, err
 	}
-	_, err = tx.Exec(ctx, `
-		update posts set version = version + 1, updated_at = now(),
-			draft_revision = case when $2 then gen_random_uuid() else draft_revision end
-		where id = $1
-	`, id, change.Action == publishing.Save)
+	if restoredRevision != "" {
+		_, err = tx.Exec(ctx, `
+			update posts set version = version + 1, updated_at = now(), draft_revision = $2::uuid
+			where id = $1
+		`, id, restoredRevision)
+	} else {
+		_, err = tx.Exec(ctx, `
+			update posts set version = version + 1, updated_at = now(),
+				draft_revision = case when $2 then gen_random_uuid() else draft_revision end
+			where id = $1
+		`, id, change.Action == publishing.Save)
+	}
 	if err != nil {
 		return publishing.EditorialPost{}, false, err
 	}
 	result, err := draftByID(ctx, tx, id)
 	return result, err == nil, err
+}
+
+// restoreDraftFromPublished 用当前公开快照的标题、原稿和附件覆盖草稿，并返回对应源修订号。
+func restoreDraftFromPublished(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var snapshotID, sourceRevision, title, sourceMarkdown string
+	if err := tx.QueryRow(ctx, `
+		select s.id::text, s.source_revision::text, s.title, s.source_markdown
+		from published_posts l
+		join post_snapshots s on (s.post_id, s.id) = (l.post_id, l.snapshot_id)
+		where l.post_id = $1
+	`, id).Scan(&snapshotID, &sourceRevision, &title, &sourceMarkdown); err != nil {
+		return "", notFound(err)
+	}
+	if _, err := tx.Exec(ctx, `
+		update post_drafts set title = $2, source_markdown = $3 where post_id = $1
+	`, id, title, sourceMarkdown); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `delete from post_draft_attachments where post_id = $1`, id); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into post_draft_attachments (post_id, path, asset_id)
+		select post_id, path, asset_id from post_snapshot_attachments
+		where post_id = $1 and snapshot_id = $2::uuid
+	`, id, snapshotID); err != nil {
+		return "", err
+	}
+	return sourceRevision, nil
 }
 
 // publish 写入已渲染快照和公开索引键，回收被替换且不可再寻址的快照。

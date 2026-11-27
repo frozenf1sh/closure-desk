@@ -168,8 +168,8 @@ func (w *seedWriter) importMusic(ctx context.Context, b legacySite, playlistIDs 
 	tracks := map[string]string{}
 	for _, item := range b.Tracks {
 		id, err := ensureSeed(ctx, w.db, "track", item.Key, item.Spec, false, func(cmd edit.Command) (string, int64, error) {
-			value, err := w.music.CreateTrack(ctx, cmd, item.Spec)
-			return value.ID, value.Version, err
+			created, err := w.music.CreateTrack(ctx, cmd, item.Spec, "")
+			return created.Track.ID, created.Track.Version, err
 		}, func(id string) (int64, error) {
 			value, err := w.music.Track(ctx, id)
 			return value.Version, err

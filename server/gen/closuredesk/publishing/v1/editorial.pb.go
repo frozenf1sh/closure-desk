@@ -963,6 +963,102 @@ func (x *UnpublishPostResponse) GetPost() *EditorialSummary {
 	return nil
 }
 
+type DiscardPostDraftRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mutation      *v1.Mutation           `protobuf:"bytes,1,opt,name=mutation,proto3" json:"mutation,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardPostDraftRequest) Reset() {
+	*x = DiscardPostDraftRequest{}
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardPostDraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardPostDraftRequest) ProtoMessage() {}
+
+func (x *DiscardPostDraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardPostDraftRequest.ProtoReflect.Descriptor instead.
+func (*DiscardPostDraftRequest) Descriptor() ([]byte, []int) {
+	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *DiscardPostDraftRequest) GetMutation() *v1.Mutation {
+	if x != nil {
+		return x.Mutation
+	}
+	return nil
+}
+
+func (x *DiscardPostDraftRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DiscardPostDraftResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Post          *EditorialPost         `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardPostDraftResponse) Reset() {
+	*x = DiscardPostDraftResponse{}
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardPostDraftResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardPostDraftResponse) ProtoMessage() {}
+
+func (x *DiscardPostDraftResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardPostDraftResponse.ProtoReflect.Descriptor instead.
+func (*DiscardPostDraftResponse) Descriptor() ([]byte, []int) {
+	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *DiscardPostDraftResponse) GetPost() *EditorialPost {
+	if x != nil {
+		return x.Post
+	}
+	return nil
+}
+
 type DeletePostRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Mutation      *v1.Mutation           `protobuf:"bytes,1,opt,name=mutation,proto3" json:"mutation,omitempty"`
@@ -973,7 +1069,7 @@ type DeletePostRequest struct {
 
 func (x *DeletePostRequest) Reset() {
 	*x = DeletePostRequest{}
-	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[18]
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -985,7 +1081,7 @@ func (x *DeletePostRequest) String() string {
 func (*DeletePostRequest) ProtoMessage() {}
 
 func (x *DeletePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[18]
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -998,7 +1094,7 @@ func (x *DeletePostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePostRequest.ProtoReflect.Descriptor instead.
 func (*DeletePostRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{18}
+	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeletePostRequest) GetMutation() *v1.Mutation {
@@ -1023,7 +1119,7 @@ type DeletePostResponse struct {
 
 func (x *DeletePostResponse) Reset() {
 	*x = DeletePostResponse{}
-	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[19]
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1131,7 @@ func (x *DeletePostResponse) String() string {
 func (*DeletePostResponse) ProtoMessage() {}
 
 func (x *DeletePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[19]
+	mi := &file_closuredesk_publishing_v1_editorial_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1144,7 @@ func (x *DeletePostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePostResponse.ProtoReflect.Descriptor instead.
 func (*DeletePostResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{19}
+	return file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP(), []int{21}
 }
 
 var File_closuredesk_publishing_v1_editorial_proto protoreflect.FileDescriptor
@@ -1112,11 +1208,16 @@ const file_closuredesk_publishing_v1_editorial_proto_rawDesc = "" +
 	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"X\n" +
 	"\x15UnpublishPostResponse\x12?\n" +
-	"\x04post\x18\x01 \x01(\v2+.closuredesk.publishing.v1.EditorialSummaryR\x04post\"`\n" +
+	"\x04post\x18\x01 \x01(\v2+.closuredesk.publishing.v1.EditorialSummaryR\x04post\"f\n" +
+	"\x17DiscardPostDraftRequest\x12;\n" +
+	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"X\n" +
+	"\x18DiscardPostDraftResponse\x12<\n" +
+	"\x04post\x18\x01 \x01(\v2(.closuredesk.publishing.v1.EditorialPostR\x04post\"`\n" +
 	"\x11DeletePostRequest\x12;\n" +
 	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x14\n" +
-	"\x12DeletePostResponse2\xc7\a\n" +
+	"\x12DeletePostResponse2\xc4\b\n" +
 	"\x15EditorialAdminService\x12\x81\x01\n" +
 	"\x12ListEditorialPosts\x124.closuredesk.publishing.v1.ListEditorialPostsRequest\x1a5.closuredesk.publishing.v1.ListEditorialPostsResponse\x12{\n" +
 	"\x10GetEditorialPost\x122.closuredesk.publishing.v1.GetEditorialPostRequest\x1a3.closuredesk.publishing.v1.GetEditorialPostResponse\x12i\n" +
@@ -1125,7 +1226,8 @@ const file_closuredesk_publishing_v1_editorial_proto_rawDesc = "" +
 	"\x0fUpdatePostDraft\x121.closuredesk.publishing.v1.UpdatePostDraftRequest\x1a2.closuredesk.publishing.v1.UpdatePostDraftResponse\x12{\n" +
 	"\x10PreviewPostDraft\x122.closuredesk.publishing.v1.PreviewPostDraftRequest\x1a3.closuredesk.publishing.v1.PreviewPostDraftResponse\x12l\n" +
 	"\vPublishPost\x12-.closuredesk.publishing.v1.PublishPostRequest\x1a..closuredesk.publishing.v1.PublishPostResponse\x12r\n" +
-	"\rUnpublishPost\x12/.closuredesk.publishing.v1.UnpublishPostRequest\x1a0.closuredesk.publishing.v1.UnpublishPostResponse\x12i\n" +
+	"\rUnpublishPost\x12/.closuredesk.publishing.v1.UnpublishPostRequest\x1a0.closuredesk.publishing.v1.UnpublishPostResponse\x12{\n" +
+	"\x10DiscardPostDraft\x122.closuredesk.publishing.v1.DiscardPostDraftRequest\x1a3.closuredesk.publishing.v1.DiscardPostDraftResponse\x12i\n" +
 	"\n" +
 	"DeletePost\x12,.closuredesk.publishing.v1.DeletePostRequest\x1a-.closuredesk.publishing.v1.DeletePostResponseBVZTgithub.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1;publishingv1b\x06proto3"
 
@@ -1141,7 +1243,7 @@ func file_closuredesk_publishing_v1_editorial_proto_rawDescGZIP() []byte {
 	return file_closuredesk_publishing_v1_editorial_proto_rawDescData
 }
 
-var file_closuredesk_publishing_v1_editorial_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_closuredesk_publishing_v1_editorial_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_closuredesk_publishing_v1_editorial_proto_goTypes = []any{
 	(*Attachment)(nil),                 // 0: closuredesk.publishing.v1.Attachment
 	(*PostDraft)(nil),                  // 1: closuredesk.publishing.v1.PostDraft
@@ -1161,56 +1263,62 @@ var file_closuredesk_publishing_v1_editorial_proto_goTypes = []any{
 	(*PublishPostResponse)(nil),        // 15: closuredesk.publishing.v1.PublishPostResponse
 	(*UnpublishPostRequest)(nil),       // 16: closuredesk.publishing.v1.UnpublishPostRequest
 	(*UnpublishPostResponse)(nil),      // 17: closuredesk.publishing.v1.UnpublishPostResponse
-	(*DeletePostRequest)(nil),          // 18: closuredesk.publishing.v1.DeletePostRequest
-	(*DeletePostResponse)(nil),         // 19: closuredesk.publishing.v1.DeletePostResponse
-	(*PostLink)(nil),                   // 20: closuredesk.publishing.v1.PostLink
-	(*timestamppb.Timestamp)(nil),      // 21: google.protobuf.Timestamp
-	(*v1.PageRequest)(nil),             // 22: closuredesk.common.v1.PageRequest
-	(*v1.Mutation)(nil),                // 23: closuredesk.common.v1.Mutation
-	(*Heading)(nil),                    // 24: closuredesk.publishing.v1.Heading
+	(*DiscardPostDraftRequest)(nil),    // 18: closuredesk.publishing.v1.DiscardPostDraftRequest
+	(*DiscardPostDraftResponse)(nil),   // 19: closuredesk.publishing.v1.DiscardPostDraftResponse
+	(*DeletePostRequest)(nil),          // 20: closuredesk.publishing.v1.DeletePostRequest
+	(*DeletePostResponse)(nil),         // 21: closuredesk.publishing.v1.DeletePostResponse
+	(*PostLink)(nil),                   // 22: closuredesk.publishing.v1.PostLink
+	(*timestamppb.Timestamp)(nil),      // 23: google.protobuf.Timestamp
+	(*v1.PageRequest)(nil),             // 24: closuredesk.common.v1.PageRequest
+	(*v1.Mutation)(nil),                // 25: closuredesk.common.v1.Mutation
+	(*Heading)(nil),                    // 26: closuredesk.publishing.v1.Heading
 }
 var file_closuredesk_publishing_v1_editorial_proto_depIdxs = []int32{
 	0,  // 0: closuredesk.publishing.v1.PostDraft.attachments:type_name -> closuredesk.publishing.v1.Attachment
-	20, // 1: closuredesk.publishing.v1.EditorialSummary.draft_link:type_name -> closuredesk.publishing.v1.PostLink
-	21, // 2: closuredesk.publishing.v1.EditorialSummary.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 1: closuredesk.publishing.v1.EditorialSummary.draft_link:type_name -> closuredesk.publishing.v1.PostLink
+	23, // 2: closuredesk.publishing.v1.EditorialSummary.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: closuredesk.publishing.v1.EditorialPost.summary:type_name -> closuredesk.publishing.v1.EditorialSummary
 	1,  // 4: closuredesk.publishing.v1.EditorialPost.draft:type_name -> closuredesk.publishing.v1.PostDraft
-	22, // 5: closuredesk.publishing.v1.ListEditorialPostsRequest.page:type_name -> closuredesk.common.v1.PageRequest
+	24, // 5: closuredesk.publishing.v1.ListEditorialPostsRequest.page:type_name -> closuredesk.common.v1.PageRequest
 	2,  // 6: closuredesk.publishing.v1.ListEditorialPostsResponse.posts:type_name -> closuredesk.publishing.v1.EditorialSummary
 	3,  // 7: closuredesk.publishing.v1.GetEditorialPostResponse.post:type_name -> closuredesk.publishing.v1.EditorialPost
-	23, // 8: closuredesk.publishing.v1.CreatePostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	25, // 8: closuredesk.publishing.v1.CreatePostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
 	1,  // 9: closuredesk.publishing.v1.CreatePostRequest.draft:type_name -> closuredesk.publishing.v1.PostDraft
 	3,  // 10: closuredesk.publishing.v1.CreatePostResponse.post:type_name -> closuredesk.publishing.v1.EditorialPost
-	23, // 11: closuredesk.publishing.v1.UpdatePostDraftRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	25, // 11: closuredesk.publishing.v1.UpdatePostDraftRequest.mutation:type_name -> closuredesk.common.v1.Mutation
 	1,  // 12: closuredesk.publishing.v1.UpdatePostDraftRequest.draft:type_name -> closuredesk.publishing.v1.PostDraft
 	3,  // 13: closuredesk.publishing.v1.UpdatePostDraftResponse.post:type_name -> closuredesk.publishing.v1.EditorialPost
-	24, // 14: closuredesk.publishing.v1.PreviewPostDraftResponse.headings:type_name -> closuredesk.publishing.v1.Heading
-	23, // 15: closuredesk.publishing.v1.PublishPostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	26, // 14: closuredesk.publishing.v1.PreviewPostDraftResponse.headings:type_name -> closuredesk.publishing.v1.Heading
+	25, // 15: closuredesk.publishing.v1.PublishPostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
 	2,  // 16: closuredesk.publishing.v1.PublishPostResponse.post:type_name -> closuredesk.publishing.v1.EditorialSummary
-	23, // 17: closuredesk.publishing.v1.UnpublishPostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	25, // 17: closuredesk.publishing.v1.UnpublishPostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
 	2,  // 18: closuredesk.publishing.v1.UnpublishPostResponse.post:type_name -> closuredesk.publishing.v1.EditorialSummary
-	23, // 19: closuredesk.publishing.v1.DeletePostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	4,  // 20: closuredesk.publishing.v1.EditorialAdminService.ListEditorialPosts:input_type -> closuredesk.publishing.v1.ListEditorialPostsRequest
-	6,  // 21: closuredesk.publishing.v1.EditorialAdminService.GetEditorialPost:input_type -> closuredesk.publishing.v1.GetEditorialPostRequest
-	8,  // 22: closuredesk.publishing.v1.EditorialAdminService.CreatePost:input_type -> closuredesk.publishing.v1.CreatePostRequest
-	10, // 23: closuredesk.publishing.v1.EditorialAdminService.UpdatePostDraft:input_type -> closuredesk.publishing.v1.UpdatePostDraftRequest
-	12, // 24: closuredesk.publishing.v1.EditorialAdminService.PreviewPostDraft:input_type -> closuredesk.publishing.v1.PreviewPostDraftRequest
-	14, // 25: closuredesk.publishing.v1.EditorialAdminService.PublishPost:input_type -> closuredesk.publishing.v1.PublishPostRequest
-	16, // 26: closuredesk.publishing.v1.EditorialAdminService.UnpublishPost:input_type -> closuredesk.publishing.v1.UnpublishPostRequest
-	18, // 27: closuredesk.publishing.v1.EditorialAdminService.DeletePost:input_type -> closuredesk.publishing.v1.DeletePostRequest
-	5,  // 28: closuredesk.publishing.v1.EditorialAdminService.ListEditorialPosts:output_type -> closuredesk.publishing.v1.ListEditorialPostsResponse
-	7,  // 29: closuredesk.publishing.v1.EditorialAdminService.GetEditorialPost:output_type -> closuredesk.publishing.v1.GetEditorialPostResponse
-	9,  // 30: closuredesk.publishing.v1.EditorialAdminService.CreatePost:output_type -> closuredesk.publishing.v1.CreatePostResponse
-	11, // 31: closuredesk.publishing.v1.EditorialAdminService.UpdatePostDraft:output_type -> closuredesk.publishing.v1.UpdatePostDraftResponse
-	13, // 32: closuredesk.publishing.v1.EditorialAdminService.PreviewPostDraft:output_type -> closuredesk.publishing.v1.PreviewPostDraftResponse
-	15, // 33: closuredesk.publishing.v1.EditorialAdminService.PublishPost:output_type -> closuredesk.publishing.v1.PublishPostResponse
-	17, // 34: closuredesk.publishing.v1.EditorialAdminService.UnpublishPost:output_type -> closuredesk.publishing.v1.UnpublishPostResponse
-	19, // 35: closuredesk.publishing.v1.EditorialAdminService.DeletePost:output_type -> closuredesk.publishing.v1.DeletePostResponse
-	28, // [28:36] is the sub-list for method output_type
-	20, // [20:28] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	25, // 19: closuredesk.publishing.v1.DiscardPostDraftRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	3,  // 20: closuredesk.publishing.v1.DiscardPostDraftResponse.post:type_name -> closuredesk.publishing.v1.EditorialPost
+	25, // 21: closuredesk.publishing.v1.DeletePostRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	4,  // 22: closuredesk.publishing.v1.EditorialAdminService.ListEditorialPosts:input_type -> closuredesk.publishing.v1.ListEditorialPostsRequest
+	6,  // 23: closuredesk.publishing.v1.EditorialAdminService.GetEditorialPost:input_type -> closuredesk.publishing.v1.GetEditorialPostRequest
+	8,  // 24: closuredesk.publishing.v1.EditorialAdminService.CreatePost:input_type -> closuredesk.publishing.v1.CreatePostRequest
+	10, // 25: closuredesk.publishing.v1.EditorialAdminService.UpdatePostDraft:input_type -> closuredesk.publishing.v1.UpdatePostDraftRequest
+	12, // 26: closuredesk.publishing.v1.EditorialAdminService.PreviewPostDraft:input_type -> closuredesk.publishing.v1.PreviewPostDraftRequest
+	14, // 27: closuredesk.publishing.v1.EditorialAdminService.PublishPost:input_type -> closuredesk.publishing.v1.PublishPostRequest
+	16, // 28: closuredesk.publishing.v1.EditorialAdminService.UnpublishPost:input_type -> closuredesk.publishing.v1.UnpublishPostRequest
+	18, // 29: closuredesk.publishing.v1.EditorialAdminService.DiscardPostDraft:input_type -> closuredesk.publishing.v1.DiscardPostDraftRequest
+	20, // 30: closuredesk.publishing.v1.EditorialAdminService.DeletePost:input_type -> closuredesk.publishing.v1.DeletePostRequest
+	5,  // 31: closuredesk.publishing.v1.EditorialAdminService.ListEditorialPosts:output_type -> closuredesk.publishing.v1.ListEditorialPostsResponse
+	7,  // 32: closuredesk.publishing.v1.EditorialAdminService.GetEditorialPost:output_type -> closuredesk.publishing.v1.GetEditorialPostResponse
+	9,  // 33: closuredesk.publishing.v1.EditorialAdminService.CreatePost:output_type -> closuredesk.publishing.v1.CreatePostResponse
+	11, // 34: closuredesk.publishing.v1.EditorialAdminService.UpdatePostDraft:output_type -> closuredesk.publishing.v1.UpdatePostDraftResponse
+	13, // 35: closuredesk.publishing.v1.EditorialAdminService.PreviewPostDraft:output_type -> closuredesk.publishing.v1.PreviewPostDraftResponse
+	15, // 36: closuredesk.publishing.v1.EditorialAdminService.PublishPost:output_type -> closuredesk.publishing.v1.PublishPostResponse
+	17, // 37: closuredesk.publishing.v1.EditorialAdminService.UnpublishPost:output_type -> closuredesk.publishing.v1.UnpublishPostResponse
+	19, // 38: closuredesk.publishing.v1.EditorialAdminService.DiscardPostDraft:output_type -> closuredesk.publishing.v1.DiscardPostDraftResponse
+	21, // 39: closuredesk.publishing.v1.EditorialAdminService.DeletePost:output_type -> closuredesk.publishing.v1.DeletePostResponse
+	31, // [31:40] is the sub-list for method output_type
+	22, // [22:31] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_closuredesk_publishing_v1_editorial_proto_init() }
@@ -1225,7 +1333,7 @@ func file_closuredesk_publishing_v1_editorial_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_closuredesk_publishing_v1_editorial_proto_rawDesc), len(file_closuredesk_publishing_v1_editorial_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

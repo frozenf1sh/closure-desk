@@ -8,13 +8,14 @@ import "closuredesk/media/v1/media.proto";
 option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/gallery/v1;galleryv1";
 
 message ArtworkDetails {
-  string title = 1;
+  reserved 1, 7;
+  reserved "title", "tone";
+
   string artist_name = 2;
   string artist_url = 3;
   string source_platform = 4;
   string source_url = 5;
   repeated string characters = 6;
-  string tone = 7;
   // Percentage in [0,100]. Absent means use the existing 50/25 defaults.
   optional uint32 focal_x = 8;
   optional uint32 focal_y = 9;

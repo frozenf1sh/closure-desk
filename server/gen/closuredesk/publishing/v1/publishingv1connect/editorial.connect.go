@@ -54,6 +54,9 @@ const (
 	// EditorialAdminServiceUnpublishPostProcedure is the fully-qualified name of the
 	// EditorialAdminService's UnpublishPost RPC.
 	EditorialAdminServiceUnpublishPostProcedure = "/closuredesk.publishing.v1.EditorialAdminService/UnpublishPost"
+	// EditorialAdminServiceDiscardPostDraftProcedure is the fully-qualified name of the
+	// EditorialAdminService's DiscardPostDraft RPC.
+	EditorialAdminServiceDiscardPostDraftProcedure = "/closuredesk.publishing.v1.EditorialAdminService/DiscardPostDraft"
 	// EditorialAdminServiceDeletePostProcedure is the fully-qualified name of the
 	// EditorialAdminService's DeletePost RPC.
 	EditorialAdminServiceDeletePostProcedure = "/closuredesk.publishing.v1.EditorialAdminService/DeletePost"
@@ -69,6 +72,7 @@ type EditorialAdminServiceClient interface {
 	PreviewPostDraft(context.Context, *connect.Request[v1.PreviewPostDraftRequest]) (*connect.Response[v1.PreviewPostDraftResponse], error)
 	PublishPost(context.Context, *connect.Request[v1.PublishPostRequest]) (*connect.Response[v1.PublishPostResponse], error)
 	UnpublishPost(context.Context, *connect.Request[v1.UnpublishPostRequest]) (*connect.Response[v1.UnpublishPostResponse], error)
+	DiscardPostDraft(context.Context, *connect.Request[v1.DiscardPostDraftRequest]) (*connect.Response[v1.DiscardPostDraftResponse], error)
 	DeletePost(context.Context, *connect.Request[v1.DeletePostRequest]) (*connect.Response[v1.DeletePostResponse], error)
 }
 
@@ -126,6 +130,12 @@ func NewEditorialAdminServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(editorialAdminServiceMethods.ByName("UnpublishPost")),
 			connect.WithClientOptions(opts...),
 		),
+		discardPostDraft: connect.NewClient[v1.DiscardPostDraftRequest, v1.DiscardPostDraftResponse](
+			httpClient,
+			baseURL+EditorialAdminServiceDiscardPostDraftProcedure,
+			connect.WithSchema(editorialAdminServiceMethods.ByName("DiscardPostDraft")),
+			connect.WithClientOptions(opts...),
+		),
 		deletePost: connect.NewClient[v1.DeletePostRequest, v1.DeletePostResponse](
 			httpClient,
 			baseURL+EditorialAdminServiceDeletePostProcedure,
@@ -144,6 +154,7 @@ type editorialAdminServiceClient struct {
 	previewPostDraft   *connect.Client[v1.PreviewPostDraftRequest, v1.PreviewPostDraftResponse]
 	publishPost        *connect.Client[v1.PublishPostRequest, v1.PublishPostResponse]
 	unpublishPost      *connect.Client[v1.UnpublishPostRequest, v1.UnpublishPostResponse]
+	discardPostDraft   *connect.Client[v1.DiscardPostDraftRequest, v1.DiscardPostDraftResponse]
 	deletePost         *connect.Client[v1.DeletePostRequest, v1.DeletePostResponse]
 }
 
@@ -182,6 +193,11 @@ func (c *editorialAdminServiceClient) UnpublishPost(ctx context.Context, req *co
 	return c.unpublishPost.CallUnary(ctx, req)
 }
 
+// DiscardPostDraft calls closuredesk.publishing.v1.EditorialAdminService.DiscardPostDraft.
+func (c *editorialAdminServiceClient) DiscardPostDraft(ctx context.Context, req *connect.Request[v1.DiscardPostDraftRequest]) (*connect.Response[v1.DiscardPostDraftResponse], error) {
+	return c.discardPostDraft.CallUnary(ctx, req)
+}
+
 // DeletePost calls closuredesk.publishing.v1.EditorialAdminService.DeletePost.
 func (c *editorialAdminServiceClient) DeletePost(ctx context.Context, req *connect.Request[v1.DeletePostRequest]) (*connect.Response[v1.DeletePostResponse], error) {
 	return c.deletePost.CallUnary(ctx, req)
@@ -197,6 +213,7 @@ type EditorialAdminServiceHandler interface {
 	PreviewPostDraft(context.Context, *connect.Request[v1.PreviewPostDraftRequest]) (*connect.Response[v1.PreviewPostDraftResponse], error)
 	PublishPost(context.Context, *connect.Request[v1.PublishPostRequest]) (*connect.Response[v1.PublishPostResponse], error)
 	UnpublishPost(context.Context, *connect.Request[v1.UnpublishPostRequest]) (*connect.Response[v1.UnpublishPostResponse], error)
+	DiscardPostDraft(context.Context, *connect.Request[v1.DiscardPostDraftRequest]) (*connect.Response[v1.DiscardPostDraftResponse], error)
 	DeletePost(context.Context, *connect.Request[v1.DeletePostRequest]) (*connect.Response[v1.DeletePostResponse], error)
 }
 
@@ -249,6 +266,12 @@ func NewEditorialAdminServiceHandler(svc EditorialAdminServiceHandler, opts ...c
 		connect.WithSchema(editorialAdminServiceMethods.ByName("UnpublishPost")),
 		connect.WithHandlerOptions(opts...),
 	)
+	editorialAdminServiceDiscardPostDraftHandler := connect.NewUnaryHandler(
+		EditorialAdminServiceDiscardPostDraftProcedure,
+		svc.DiscardPostDraft,
+		connect.WithSchema(editorialAdminServiceMethods.ByName("DiscardPostDraft")),
+		connect.WithHandlerOptions(opts...),
+	)
 	editorialAdminServiceDeletePostHandler := connect.NewUnaryHandler(
 		EditorialAdminServiceDeletePostProcedure,
 		svc.DeletePost,
@@ -271,6 +294,8 @@ func NewEditorialAdminServiceHandler(svc EditorialAdminServiceHandler, opts ...c
 			editorialAdminServicePublishPostHandler.ServeHTTP(w, r)
 		case EditorialAdminServiceUnpublishPostProcedure:
 			editorialAdminServiceUnpublishPostHandler.ServeHTTP(w, r)
+		case EditorialAdminServiceDiscardPostDraftProcedure:
+			editorialAdminServiceDiscardPostDraftHandler.ServeHTTP(w, r)
 		case EditorialAdminServiceDeletePostProcedure:
 			editorialAdminServiceDeletePostHandler.ServeHTTP(w, r)
 		default:
@@ -308,6 +333,10 @@ func (UnimplementedEditorialAdminServiceHandler) PublishPost(context.Context, *c
 
 func (UnimplementedEditorialAdminServiceHandler) UnpublishPost(context.Context, *connect.Request[v1.UnpublishPostRequest]) (*connect.Response[v1.UnpublishPostResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.publishing.v1.EditorialAdminService.UnpublishPost is not implemented"))
+}
+
+func (UnimplementedEditorialAdminServiceHandler) DiscardPostDraft(context.Context, *connect.Request[v1.DiscardPostDraftRequest]) (*connect.Response[v1.DiscardPostDraftResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.publishing.v1.EditorialAdminService.DiscardPostDraft is not implemented"))
 }
 
 func (UnimplementedEditorialAdminServiceHandler) DeletePost(context.Context, *connect.Request[v1.DeletePostRequest]) (*connect.Response[v1.DeletePostResponse], error) {

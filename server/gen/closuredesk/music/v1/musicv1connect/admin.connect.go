@@ -36,6 +36,9 @@ const (
 	// MusicAdminServiceGetManagedTrackProcedure is the fully-qualified name of the MusicAdminService's
 	// GetManagedTrack RPC.
 	MusicAdminServiceGetManagedTrackProcedure = "/closuredesk.music.v1.MusicAdminService/GetManagedTrack"
+	// MusicAdminServiceLookupSirenTrackProcedure is the fully-qualified name of the MusicAdminService's
+	// LookupSirenTrack RPC.
+	MusicAdminServiceLookupSirenTrackProcedure = "/closuredesk.music.v1.MusicAdminService/LookupSirenTrack"
 	// MusicAdminServiceCreateTrackProcedure is the fully-qualified name of the MusicAdminService's
 	// CreateTrack RPC.
 	MusicAdminServiceCreateTrackProcedure = "/closuredesk.music.v1.MusicAdminService/CreateTrack"
@@ -59,6 +62,7 @@ const (
 // MusicAdminServiceClient is a client for the closuredesk.music.v1.MusicAdminService service.
 type MusicAdminServiceClient interface {
 	GetManagedTrack(context.Context, *connect.Request[v1.GetManagedTrackRequest]) (*connect.Response[v1.GetManagedTrackResponse], error)
+	LookupSirenTrack(context.Context, *connect.Request[v1.LookupSirenTrackRequest]) (*connect.Response[v1.LookupSirenTrackResponse], error)
 	CreateTrack(context.Context, *connect.Request[v1.CreateTrackRequest]) (*connect.Response[v1.CreateTrackResponse], error)
 	UpdateTrack(context.Context, *connect.Request[v1.UpdateTrackRequest]) (*connect.Response[v1.UpdateTrackResponse], error)
 	DeleteTrack(context.Context, *connect.Request[v1.DeleteTrackRequest]) (*connect.Response[v1.DeleteTrackResponse], error)
@@ -82,6 +86,12 @@ func NewMusicAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+MusicAdminServiceGetManagedTrackProcedure,
 			connect.WithSchema(musicAdminServiceMethods.ByName("GetManagedTrack")),
+			connect.WithClientOptions(opts...),
+		),
+		lookupSirenTrack: connect.NewClient[v1.LookupSirenTrackRequest, v1.LookupSirenTrackResponse](
+			httpClient,
+			baseURL+MusicAdminServiceLookupSirenTrackProcedure,
+			connect.WithSchema(musicAdminServiceMethods.ByName("LookupSirenTrack")),
 			connect.WithClientOptions(opts...),
 		),
 		createTrack: connect.NewClient[v1.CreateTrackRequest, v1.CreateTrackResponse](
@@ -125,18 +135,24 @@ func NewMusicAdminServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // musicAdminServiceClient implements MusicAdminServiceClient.
 type musicAdminServiceClient struct {
-	getManagedTrack *connect.Client[v1.GetManagedTrackRequest, v1.GetManagedTrackResponse]
-	createTrack     *connect.Client[v1.CreateTrackRequest, v1.CreateTrackResponse]
-	updateTrack     *connect.Client[v1.UpdateTrackRequest, v1.UpdateTrackResponse]
-	deleteTrack     *connect.Client[v1.DeleteTrackRequest, v1.DeleteTrackResponse]
-	createPlaylist  *connect.Client[v1.CreatePlaylistRequest, v1.CreatePlaylistResponse]
-	updatePlaylist  *connect.Client[v1.UpdatePlaylistRequest, v1.UpdatePlaylistResponse]
-	deletePlaylist  *connect.Client[v1.DeletePlaylistRequest, v1.DeletePlaylistResponse]
+	getManagedTrack  *connect.Client[v1.GetManagedTrackRequest, v1.GetManagedTrackResponse]
+	lookupSirenTrack *connect.Client[v1.LookupSirenTrackRequest, v1.LookupSirenTrackResponse]
+	createTrack      *connect.Client[v1.CreateTrackRequest, v1.CreateTrackResponse]
+	updateTrack      *connect.Client[v1.UpdateTrackRequest, v1.UpdateTrackResponse]
+	deleteTrack      *connect.Client[v1.DeleteTrackRequest, v1.DeleteTrackResponse]
+	createPlaylist   *connect.Client[v1.CreatePlaylistRequest, v1.CreatePlaylistResponse]
+	updatePlaylist   *connect.Client[v1.UpdatePlaylistRequest, v1.UpdatePlaylistResponse]
+	deletePlaylist   *connect.Client[v1.DeletePlaylistRequest, v1.DeletePlaylistResponse]
 }
 
 // GetManagedTrack calls closuredesk.music.v1.MusicAdminService.GetManagedTrack.
 func (c *musicAdminServiceClient) GetManagedTrack(ctx context.Context, req *connect.Request[v1.GetManagedTrackRequest]) (*connect.Response[v1.GetManagedTrackResponse], error) {
 	return c.getManagedTrack.CallUnary(ctx, req)
+}
+
+// LookupSirenTrack calls closuredesk.music.v1.MusicAdminService.LookupSirenTrack.
+func (c *musicAdminServiceClient) LookupSirenTrack(ctx context.Context, req *connect.Request[v1.LookupSirenTrackRequest]) (*connect.Response[v1.LookupSirenTrackResponse], error) {
+	return c.lookupSirenTrack.CallUnary(ctx, req)
 }
 
 // CreateTrack calls closuredesk.music.v1.MusicAdminService.CreateTrack.
@@ -173,6 +189,7 @@ func (c *musicAdminServiceClient) DeletePlaylist(ctx context.Context, req *conne
 // service.
 type MusicAdminServiceHandler interface {
 	GetManagedTrack(context.Context, *connect.Request[v1.GetManagedTrackRequest]) (*connect.Response[v1.GetManagedTrackResponse], error)
+	LookupSirenTrack(context.Context, *connect.Request[v1.LookupSirenTrackRequest]) (*connect.Response[v1.LookupSirenTrackResponse], error)
 	CreateTrack(context.Context, *connect.Request[v1.CreateTrackRequest]) (*connect.Response[v1.CreateTrackResponse], error)
 	UpdateTrack(context.Context, *connect.Request[v1.UpdateTrackRequest]) (*connect.Response[v1.UpdateTrackResponse], error)
 	DeleteTrack(context.Context, *connect.Request[v1.DeleteTrackRequest]) (*connect.Response[v1.DeleteTrackResponse], error)
@@ -192,6 +209,12 @@ func NewMusicAdminServiceHandler(svc MusicAdminServiceHandler, opts ...connect.H
 		MusicAdminServiceGetManagedTrackProcedure,
 		svc.GetManagedTrack,
 		connect.WithSchema(musicAdminServiceMethods.ByName("GetManagedTrack")),
+		connect.WithHandlerOptions(opts...),
+	)
+	musicAdminServiceLookupSirenTrackHandler := connect.NewUnaryHandler(
+		MusicAdminServiceLookupSirenTrackProcedure,
+		svc.LookupSirenTrack,
+		connect.WithSchema(musicAdminServiceMethods.ByName("LookupSirenTrack")),
 		connect.WithHandlerOptions(opts...),
 	)
 	musicAdminServiceCreateTrackHandler := connect.NewUnaryHandler(
@@ -234,6 +257,8 @@ func NewMusicAdminServiceHandler(svc MusicAdminServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case MusicAdminServiceGetManagedTrackProcedure:
 			musicAdminServiceGetManagedTrackHandler.ServeHTTP(w, r)
+		case MusicAdminServiceLookupSirenTrackProcedure:
+			musicAdminServiceLookupSirenTrackHandler.ServeHTTP(w, r)
 		case MusicAdminServiceCreateTrackProcedure:
 			musicAdminServiceCreateTrackHandler.ServeHTTP(w, r)
 		case MusicAdminServiceUpdateTrackProcedure:
@@ -257,6 +282,10 @@ type UnimplementedMusicAdminServiceHandler struct{}
 
 func (UnimplementedMusicAdminServiceHandler) GetManagedTrack(context.Context, *connect.Request[v1.GetManagedTrackRequest]) (*connect.Response[v1.GetManagedTrackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.music.v1.MusicAdminService.GetManagedTrack is not implemented"))
+}
+
+func (UnimplementedMusicAdminServiceHandler) LookupSirenTrack(context.Context, *connect.Request[v1.LookupSirenTrackRequest]) (*connect.Response[v1.LookupSirenTrackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.music.v1.MusicAdminService.LookupSirenTrack is not implemented"))
 }
 
 func (UnimplementedMusicAdminServiceHandler) CreateTrack(context.Context, *connect.Request[v1.CreateTrackRequest]) (*connect.Response[v1.CreateTrackResponse], error) {

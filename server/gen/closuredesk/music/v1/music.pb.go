@@ -27,6 +27,9 @@ type Track struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Artist        string                 `protobuf:"bytes,3,opt,name=artist,proto3" json:"artist,omitempty"`
+	Album         string                 `protobuf:"bytes,4,opt,name=album,proto3" json:"album,omitempty"`
+	CoverUrl      string                 `protobuf:"bytes,5,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -71,6 +74,27 @@ func (x *Track) GetId() string {
 func (x *Track) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *Track) GetArtist() string {
+	if x != nil {
+		return x.Artist
+	}
+	return ""
+}
+
+func (x *Track) GetAlbum() string {
+	if x != nil {
+		return x.Album
+	}
+	return ""
+}
+
+func (x *Track) GetCoverUrl() string {
+	if x != nil {
+		return x.CoverUrl
 	}
 	return ""
 }
@@ -676,10 +700,13 @@ var File_closuredesk_music_v1_music_proto protoreflect.FileDescriptor
 
 const file_closuredesk_music_v1_music_proto_rawDesc = "" +
 	"\n" +
-	" closuredesk/music/v1/music.proto\x12\x14closuredesk.music.v1\x1a\"closuredesk/common/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"-\n" +
+	" closuredesk/music/v1/music.proto\x12\x14closuredesk.music.v1\x1a\"closuredesk/common/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"x\n" +
 	"\x05Track\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\"\x90\x01\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
+	"\x06artist\x18\x03 \x01(\tR\x06artist\x12\x14\n" +
+	"\x05album\x18\x04 \x01(\tR\x05album\x12\x1b\n" +
+	"\tcover_url\x18\x05 \x01(\tR\bcoverUrl\"\x90\x01\n" +
 	"\fPlaylistSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bsubtitle\x18\x02 \x01(\tR\bsubtitle\x12\x14\n" +

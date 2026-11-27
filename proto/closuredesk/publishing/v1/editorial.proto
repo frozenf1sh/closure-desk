@@ -43,6 +43,7 @@ service EditorialAdminService {
   rpc PreviewPostDraft(PreviewPostDraftRequest) returns (PreviewPostDraftResponse);
   rpc PublishPost(PublishPostRequest) returns (PublishPostResponse);
   rpc UnpublishPost(UnpublishPostRequest) returns (UnpublishPostResponse);
+  rpc DiscardPostDraft(DiscardPostDraftRequest) returns (DiscardPostDraftResponse);
   rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
 }
 
@@ -111,6 +112,15 @@ message UnpublishPostRequest {
 
 message UnpublishPostResponse {
   EditorialSummary post = 1;
+}
+
+message DiscardPostDraftRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DiscardPostDraftResponse {
+  EditorialPost post = 1;
 }
 
 message DeletePostRequest {

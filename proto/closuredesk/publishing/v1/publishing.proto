@@ -86,6 +86,12 @@ message GetPostSourceResponse {
 
 message ListTagsRequest {}
 
+message TagStat {
+  string tag = 1;
+  uint32 count = 2;
+}
+
 message ListTagsResponse {
   repeated string tags = 1;
+  repeated TagStat tag_stats = 2;
 }

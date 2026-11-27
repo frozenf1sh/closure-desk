@@ -167,7 +167,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	}
 	tl, err := portfolioClient.GetTimeline(ctx, connect.NewRequest(&portfoliopb.GetTimelineRequest{}))
 	requireOK(t, err)
-	if len(tl.Msg.Timeline.Entries) != 4 || tl.Msg.Timeline.Entries[0].Key != "tl-now" {
+	if len(tl.Msg.Timeline.Entries) != 4 || tl.Msg.Timeline.Entries[0].Title != "全栈研发与个人开源" {
 		t.Fatalf("履历数量或首项错误：%+v", tl.Msg.Timeline)
 	}
 

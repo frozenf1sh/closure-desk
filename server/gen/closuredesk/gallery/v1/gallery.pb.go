@@ -25,13 +25,11 @@ const (
 
 type ArtworkDetails struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Title          string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	ArtistName     string                 `protobuf:"bytes,2,opt,name=artist_name,json=artistName,proto3" json:"artist_name,omitempty"`
 	ArtistUrl      string                 `protobuf:"bytes,3,opt,name=artist_url,json=artistUrl,proto3" json:"artist_url,omitempty"`
 	SourcePlatform string                 `protobuf:"bytes,4,opt,name=source_platform,json=sourcePlatform,proto3" json:"source_platform,omitempty"`
 	SourceUrl      string                 `protobuf:"bytes,5,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
 	Characters     []string               `protobuf:"bytes,6,rep,name=characters,proto3" json:"characters,omitempty"`
-	Tone           string                 `protobuf:"bytes,7,opt,name=tone,proto3" json:"tone,omitempty"`
 	// Percentage in [0,100]. Absent means use the existing 50/25 defaults.
 	FocalX        *uint32 `protobuf:"varint,8,opt,name=focal_x,json=focalX,proto3,oneof" json:"focal_x,omitempty"`
 	FocalY        *uint32 `protobuf:"varint,9,opt,name=focal_y,json=focalY,proto3,oneof" json:"focal_y,omitempty"`
@@ -70,13 +68,6 @@ func (*ArtworkDetails) Descriptor() ([]byte, []int) {
 	return file_closuredesk_gallery_v1_gallery_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *ArtworkDetails) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
 func (x *ArtworkDetails) GetArtistName() string {
 	if x != nil {
 		return x.ArtistName
@@ -110,13 +101,6 @@ func (x *ArtworkDetails) GetCharacters() []string {
 		return x.Characters
 	}
 	return nil
-}
-
-func (x *ArtworkDetails) GetTone() string {
-	if x != nil {
-		return x.Tone
-	}
-	return ""
 }
 
 func (x *ArtworkDetails) GetFocalX() uint32 {
@@ -396,9 +380,8 @@ var File_closuredesk_gallery_v1_gallery_proto protoreflect.FileDescriptor
 
 const file_closuredesk_gallery_v1_gallery_proto_rawDesc = "" +
 	"\n" +
-	"$closuredesk/gallery/v1/gallery.proto\x12\x16closuredesk.gallery.v1\x1a\"closuredesk/common/v1/common.proto\x1a closuredesk/media/v1/media.proto\"\xd5\x02\n" +
-	"\x0eArtworkDetails\x12\x14\n" +
-	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1f\n" +
+	"$closuredesk/gallery/v1/gallery.proto\x12\x16closuredesk.gallery.v1\x1a\"closuredesk/common/v1/common.proto\x1a closuredesk/media/v1/media.proto\"\xc4\x02\n" +
+	"\x0eArtworkDetails\x12\x1f\n" +
 	"\vartist_name\x18\x02 \x01(\tR\n" +
 	"artistName\x12\x1d\n" +
 	"\n" +
@@ -408,8 +391,7 @@ const file_closuredesk_gallery_v1_gallery_proto_rawDesc = "" +
 	"source_url\x18\x05 \x01(\tR\tsourceUrl\x12\x1e\n" +
 	"\n" +
 	"characters\x18\x06 \x03(\tR\n" +
-	"characters\x12\x12\n" +
-	"\x04tone\x18\a \x01(\tR\x04tone\x12\x1c\n" +
+	"characters\x12\x1c\n" +
 	"\afocal_x\x18\b \x01(\rH\x00R\x06focalX\x88\x01\x01\x12\x1c\n" +
 	"\afocal_y\x18\t \x01(\rH\x01R\x06focalY\x88\x01\x01\x12\x1d\n" +
 	"\n" +
@@ -418,7 +400,7 @@ const file_closuredesk_gallery_v1_gallery_proto_rawDesc = "" +
 	"\n" +
 	"\b_focal_xB\n" +
 	"\n" +
-	"\b_focal_y\"\xa4\x01\n" +
+	"\b_focal_yJ\x04\b\x01\x10\x02J\x04\b\a\x10\bR\x05titleR\x04tone\"\xa4\x01\n" +
 	"\aArtwork\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12@\n" +
 	"\adetails\x18\x02 \x01(\v2&.closuredesk.gallery.v1.ArtworkDetailsR\adetails\x123\n" +

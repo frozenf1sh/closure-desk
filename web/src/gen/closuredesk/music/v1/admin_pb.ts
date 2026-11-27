@@ -6,7 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Mutation } from "../../common/v1/common_pb";
 import { file_closuredesk_common_v1_common } from "../../common/v1/common_pb";
-import type { Playlist, PlaylistSpec } from "./music_pb";
+import type { Playback, Playlist, PlaylistSpec } from "./music_pb";
 import { file_closuredesk_music_v1_music } from "./music_pb";
 import type { FieldMask } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_field_mask } from "@bufbuild/protobuf/wkt";
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file closuredesk/music/v1/admin.proto.
  */
 export const file_closuredesk_music_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("CiBjbG9zdXJlZGVzay9tdXNpYy92MS9hZG1pbi5wcm90bxIUY2xvc3VyZWRlc2subXVzaWMudjEiUAoLVHJhY2tTb3VyY2USGwoRbW9uc3Rlcl9zaXJlbl9jaWQYASABKAlIABIYCg5hdWRpb19hc3NldF9pZBgCIAEoCUgAQgoKCHByb3ZpZGVyImEKCVRyYWNrU3BlYxINCgV0aXRsZRgBIAEoCRIxCgZzb3VyY2UYAiABKAsyIS5jbG9zdXJlZGVzay5tdXNpYy52MS5UcmFja1NvdXJjZRISCgpzb3J0X29yZGVyGAMgASgFIlcKDE1hbmFnZWRUcmFjaxIKCgJpZBgBIAEoCRItCgRzcGVjGAIgASgLMh8uY2xvc3VyZWRlc2subXVzaWMudjEuVHJhY2tTcGVjEgwKBGV0YWcYAyABKAkiJAoWR2V0TWFuYWdlZFRyYWNrUmVxdWVzdBIKCgJpZBgBIAEoCSJMChdHZXRNYW5hZ2VkVHJhY2tSZXNwb25zZRIxCgV0cmFjaxgBIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLk1hbmFnZWRUcmFjayJ2ChJDcmVhdGVUcmFja1JlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SLQoEc3BlYxgCIAEoCzIfLmNsb3N1cmVkZXNrLm11c2ljLnYxLlRyYWNrU3BlYyJIChNDcmVhdGVUcmFja1Jlc3BvbnNlEjEKBXRyYWNrGAEgASgLMiIuY2xvc3VyZWRlc2subXVzaWMudjEuTWFuYWdlZFRyYWNrIrMBChJVcGRhdGVUcmFja1JlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SCgoCaWQYAiABKAkSLQoEc3BlYxgDIAEoCzIfLmNsb3N1cmVkZXNrLm11c2ljLnYxLlRyYWNrU3BlYxIvCgt1cGRhdGVfbWFzaxgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2siSAoTVXBkYXRlVHJhY2tSZXNwb25zZRIxCgV0cmFjaxgBIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLk1hbmFnZWRUcmFjayJTChJEZWxldGVUcmFja1JlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SCgoCaWQYAiABKAkiFQoTRGVsZXRlVHJhY2tSZXNwb25zZSJ8ChVDcmVhdGVQbGF5bGlzdFJlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SMAoEc3BlYxgCIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLlBsYXlsaXN0U3BlYyJKChZDcmVhdGVQbGF5bGlzdFJlc3BvbnNlEjAKCHBsYXlsaXN0GAEgASgLMh4uY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3QiuQEKFVVwZGF0ZVBsYXlsaXN0UmVxdWVzdBIxCghtdXRhdGlvbhgBIAEoCzIfLmNsb3N1cmVkZXNrLmNvbW1vbi52MS5NdXRhdGlvbhIKCgJpZBgCIAEoCRIwCgRzcGVjGAMgASgLMiIuY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3RTcGVjEi8KC3VwZGF0ZV9tYXNrGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJKChZVcGRhdGVQbGF5bGlzdFJlc3BvbnNlEjAKCHBsYXlsaXN0GAEgASgLMh4uY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3QiVgoVRGVsZXRlUGxheWxpc3RSZXF1ZXN0EjEKCG11dGF0aW9uGAEgASgLMh8uY2xvc3VyZWRlc2suY29tbW9uLnYxLk11dGF0aW9uEgoKAmlkGAIgASgJIhgKFkRlbGV0ZVBsYXlsaXN0UmVzcG9uc2Uy9gUKEU11c2ljQWRtaW5TZXJ2aWNlEm4KD0dldE1hbmFnZWRUcmFjaxIsLmNsb3N1cmVkZXNrLm11c2ljLnYxLkdldE1hbmFnZWRUcmFja1JlcXVlc3QaLS5jbG9zdXJlZGVzay5tdXNpYy52MS5HZXRNYW5hZ2VkVHJhY2tSZXNwb25zZRJiCgtDcmVhdGVUcmFjaxIoLmNsb3N1cmVkZXNrLm11c2ljLnYxLkNyZWF0ZVRyYWNrUmVxdWVzdBopLmNsb3N1cmVkZXNrLm11c2ljLnYxLkNyZWF0ZVRyYWNrUmVzcG9uc2USYgoLVXBkYXRlVHJhY2sSKC5jbG9zdXJlZGVzay5tdXNpYy52MS5VcGRhdGVUcmFja1JlcXVlc3QaKS5jbG9zdXJlZGVzay5tdXNpYy52MS5VcGRhdGVUcmFja1Jlc3BvbnNlEmIKC0RlbGV0ZVRyYWNrEiguY2xvc3VyZWRlc2subXVzaWMudjEuRGVsZXRlVHJhY2tSZXF1ZXN0GikuY2xvc3VyZWRlc2subXVzaWMudjEuRGVsZXRlVHJhY2tSZXNwb25zZRJrCg5DcmVhdGVQbGF5bGlzdBIrLmNsb3N1cmVkZXNrLm11c2ljLnYxLkNyZWF0ZVBsYXlsaXN0UmVxdWVzdBosLmNsb3N1cmVkZXNrLm11c2ljLnYxLkNyZWF0ZVBsYXlsaXN0UmVzcG9uc2USawoOVXBkYXRlUGxheWxpc3QSKy5jbG9zdXJlZGVzay5tdXNpYy52MS5VcGRhdGVQbGF5bGlzdFJlcXVlc3QaLC5jbG9zdXJlZGVzay5tdXNpYy52MS5VcGRhdGVQbGF5bGlzdFJlc3BvbnNlEmsKDkRlbGV0ZVBsYXlsaXN0EisuY2xvc3VyZWRlc2subXVzaWMudjEuRGVsZXRlUGxheWxpc3RSZXF1ZXN0GiwuY2xvc3VyZWRlc2subXVzaWMudjEuRGVsZXRlUGxheWxpc3RSZXNwb25zZUJMWkpnaXRodWIuY29tL2Zyb3plbmYxc2gvY2xvc3VyZS1kZXNrL3NlcnZlci9nZW4vY2xvc3VyZWRlc2svbXVzaWMvdjE7bXVzaWN2MWIGcHJvdG8z", [file_closuredesk_common_v1_common, file_closuredesk_music_v1_music, file_google_protobuf_field_mask]);
+  fileDesc("CiBjbG9zdXJlZGVzay9tdXNpYy92MS9hZG1pbi5wcm90bxIUY2xvc3VyZWRlc2subXVzaWMudjEiUAoLVHJhY2tTb3VyY2USGwoRbW9uc3Rlcl9zaXJlbl9jaWQYASABKAlIABIYCg5hdWRpb19hc3NldF9pZBgCIAEoCUgAQgoKCHByb3ZpZGVyIpEBCglUcmFja1NwZWMSDQoFdGl0bGUYASABKAkSMQoGc291cmNlGAIgASgLMiEuY2xvc3VyZWRlc2subXVzaWMudjEuVHJhY2tTb3VyY2USDgoGYXJ0aXN0GAQgASgJEg0KBWFsYnVtGAUgASgJEhEKCWNvdmVyX3VybBgGIAEoCUoECAMQBFIKc29ydF9vcmRlciJXCgxNYW5hZ2VkVHJhY2sSCgoCaWQYASABKAkSLQoEc3BlYxgCIAEoCzIfLmNsb3N1cmVkZXNrLm11c2ljLnYxLlRyYWNrU3BlYxIMCgRldGFnGAMgASgJIiQKFkdldE1hbmFnZWRUcmFja1JlcXVlc3QSCgoCaWQYASABKAkiTAoXR2V0TWFuYWdlZFRyYWNrUmVzcG9uc2USMQoFdHJhY2sYASABKAsyIi5jbG9zdXJlZGVzay5tdXNpYy52MS5NYW5hZ2VkVHJhY2siNAoXTG9va3VwU2lyZW5UcmFja1JlcXVlc3QSGQoRbW9uc3Rlcl9zaXJlbl9jaWQYASABKAkiSwoYTG9va3VwU2lyZW5UcmFja1Jlc3BvbnNlEi8KB3ByZXZpZXcYASABKAsyHi5jbG9zdXJlZGVzay5tdXNpYy52MS5QbGF5YmFjayKLAQoSQ3JlYXRlVHJhY2tSZXF1ZXN0EjEKCG11dGF0aW9uGAEgASgLMh8uY2xvc3VyZWRlc2suY29tbW9uLnYxLk11dGF0aW9uEi0KBHNwZWMYAiABKAsyHy5jbG9zdXJlZGVzay5tdXNpYy52MS5UcmFja1NwZWMSEwoLcGxheWxpc3RfaWQYAyABKAkiegoTQ3JlYXRlVHJhY2tSZXNwb25zZRIxCgV0cmFjaxgBIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLk1hbmFnZWRUcmFjaxIwCghwbGF5bGlzdBgCIAEoCzIeLmNsb3N1cmVkZXNrLm11c2ljLnYxLlBsYXlsaXN0IrMBChJVcGRhdGVUcmFja1JlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SCgoCaWQYAiABKAkSLQoEc3BlYxgDIAEoCzIfLmNsb3N1cmVkZXNrLm11c2ljLnYxLlRyYWNrU3BlYxIvCgt1cGRhdGVfbWFzaxgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2siSAoTVXBkYXRlVHJhY2tSZXNwb25zZRIxCgV0cmFjaxgBIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLk1hbmFnZWRUcmFjayJTChJEZWxldGVUcmFja1JlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SCgoCaWQYAiABKAkiFQoTRGVsZXRlVHJhY2tSZXNwb25zZSJ8ChVDcmVhdGVQbGF5bGlzdFJlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SMAoEc3BlYxgCIAEoCzIiLmNsb3N1cmVkZXNrLm11c2ljLnYxLlBsYXlsaXN0U3BlYyJKChZDcmVhdGVQbGF5bGlzdFJlc3BvbnNlEjAKCHBsYXlsaXN0GAEgASgLMh4uY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3QiuQEKFVVwZGF0ZVBsYXlsaXN0UmVxdWVzdBIxCghtdXRhdGlvbhgBIAEoCzIfLmNsb3N1cmVkZXNrLmNvbW1vbi52MS5NdXRhdGlvbhIKCgJpZBgCIAEoCRIwCgRzcGVjGAMgASgLMiIuY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3RTcGVjEi8KC3VwZGF0ZV9tYXNrGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJKChZVcGRhdGVQbGF5bGlzdFJlc3BvbnNlEjAKCHBsYXlsaXN0GAEgASgLMh4uY2xvc3VyZWRlc2subXVzaWMudjEuUGxheWxpc3QiVgoVRGVsZXRlUGxheWxpc3RSZXF1ZXN0EjEKCG11dGF0aW9uGAEgASgLMh8uY2xvc3VyZWRlc2suY29tbW9uLnYxLk11dGF0aW9uEgoKAmlkGAIgASgJIhgKFkRlbGV0ZVBsYXlsaXN0UmVzcG9uc2Uy6QYKEU11c2ljQWRtaW5TZXJ2aWNlEm4KD0dldE1hbmFnZWRUcmFjaxIsLmNsb3N1cmVkZXNrLm11c2ljLnYxLkdldE1hbmFnZWRUcmFja1JlcXVlc3QaLS5jbG9zdXJlZGVzay5tdXNpYy52MS5HZXRNYW5hZ2VkVHJhY2tSZXNwb25zZRJxChBMb29rdXBTaXJlblRyYWNrEi0uY2xvc3VyZWRlc2subXVzaWMudjEuTG9va3VwU2lyZW5UcmFja1JlcXVlc3QaLi5jbG9zdXJlZGVzay5tdXNpYy52MS5Mb29rdXBTaXJlblRyYWNrUmVzcG9uc2USYgoLQ3JlYXRlVHJhY2sSKC5jbG9zdXJlZGVzay5tdXNpYy52MS5DcmVhdGVUcmFja1JlcXVlc3QaKS5jbG9zdXJlZGVzay5tdXNpYy52MS5DcmVhdGVUcmFja1Jlc3BvbnNlEmIKC1VwZGF0ZVRyYWNrEiguY2xvc3VyZWRlc2subXVzaWMudjEuVXBkYXRlVHJhY2tSZXF1ZXN0GikuY2xvc3VyZWRlc2subXVzaWMudjEuVXBkYXRlVHJhY2tSZXNwb25zZRJiCgtEZWxldGVUcmFjaxIoLmNsb3N1cmVkZXNrLm11c2ljLnYxLkRlbGV0ZVRyYWNrUmVxdWVzdBopLmNsb3N1cmVkZXNrLm11c2ljLnYxLkRlbGV0ZVRyYWNrUmVzcG9uc2USawoOQ3JlYXRlUGxheWxpc3QSKy5jbG9zdXJlZGVzay5tdXNpYy52MS5DcmVhdGVQbGF5bGlzdFJlcXVlc3QaLC5jbG9zdXJlZGVzay5tdXNpYy52MS5DcmVhdGVQbGF5bGlzdFJlc3BvbnNlEmsKDlVwZGF0ZVBsYXlsaXN0EisuY2xvc3VyZWRlc2subXVzaWMudjEuVXBkYXRlUGxheWxpc3RSZXF1ZXN0GiwuY2xvc3VyZWRlc2subXVzaWMudjEuVXBkYXRlUGxheWxpc3RSZXNwb25zZRJrCg5EZWxldGVQbGF5bGlzdBIrLmNsb3N1cmVkZXNrLm11c2ljLnYxLkRlbGV0ZVBsYXlsaXN0UmVxdWVzdBosLmNsb3N1cmVkZXNrLm11c2ljLnYxLkRlbGV0ZVBsYXlsaXN0UmVzcG9uc2VCTFpKZ2l0aHViLmNvbS9mcm96ZW5mMXNoL2Nsb3N1cmUtZGVzay9zZXJ2ZXIvZ2VuL2Nsb3N1cmVkZXNrL211c2ljL3YxO211c2ljdjFiBnByb3RvMw", [file_closuredesk_common_v1_common, file_closuredesk_music_v1_music, file_google_protobuf_field_mask]);
 
 /**
  * @generated from message closuredesk.music.v1.TrackSource
@@ -64,9 +64,19 @@ export type TrackSpec = Message<"closuredesk.music.v1.TrackSpec"> & {
   source?: TrackSource | undefined;
 
   /**
-   * @generated from field: int32 sort_order = 3;
+   * @generated from field: string artist = 4;
    */
-  sortOrder: number;
+  artist: string;
+
+  /**
+   * @generated from field: string album = 5;
+   */
+  album: string;
+
+  /**
+   * @generated from field: string cover_url = 6;
+   */
+  coverUrl: string;
 };
 
 /**
@@ -138,6 +148,40 @@ export const GetManagedTrackResponseSchema: GenMessage<GetManagedTrackResponse> 
   messageDesc(file_closuredesk_music_v1_admin, 4);
 
 /**
+ * @generated from message closuredesk.music.v1.LookupSirenTrackRequest
+ */
+export type LookupSirenTrackRequest = Message<"closuredesk.music.v1.LookupSirenTrackRequest"> & {
+  /**
+   * @generated from field: string monster_siren_cid = 1;
+   */
+  monsterSirenCid: string;
+};
+
+/**
+ * Describes the message closuredesk.music.v1.LookupSirenTrackRequest.
+ * Use `create(LookupSirenTrackRequestSchema)` to create a new message.
+ */
+export const LookupSirenTrackRequestSchema: GenMessage<LookupSirenTrackRequest> = /*@__PURE__*/
+  messageDesc(file_closuredesk_music_v1_admin, 5);
+
+/**
+ * @generated from message closuredesk.music.v1.LookupSirenTrackResponse
+ */
+export type LookupSirenTrackResponse = Message<"closuredesk.music.v1.LookupSirenTrackResponse"> & {
+  /**
+   * @generated from field: closuredesk.music.v1.Playback preview = 1;
+   */
+  preview?: Playback | undefined;
+};
+
+/**
+ * Describes the message closuredesk.music.v1.LookupSirenTrackResponse.
+ * Use `create(LookupSirenTrackResponseSchema)` to create a new message.
+ */
+export const LookupSirenTrackResponseSchema: GenMessage<LookupSirenTrackResponse> = /*@__PURE__*/
+  messageDesc(file_closuredesk_music_v1_admin, 6);
+
+/**
  * @generated from message closuredesk.music.v1.CreateTrackRequest
  */
 export type CreateTrackRequest = Message<"closuredesk.music.v1.CreateTrackRequest"> & {
@@ -150,6 +194,13 @@ export type CreateTrackRequest = Message<"closuredesk.music.v1.CreateTrackReques
    * @generated from field: closuredesk.music.v1.TrackSpec spec = 2;
    */
   spec?: TrackSpec | undefined;
+
+  /**
+   * Optional: append the created track to this playlist in the same transaction.
+   *
+   * @generated from field: string playlist_id = 3;
+   */
+  playlistId: string;
 };
 
 /**
@@ -157,7 +208,7 @@ export type CreateTrackRequest = Message<"closuredesk.music.v1.CreateTrackReques
  * Use `create(CreateTrackRequestSchema)` to create a new message.
  */
 export const CreateTrackRequestSchema: GenMessage<CreateTrackRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 5);
+  messageDesc(file_closuredesk_music_v1_admin, 7);
 
 /**
  * @generated from message closuredesk.music.v1.CreateTrackResponse
@@ -167,6 +218,11 @@ export type CreateTrackResponse = Message<"closuredesk.music.v1.CreateTrackRespo
    * @generated from field: closuredesk.music.v1.ManagedTrack track = 1;
    */
   track?: ManagedTrack | undefined;
+
+  /**
+   * @generated from field: closuredesk.music.v1.Playlist playlist = 2;
+   */
+  playlist?: Playlist | undefined;
 };
 
 /**
@@ -174,7 +230,7 @@ export type CreateTrackResponse = Message<"closuredesk.music.v1.CreateTrackRespo
  * Use `create(CreateTrackResponseSchema)` to create a new message.
  */
 export const CreateTrackResponseSchema: GenMessage<CreateTrackResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 6);
+  messageDesc(file_closuredesk_music_v1_admin, 8);
 
 /**
  * @generated from message closuredesk.music.v1.UpdateTrackRequest
@@ -206,7 +262,7 @@ export type UpdateTrackRequest = Message<"closuredesk.music.v1.UpdateTrackReques
  * Use `create(UpdateTrackRequestSchema)` to create a new message.
  */
 export const UpdateTrackRequestSchema: GenMessage<UpdateTrackRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 7);
+  messageDesc(file_closuredesk_music_v1_admin, 9);
 
 /**
  * @generated from message closuredesk.music.v1.UpdateTrackResponse
@@ -223,7 +279,7 @@ export type UpdateTrackResponse = Message<"closuredesk.music.v1.UpdateTrackRespo
  * Use `create(UpdateTrackResponseSchema)` to create a new message.
  */
 export const UpdateTrackResponseSchema: GenMessage<UpdateTrackResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 8);
+  messageDesc(file_closuredesk_music_v1_admin, 10);
 
 /**
  * @generated from message closuredesk.music.v1.DeleteTrackRequest
@@ -245,7 +301,7 @@ export type DeleteTrackRequest = Message<"closuredesk.music.v1.DeleteTrackReques
  * Use `create(DeleteTrackRequestSchema)` to create a new message.
  */
 export const DeleteTrackRequestSchema: GenMessage<DeleteTrackRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 9);
+  messageDesc(file_closuredesk_music_v1_admin, 11);
 
 /**
  * @generated from message closuredesk.music.v1.DeleteTrackResponse
@@ -258,7 +314,7 @@ export type DeleteTrackResponse = Message<"closuredesk.music.v1.DeleteTrackRespo
  * Use `create(DeleteTrackResponseSchema)` to create a new message.
  */
 export const DeleteTrackResponseSchema: GenMessage<DeleteTrackResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 10);
+  messageDesc(file_closuredesk_music_v1_admin, 12);
 
 /**
  * @generated from message closuredesk.music.v1.CreatePlaylistRequest
@@ -280,7 +336,7 @@ export type CreatePlaylistRequest = Message<"closuredesk.music.v1.CreatePlaylist
  * Use `create(CreatePlaylistRequestSchema)` to create a new message.
  */
 export const CreatePlaylistRequestSchema: GenMessage<CreatePlaylistRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 11);
+  messageDesc(file_closuredesk_music_v1_admin, 13);
 
 /**
  * @generated from message closuredesk.music.v1.CreatePlaylistResponse
@@ -297,7 +353,7 @@ export type CreatePlaylistResponse = Message<"closuredesk.music.v1.CreatePlaylis
  * Use `create(CreatePlaylistResponseSchema)` to create a new message.
  */
 export const CreatePlaylistResponseSchema: GenMessage<CreatePlaylistResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 12);
+  messageDesc(file_closuredesk_music_v1_admin, 14);
 
 /**
  * @generated from message closuredesk.music.v1.UpdatePlaylistRequest
@@ -329,7 +385,7 @@ export type UpdatePlaylistRequest = Message<"closuredesk.music.v1.UpdatePlaylist
  * Use `create(UpdatePlaylistRequestSchema)` to create a new message.
  */
 export const UpdatePlaylistRequestSchema: GenMessage<UpdatePlaylistRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 13);
+  messageDesc(file_closuredesk_music_v1_admin, 15);
 
 /**
  * @generated from message closuredesk.music.v1.UpdatePlaylistResponse
@@ -346,7 +402,7 @@ export type UpdatePlaylistResponse = Message<"closuredesk.music.v1.UpdatePlaylis
  * Use `create(UpdatePlaylistResponseSchema)` to create a new message.
  */
 export const UpdatePlaylistResponseSchema: GenMessage<UpdatePlaylistResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 14);
+  messageDesc(file_closuredesk_music_v1_admin, 16);
 
 /**
  * @generated from message closuredesk.music.v1.DeletePlaylistRequest
@@ -368,7 +424,7 @@ export type DeletePlaylistRequest = Message<"closuredesk.music.v1.DeletePlaylist
  * Use `create(DeletePlaylistRequestSchema)` to create a new message.
  */
 export const DeletePlaylistRequestSchema: GenMessage<DeletePlaylistRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 15);
+  messageDesc(file_closuredesk_music_v1_admin, 17);
 
 /**
  * @generated from message closuredesk.music.v1.DeletePlaylistResponse
@@ -381,7 +437,7 @@ export type DeletePlaylistResponse = Message<"closuredesk.music.v1.DeletePlaylis
  * Use `create(DeletePlaylistResponseSchema)` to create a new message.
  */
 export const DeletePlaylistResponseSchema: GenMessage<DeletePlaylistResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_music_v1_admin, 16);
+  messageDesc(file_closuredesk_music_v1_admin, 18);
 
 /**
  * @generated from service closuredesk.music.v1.MusicAdminService
@@ -394,6 +450,14 @@ export const MusicAdminService: GenService<{
     methodKind: "unary";
     input: typeof GetManagedTrackRequestSchema;
     output: typeof GetManagedTrackResponseSchema;
+  },
+  /**
+   * @generated from rpc closuredesk.music.v1.MusicAdminService.LookupSirenTrack
+   */
+  lookupSirenTrack: {
+    methodKind: "unary";
+    input: typeof LookupSirenTrackRequestSchema;
+    output: typeof LookupSirenTrackResponseSchema;
   },
   /**
    * @generated from rpc closuredesk.music.v1.MusicAdminService.CreateTrack

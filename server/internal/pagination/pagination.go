@@ -7,14 +7,16 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 )
 
-// Key 包含完整的排序键。
+// Key 包含完整的排序键（数值排序键或时间戳排序键 + UUID）。
 type Key struct {
 	Order int32
 	ID    string
+	At    time.Time `json:",omitempty"`
 }
 
 // Page 保存本次查询的范围与已验证的末项排序键。

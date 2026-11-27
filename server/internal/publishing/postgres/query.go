@@ -1,7 +1,9 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
@@ -165,26 +167,52 @@ func (s *Store) GetSource(ctx context.Context, slug string) (publishing.Source, 
 	return source, notFound(err)
 }
 
-// ListTags 遍历公开标签，保留它们在归档中首次出现的位置。
-func (s *Store) ListTags(ctx context.Context) ([]string, error) {
+// ListTags 统计全部公开标签的文章数，按数量降序、同热度按归档最新出现位置排序。
+func (s *Store) ListTags(ctx context.Context) ([]publishing.TagStat, error) {
 	rows, err := s.pool.Query(ctx, `select s.tags `+publishedJoin+` order by l.date desc, l.slug`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var result []string
-	seen := map[string]struct{}{}
+	type entry struct {
+		tag      string
+		count    uint32
+		firstPos int
+	}
+	byTag := map[string]*entry{}
+	var items []*entry
 	for rows.Next() {
 		var tags []string
 		if err := rows.Scan(&tags); err != nil {
 			return nil, err
 		}
+		postSeen := map[string]struct{}{}
 		for _, tag := range tags {
-			if _, exists := seen[tag]; !exists {
-				result = append(result, tag)
-				seen[tag] = struct{}{}
+			if _, dup := postSeen[tag]; dup {
+				continue
+			}
+			postSeen[tag] = struct{}{}
+			if item, exists := byTag[tag]; exists {
+				item.count++
+			} else {
+				item = &entry{tag: tag, count: 1, firstPos: len(items)}
+				byTag[tag] = item
+				items = append(items, item)
 			}
 		}
 	}
-	return result, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	slices.SortFunc(items, func(a, b *entry) int {
+		if c := cmp.Compare(b.count, a.count); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.firstPos, b.firstPos)
+	})
+	result := make([]publishing.TagStat, len(items))
+	for i, item := range items {
+		result[i] = publishing.TagStat{Tag: item.tag, Count: item.count}
+	}
+	return result, nil
 }

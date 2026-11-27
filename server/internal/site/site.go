@@ -30,7 +30,6 @@ type Profile struct {
 
 // SocialLink 描述链接或复制操作。目标三选一。
 type SocialLink struct {
-	Key      string  `json:"key"`
 	Label    string  `json:"label"`
 	Handle   string  `json:"handle"`
 	Icon     string  `json:"icon"`
@@ -134,12 +133,10 @@ func (p Profile) Validate() error {
 			return fmt.Errorf("%w：邮箱格式错误", edit.ErrInvalid)
 		}
 	}
-	seen := map[string]bool{}
 	for _, link := range p.SocialLinks {
-		if !edit.ValidSlug(link.Key) || seen[link.Key] || strings.TrimSpace(link.Label) == "" {
-			return fmt.Errorf("%w：社交键重复或缺少标签", edit.ErrInvalid)
+		if strings.TrimSpace(link.Label) == "" {
+			return fmt.Errorf("%w：社交频道缺少展示名称", edit.ErrInvalid)
 		}
-		seen[link.Key] = true
 		if !slices.Contains([]string{"github", "douyin", "xiaohongshu", "mail", "rss", "link"}, link.Icon) ||
 			!slices.Contains([]string{"indigo", "cyan", "pink", "amber", "violet"}, link.Tone) {
 			return fmt.Errorf("%w：社交图标或色调无效", edit.ErrInvalid)

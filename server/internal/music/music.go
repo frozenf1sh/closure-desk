@@ -26,16 +26,25 @@ type TrackSource struct {
 
 // TrackSpec 是维护曲目时可改的全部字段。
 type TrackSpec struct {
-	Title     string      `json:"title"`
-	Source    TrackSource `json:"source" patch:"whole"`
-	SortOrder int32       `json:"sort_order"`
+	Title    string      `json:"title"`
+	Artist   string      `json:"artist"`
+	Album    string      `json:"album"`
+	CoverURL string      `json:"cover_url"`
+	Source   TrackSource `json:"source" patch:"whole"`
 }
 
-// Track 是已登记曲目的详情与版本。
+// Track 是已登记曲目的详情、收录时间与版本。
 type Track struct {
-	ID      string
-	Spec    TrackSpec
-	Version int64
+	ID        string
+	Spec      TrackSpec
+	Version   int64
+	CreatedAt time.Time
+}
+
+// CreatedTrack 包含新建的曲目及可选的同步更新后的歌单。
+type CreatedTrack struct {
+	Track    Track
+	Playlist *Playlist `json:",omitempty"`
 }
 
 // PlaylistSpec 保存展示信息和有序成员关系。
@@ -65,10 +74,14 @@ type Resolver interface {
 	Resolve(context.Context, string) (Playback, error)
 }
 
-// Normalize 保留 CID 的前导零，并要求唯一有效来源。
+// Normalize 保留 CID 的前导零，并要求唯一有效来源及合法封面链接。
 func (s TrackSpec) Normalize() (TrackSpec, error) {
-	if strings.TrimSpace(s.Title) == "" || (s.Source.CID == nil) == (s.Source.AudioID == nil) {
-		return TrackSpec{}, fmt.Errorf("%w：缺少曲名或唯一曲目来源", edit.ErrInvalid)
+	s.Title = strings.TrimSpace(s.Title)
+	s.Artist = strings.TrimSpace(s.Artist)
+	s.Album = strings.TrimSpace(s.Album)
+	s.CoverURL = strings.TrimSpace(s.CoverURL)
+	if s.Title == "" || (s.Source.CID == nil) == (s.Source.AudioID == nil) || !edit.ValidLink(s.CoverURL) {
+		return TrackSpec{}, fmt.Errorf("%w：缺少曲名、封面链接无效或未指定唯一曲目来源", edit.ErrInvalid)
 	}
 	if s.Source.CID != nil {
 		if !ValidCID(*s.Source.CID) {

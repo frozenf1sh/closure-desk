@@ -101,8 +101,8 @@ func (s *Service) Source(ctx context.Context, slug string) (Source, error) {
 	return s.store.GetSource(ctx, slug)
 }
 
-// Tags 按归档中首次出现的顺序列出全部公开标签。
-func (s *Service) Tags(ctx context.Context) ([]string, error) {
+// Tags 按文章数量降序、同热度按归档首次出现顺序列出全部公开标签及计数。
+func (s *Service) Tags(ctx context.Context) ([]TagStat, error) {
 	return s.store.ListTags(ctx)
 }
 

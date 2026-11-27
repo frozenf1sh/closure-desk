@@ -142,7 +142,6 @@ type ProjectDetails struct {
 	RepoUrl       string                 `protobuf:"bytes,10,opt,name=repo_url,json=repoUrl,proto3" json:"repo_url,omitempty"`
 	DemoUrl       string                 `protobuf:"bytes,11,opt,name=demo_url,json=demoUrl,proto3" json:"demo_url,omitempty"`
 	Schematic     string                 `protobuf:"bytes,12,opt,name=schematic,proto3" json:"schematic,omitempty"`
-	Featured      bool                   `protobuf:"varint,13,opt,name=featured,proto3" json:"featured,omitempty"`
 	SortOrder     int32                  `protobuf:"varint,14,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -262,13 +261,6 @@ func (x *ProjectDetails) GetSchematic() string {
 	return ""
 }
 
-func (x *ProjectDetails) GetFeatured() bool {
-	if x != nil {
-		return x.Featured
-	}
-	return false
-}
-
 func (x *ProjectDetails) GetSortOrder() int32 {
 	if x != nil {
 		return x.SortOrder
@@ -355,7 +347,6 @@ func (x *Project) GetRelatedPost() *v11.PostLink {
 
 type TimelineEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	Period        string                 `protobuf:"bytes,2,opt,name=period,proto3" json:"period,omitempty"`
 	Tag           string                 `protobuf:"bytes,3,opt,name=tag,proto3" json:"tag,omitempty"`
 	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
@@ -394,13 +385,6 @@ func (x *TimelineEntry) ProtoReflect() protoreflect.Message {
 // Deprecated: Use TimelineEntry.ProtoReflect.Descriptor instead.
 func (*TimelineEntry) Descriptor() ([]byte, []int) {
 	return file_closuredesk_portfolio_v1_portfolio_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *TimelineEntry) GetKey() string {
-	if x != nil {
-		return x.Key
-	}
-	return ""
 }
 
 func (x *TimelineEntry) GetPeriod() string {
@@ -776,7 +760,7 @@ const file_closuredesk_portfolio_v1_portfolio_proto_rawDesc = "" +
 	"(closuredesk/portfolio/v1/portfolio.proto\x12\x18closuredesk.portfolio.v1\x1a\"closuredesk/common/v1/common.proto\x1a closuredesk/media/v1/media.proto\x1a*closuredesk/publishing/v1/publishing.proto\"9\n" +
 	"\vProjectFact\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\xca\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xbe\x03\n" +
 	"\x0eProjectDetails\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
@@ -791,24 +775,22 @@ const file_closuredesk_portfolio_v1_portfolio_proto_rawDesc = "" +
 	"\brepo_url\x18\n" +
 	" \x01(\tR\arepoUrl\x12\x19\n" +
 	"\bdemo_url\x18\v \x01(\tR\ademoUrl\x12\x1c\n" +
-	"\tschematic\x18\f \x01(\tR\tschematic\x12\x1a\n" +
-	"\bfeatured\x18\r \x01(\bR\bfeatured\x12\x1d\n" +
+	"\tschematic\x18\f \x01(\tR\tschematic\x12\x1d\n" +
 	"\n" +
-	"sort_order\x18\x0e \x01(\x05R\tsortOrder\"\xee\x01\n" +
+	"sort_order\x18\x0e \x01(\x05R\tsortOrderJ\x04\b\r\x10\x0eR\bfeatured\"\xee\x01\n" +
 	"\aProject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12B\n" +
 	"\adetails\x18\x03 \x01(\v2(.closuredesk.portfolio.v1.ProjectDetailsR\adetails\x123\n" +
 	"\x05cover\x18\x04 \x01(\v2\x1d.closuredesk.media.v1.FileRefR\x05cover\x12F\n" +
-	"\frelated_post\x18\x05 \x01(\v2#.closuredesk.publishing.v1.PostLinkR\vrelatedPost\"\xb3\x01\n" +
-	"\rTimelineEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x16\n" +
+	"\frelated_post\x18\x05 \x01(\v2#.closuredesk.publishing.v1.PostLinkR\vrelatedPost\"\xac\x01\n" +
+	"\rTimelineEntry\x12\x16\n" +
 	"\x06period\x18\x02 \x01(\tR\x06period\x12\x10\n" +
 	"\x03tag\x18\x03 \x01(\tR\x03tag\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\"\n" +
 	"\forganization\x18\x05 \x01(\tR\forganization\x12\x18\n" +
 	"\asummary\x18\x06 \x01(\tR\asummary\x12\x12\n" +
-	"\x04tone\x18\a \x01(\tR\x04tone\"M\n" +
+	"\x04tone\x18\a \x01(\tR\x04toneJ\x04\b\x01\x10\x02R\x03key\"M\n" +
 	"\bTimeline\x12A\n" +
 	"\aentries\x18\x01 \x03(\v2'.closuredesk.portfolio.v1.TimelineEntryR\aentries\"\x8e\x01\n" +
 	"\x13ListProjectsRequest\x126\n" +

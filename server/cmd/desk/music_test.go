@@ -37,8 +37,32 @@ func TestMusicCatalog(t *testing.T) {
 	if !slices.Equal(list.Msg.Playlist.Spec.TrackIds, []string{b.Id, a.Id}) {
 		t.Fatal("歌单成员未保留输入顺序")
 	}
-	_, err = admin.DeleteTrack(ctx, writeRequest(&pb.DeleteTrackRequest{Id: a.Id, Mutation: mutation(a.Etag)}, api.origin, api.csrf))
-	requireCode(t, err, connect.CodeFailedPrecondition)
+
+	// 验证在指定歌单内一步创建曲目，并附带持久化封面/歌手元信息。
+	createdInPl, err := admin.CreateTrack(ctx, writeRequest(&pb.CreateTrackRequest{
+		Mutation:   mutation(""),
+		PlaylistId: p.Msg.Playlist.Id,
+		Spec: &pb.TrackSpec{
+			Title:    "丙",
+			Artist:   "塞壬唱片-MSR",
+			Album:    "测试专辑",
+			CoverUrl: "https://web.hycdn.cn/siren/pic/20260101/abcdef123456.jpg",
+			Source:   &pb.TrackSource{Provider: &pb.TrackSource_MonsterSirenCid{MonsterSirenCid: "999001"}},
+		},
+	}, api.origin, api.csrf))
+	requireOK(t, err)
+	if createdInPl.Msg.Playlist == nil || !slices.Equal(createdInPl.Msg.Playlist.Spec.TrackIds, []string{b.Id, a.Id, createdInPl.Msg.Track.Id}) {
+		t.Fatal("一步创建曲目未追加至目标歌单末尾")
+	}
+
+	// 验证删除仍在歌单中的曲目会级联移出歌单，并推进歌单版本号。
+	_, err = admin.DeleteTrack(ctx, writeRequest(&pb.DeleteTrackRequest{Id: createdInPl.Msg.Track.Id, Mutation: mutation(createdInPl.Msg.Track.Etag)}, api.origin, api.csrf))
+	requireOK(t, err)
+	afterDel, err := public.GetPlaylist(ctx, connect.NewRequest(&pb.GetPlaylistRequest{Id: p.Msg.Playlist.Id}))
+	requireOK(t, err)
+	if !slices.Equal(afterDel.Msg.Playlist.Spec.TrackIds, []string{b.Id, a.Id}) || afterDel.Msg.Playlist.Etag == createdInPl.Msg.Playlist.Etag {
+		t.Fatal("级联删除曲目未正确同步歌单成员或版本")
+	}
 
 	var asset string
 	err = api.db.QueryRow(ctx, `insert into media_assets(id,filename,content_type,source_size,source_sha256,delivered_size,delivered_sha256,

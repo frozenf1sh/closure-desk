@@ -209,6 +209,26 @@ func TestPublishingHTTP(t *testing.T) {
 		t.Fatal("失败的发布替换了旧快照")
 	}
 
+	// 放弃未发布的草稿改动，验证草稿原稿与修订号均恢复为线上快照，且重放幂等。
+	discardReq := &publishingv1.DiscardPostDraftRequest{
+		Id: initial.Id, Mutation: mutation(saved.Msg.Post.Summary.Etag),
+	}
+	var discarded *connect.Response[publishingv1.DiscardPostDraftResponse]
+	for range 2 {
+		discarded, err = admin.DiscardPostDraft(ctx, writeRequest(discardReq, origin, csrf))
+		requireOK(t, err)
+	}
+	if discarded.Msg.Post.Summary.DraftRevision != discarded.Msg.Post.Summary.LiveRevision ||
+		!strings.Contains(discarded.Msg.Post.Draft.SourceMarkdown, "唯一可见正文") {
+		t.Fatalf("放弃改动未恢复线上原稿：%+v", discarded.Msg.Post)
+	}
+	// 再次保存一份未发布草稿，供后续测试撤回保留草稿。
+	saved, err = admin.UpdatePostDraft(ctx, writeRequest(&publishingv1.UpdatePostDraftRequest{
+		Id: initial.Id, Mutation: mutation(discarded.Msg.Post.Summary.Etag),
+		Draft: &publishingv1.PostDraft{SourceMarkdown: "撤回前保留的新稿"},
+	}, origin, csrf))
+	requireOK(t, err)
+
 	_, err = admin.DeletePost(ctx, writeRequest(&publishingv1.DeletePostRequest{
 		Id: initial.Id, Mutation: mutation(saved.Msg.Post.Summary.Etag),
 	}, origin, csrf))
@@ -237,7 +257,13 @@ func TestPublishingHTTP(t *testing.T) {
 		_, err = admin.DeletePost(ctx, writeRequest(remove, origin, csrf))
 		requireOK(t, err)
 	}
-	_, err = admin.CreatePost(ctx, writeRequest(newDraft("beta", testSource("重复", "归档", "不能重用")), origin, csrf))
+	// 删除后的文章允许重用同名 slug，但仍阻止与未删除文章冲突。
+	recreated, err := admin.CreatePost(ctx, writeRequest(newDraft("beta", testSource("重用", "归档", "删除后可重用")), origin, csrf))
+	requireOK(t, err)
+	if recreated.Msg.Post.Summary.Id == initial.Id {
+		t.Fatal("重用 slug 时应创建新文章聚合")
+	}
+	_, err = admin.CreatePost(ctx, writeRequest(newDraft("beta", testSource("重复", "归档", "活跃文章不可冲突")), origin, csrf))
 	requireCode(t, err, connect.CodeAlreadyExists)
 	logoutTest(t, browser, origin, site.String(), csrf)
 	_, err = admin.ListEditorialPosts(ctx, connect.NewRequest(&publishingv1.ListEditorialPostsRequest{}))
@@ -268,6 +294,13 @@ func checkArchive(t *testing.T, client publishingv1connect.PublishingServiceClie
 	requireOK(t, err)
 	if filtered.Msg.TotalMatches != 1 || len(filtered.Msg.Posts) != 1 || filtered.Msg.Posts[0].ArchivePosition != 2 {
 		t.Fatalf("组合筛选改变了归档位置：%+v", filtered.Msg)
+	}
+	tagRes, err := client.ListTags(t.Context(), connect.NewRequest(&publishingv1.ListTagsRequest{}))
+	requireOK(t, err)
+	if len(tagRes.Msg.Tags) != 2 || len(tagRes.Msg.TagStats) != 2 ||
+		tagRes.Msg.TagStats[0].Tag != "归档" || tagRes.Msg.TagStats[0].Count != 1 ||
+		tagRes.Msg.TagStats[1].Tag != "竞态" || tagRes.Msg.TagStats[1].Count != 1 {
+		t.Fatalf("标签统计错误：tags=%v stats=%+v", tagRes.Msg.Tags, tagRes.Msg.TagStats)
 	}
 }
 

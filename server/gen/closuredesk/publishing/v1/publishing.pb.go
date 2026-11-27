@@ -675,16 +675,69 @@ func (*ListTagsRequest) Descriptor() ([]byte, []int) {
 	return file_closuredesk_publishing_v1_publishing_proto_rawDescGZIP(), []int{10}
 }
 
+type TagStat struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tag           string                 `protobuf:"bytes,1,opt,name=tag,proto3" json:"tag,omitempty"`
+	Count         uint32                 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TagStat) Reset() {
+	*x = TagStat{}
+	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TagStat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TagStat) ProtoMessage() {}
+
+func (x *TagStat) ProtoReflect() protoreflect.Message {
+	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TagStat.ProtoReflect.Descriptor instead.
+func (*TagStat) Descriptor() ([]byte, []int) {
+	return file_closuredesk_publishing_v1_publishing_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *TagStat) GetTag() string {
+	if x != nil {
+		return x.Tag
+	}
+	return ""
+}
+
+func (x *TagStat) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
 type ListTagsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tags          []string               `protobuf:"bytes,1,rep,name=tags,proto3" json:"tags,omitempty"`
+	TagStats      []*TagStat             `protobuf:"bytes,2,rep,name=tag_stats,json=tagStats,proto3" json:"tag_stats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTagsResponse) Reset() {
 	*x = ListTagsResponse{}
-	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[11]
+	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +749,7 @@ func (x *ListTagsResponse) String() string {
 func (*ListTagsResponse) ProtoMessage() {}
 
 func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[11]
+	mi := &file_closuredesk_publishing_v1_publishing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,12 +762,19 @@ func (x *ListTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListTagsResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_publishing_v1_publishing_proto_rawDescGZIP(), []int{11}
+	return file_closuredesk_publishing_v1_publishing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListTagsResponse) GetTags() []string {
 	if x != nil {
 		return x.Tags
+	}
+	return nil
+}
+
+func (x *ListTagsResponse) GetTagStats() []*TagStat {
+	if x != nil {
+		return x.TagStats
 	}
 	return nil
 }
@@ -769,9 +829,13 @@ const file_closuredesk_publishing_v1_publishing_proto_rawDesc = "" +
 	"\x0fsource_markdown\x18\x01 \x01(\tR\x0esourceMarkdown\x12\x1f\n" +
 	"\vsnapshot_id\x18\x02 \x01(\tR\n" +
 	"snapshotId\"\x11\n" +
-	"\x0fListTagsRequest\"&\n" +
+	"\x0fListTagsRequest\"1\n" +
+	"\aTagStat\x12\x10\n" +
+	"\x03tag\x18\x01 \x01(\tR\x03tag\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\rR\x05count\"g\n" +
 	"\x10ListTagsResponse\x12\x12\n" +
-	"\x04tags\x18\x01 \x03(\tR\x04tags2\xca\x03\n" +
+	"\x04tags\x18\x01 \x03(\tR\x04tags\x12?\n" +
+	"\ttag_stats\x18\x02 \x03(\v2\".closuredesk.publishing.v1.TagStatR\btagStats2\xca\x03\n" +
 	"\x11PublishingService\x12k\n" +
 	"\tListPosts\x12+.closuredesk.publishing.v1.ListPostsRequest\x1a,.closuredesk.publishing.v1.ListPostsResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\aGetPost\x12).closuredesk.publishing.v1.GetPostRequest\x1a*.closuredesk.publishing.v1.GetPostResponse\"\x03\x90\x02\x01\x12w\n" +
@@ -790,7 +854,7 @@ func file_closuredesk_publishing_v1_publishing_proto_rawDescGZIP() []byte {
 	return file_closuredesk_publishing_v1_publishing_proto_rawDescData
 }
 
-var file_closuredesk_publishing_v1_publishing_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_closuredesk_publishing_v1_publishing_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_closuredesk_publishing_v1_publishing_proto_goTypes = []any{
 	(*PostLink)(nil),              // 0: closuredesk.publishing.v1.PostLink
 	(*PostSummary)(nil),           // 1: closuredesk.publishing.v1.PostSummary
@@ -803,8 +867,9 @@ var file_closuredesk_publishing_v1_publishing_proto_goTypes = []any{
 	(*GetPostSourceRequest)(nil),  // 8: closuredesk.publishing.v1.GetPostSourceRequest
 	(*GetPostSourceResponse)(nil), // 9: closuredesk.publishing.v1.GetPostSourceResponse
 	(*ListTagsRequest)(nil),       // 10: closuredesk.publishing.v1.ListTagsRequest
-	(*ListTagsResponse)(nil),      // 11: closuredesk.publishing.v1.ListTagsResponse
-	(*v1.PageRequest)(nil),        // 12: closuredesk.common.v1.PageRequest
+	(*TagStat)(nil),               // 11: closuredesk.publishing.v1.TagStat
+	(*ListTagsResponse)(nil),      // 12: closuredesk.publishing.v1.ListTagsResponse
+	(*v1.PageRequest)(nil),        // 13: closuredesk.common.v1.PageRequest
 }
 var file_closuredesk_publishing_v1_publishing_proto_depIdxs = []int32{
 	0,  // 0: closuredesk.publishing.v1.PostSummary.link:type_name -> closuredesk.publishing.v1.PostLink
@@ -812,22 +877,23 @@ var file_closuredesk_publishing_v1_publishing_proto_depIdxs = []int32{
 	2,  // 2: closuredesk.publishing.v1.PublishedPost.headings:type_name -> closuredesk.publishing.v1.Heading
 	0,  // 3: closuredesk.publishing.v1.PublishedPost.previous:type_name -> closuredesk.publishing.v1.PostLink
 	0,  // 4: closuredesk.publishing.v1.PublishedPost.next:type_name -> closuredesk.publishing.v1.PostLink
-	12, // 5: closuredesk.publishing.v1.ListPostsRequest.page:type_name -> closuredesk.common.v1.PageRequest
+	13, // 5: closuredesk.publishing.v1.ListPostsRequest.page:type_name -> closuredesk.common.v1.PageRequest
 	1,  // 6: closuredesk.publishing.v1.ListPostsResponse.posts:type_name -> closuredesk.publishing.v1.PostSummary
 	3,  // 7: closuredesk.publishing.v1.GetPostResponse.post:type_name -> closuredesk.publishing.v1.PublishedPost
-	4,  // 8: closuredesk.publishing.v1.PublishingService.ListPosts:input_type -> closuredesk.publishing.v1.ListPostsRequest
-	6,  // 9: closuredesk.publishing.v1.PublishingService.GetPost:input_type -> closuredesk.publishing.v1.GetPostRequest
-	8,  // 10: closuredesk.publishing.v1.PublishingService.GetPostSource:input_type -> closuredesk.publishing.v1.GetPostSourceRequest
-	10, // 11: closuredesk.publishing.v1.PublishingService.ListTags:input_type -> closuredesk.publishing.v1.ListTagsRequest
-	5,  // 12: closuredesk.publishing.v1.PublishingService.ListPosts:output_type -> closuredesk.publishing.v1.ListPostsResponse
-	7,  // 13: closuredesk.publishing.v1.PublishingService.GetPost:output_type -> closuredesk.publishing.v1.GetPostResponse
-	9,  // 14: closuredesk.publishing.v1.PublishingService.GetPostSource:output_type -> closuredesk.publishing.v1.GetPostSourceResponse
-	11, // 15: closuredesk.publishing.v1.PublishingService.ListTags:output_type -> closuredesk.publishing.v1.ListTagsResponse
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	11, // 8: closuredesk.publishing.v1.ListTagsResponse.tag_stats:type_name -> closuredesk.publishing.v1.TagStat
+	4,  // 9: closuredesk.publishing.v1.PublishingService.ListPosts:input_type -> closuredesk.publishing.v1.ListPostsRequest
+	6,  // 10: closuredesk.publishing.v1.PublishingService.GetPost:input_type -> closuredesk.publishing.v1.GetPostRequest
+	8,  // 11: closuredesk.publishing.v1.PublishingService.GetPostSource:input_type -> closuredesk.publishing.v1.GetPostSourceRequest
+	10, // 12: closuredesk.publishing.v1.PublishingService.ListTags:input_type -> closuredesk.publishing.v1.ListTagsRequest
+	5,  // 13: closuredesk.publishing.v1.PublishingService.ListPosts:output_type -> closuredesk.publishing.v1.ListPostsResponse
+	7,  // 14: closuredesk.publishing.v1.PublishingService.GetPost:output_type -> closuredesk.publishing.v1.GetPostResponse
+	9,  // 15: closuredesk.publishing.v1.PublishingService.GetPostSource:output_type -> closuredesk.publishing.v1.GetPostSourceResponse
+	12, // 16: closuredesk.publishing.v1.PublishingService.ListTags:output_type -> closuredesk.publishing.v1.ListTagsResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_closuredesk_publishing_v1_publishing_proto_init() }
@@ -841,7 +907,7 @@ func file_closuredesk_publishing_v1_publishing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_closuredesk_publishing_v1_publishing_proto_rawDesc), len(file_closuredesk_publishing_v1_publishing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -19,7 +19,11 @@ message TrackSource {
 message TrackSpec {
   string title = 1;
   TrackSource source = 2;
-  int32 sort_order = 3;
+  reserved 3;
+  reserved "sort_order";
+  string artist = 4;
+  string album = 5;
+  string cover_url = 6;
 }
 
 message ManagedTrack {
@@ -30,6 +34,7 @@ message ManagedTrack {
 
 service MusicAdminService {
   rpc GetManagedTrack(GetManagedTrackRequest) returns (GetManagedTrackResponse);
+  rpc LookupSirenTrack(LookupSirenTrackRequest) returns (LookupSirenTrackResponse);
   rpc CreateTrack(CreateTrackRequest) returns (CreateTrackResponse);
   rpc UpdateTrack(UpdateTrackRequest) returns (UpdateTrackResponse);
   rpc DeleteTrack(DeleteTrackRequest) returns (DeleteTrackResponse);
@@ -46,13 +51,24 @@ message GetManagedTrackResponse {
   ManagedTrack track = 1;
 }
 
+message LookupSirenTrackRequest {
+  string monster_siren_cid = 1;
+}
+
+message LookupSirenTrackResponse {
+  Playback preview = 1;
+}
+
 message CreateTrackRequest {
   closuredesk.common.v1.Mutation mutation = 1;
   TrackSpec spec = 2;
+  // Optional: append the created track to this playlist in the same transaction.
+  string playlist_id = 3;
 }
 
 message CreateTrackResponse {
   ManagedTrack track = 1;
+  Playlist playlist = 2;
 }
 
 message UpdateTrackRequest {

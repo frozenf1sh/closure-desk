@@ -83,6 +83,12 @@ type Source struct {
 	Markdown, SnapshotID string
 }
 
+// TagStat 记录单个公开标签及其关联的已发布文章数量。
+type TagStat struct {
+	Tag   string
+	Count uint32
+}
+
 // Renderer 负责从同一份原稿提取草稿标题和生成预览或发布快照。
 type Renderer interface {
 	DraftTitle(source string) string
@@ -100,6 +106,7 @@ const (
 	Save      Action = "save"
 	Publish   Action = "publish"
 	Unpublish Action = "unpublish"
+	Discard   Action = "discard"
 	Delete    Action = "delete"
 )
 
@@ -147,7 +154,7 @@ type Store interface {
 	ListPublished(context.Context, PostFilter, PostKey, int) ([]Summary, uint32, error)
 	GetPublished(context.Context, string) (Post, error)
 	GetSource(context.Context, string) (Source, error)
-	ListTags(context.Context) ([]string, error)
+	ListTags(context.Context) ([]TagStat, error)
 }
 
 // Service 管理预览、写入、公开可见性与分页约定。
@@ -206,7 +213,7 @@ func (s *Service) prepare(edit Edit) (Change, error) {
 		if !validSlug(edit.Slug) || edit.Etag != "" {
 			return Change{}, fmt.Errorf("%w：创建需要合法 slug 且 etag 留空", ErrInvalid)
 		}
-	case Save, Publish, Unpublish, Delete:
+	case Save, Publish, Unpublish, Discard, Delete:
 		change.ID, err = parseID(edit.ID)
 		if err != nil {
 			return Change{}, err

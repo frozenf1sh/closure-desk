@@ -90,13 +90,19 @@ func (h *publishingHandler) GetPostSource(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&publishingv1.GetPostSourceResponse{SourceMarkdown: source.Markdown, SnapshotId: source.SnapshotID}), nil
 }
 
-// ListTags 返回按归档顺序去重的公开标签。
+// ListTags 返回按热度降序排列的公开标签及关联文章数量。
 func (h *publishingHandler) ListTags(ctx context.Context, _ *connect.Request[publishingv1.ListTagsRequest]) (*connect.Response[publishingv1.ListTagsResponse], error) {
-	tags, err := h.service.Tags(ctx)
+	stats, err := h.service.Tags(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&publishingv1.ListTagsResponse{Tags: tags}), nil
+	tags := make([]string, 0, len(stats))
+	protoStats := make([]*publishingv1.TagStat, 0, len(stats))
+	for _, item := range stats {
+		tags = append(tags, item.Tag)
+		protoStats = append(protoStats, &publishingv1.TagStat{Tag: item.Tag, Count: item.Count})
+	}
+	return connect.NewResponse(&publishingv1.ListTagsResponse{Tags: tags, TagStats: protoStats}), nil
 }
 
 // ListEditorialPosts 返回分页的草稿标题及聚合版本。
@@ -179,6 +185,15 @@ func (h *publishingHandler) UnpublishPost(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	return connect.NewResponse(&publishingv1.UnpublishPostResponse{Post: editorialSummary(post.EditorialSummary)}), nil
+}
+
+// DiscardPostDraft 放弃未发布的草稿改动，将草稿内容和附件恢复到当前线上快照。
+func (h *publishingHandler) DiscardPostDraft(ctx context.Context, req *connect.Request[publishingv1.DiscardPostDraftRequest]) (*connect.Response[publishingv1.DiscardPostDraftResponse], error) {
+	post, err := h.service.Mutate(ctx, newEdit(ctx, publishing.Discard, req.Msg.GetMutation(), req.Msg.GetId()))
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&publishingv1.DiscardPostDraftResponse{Post: editorialPost(post)}), nil
 }
 
 // DeletePost 删除已撤回的草稿并保留 slug 墓碑。

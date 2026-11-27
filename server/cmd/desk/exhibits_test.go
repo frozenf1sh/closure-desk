@@ -74,7 +74,7 @@ func TestExhibits(t *testing.T) {
 	requireOK(t, err)
 	zero := uint32(0)
 	art, err := artwork.CreateArtwork(ctx, writeRequest(&gallery.CreateArtworkRequest{Mutation: mutation(""),
-		Spec: &gallery.ArtworkSpec{ImageAssetId: image, Details: &gallery.ArtworkDetails{Title: "相片", FocalX: &zero}},
+		Spec: &gallery.ArtworkSpec{ImageAssetId: image, Details: &gallery.ArtworkDetails{ArtistName: "画师甲", FocalX: &zero}},
 	}, api.origin, api.csrf))
 	requireOK(t, err)
 	item, err := pictures.GetArtwork(ctx, connect.NewRequest(&gallery.GetArtworkRequest{Id: art.Msg.Artwork.Id}))

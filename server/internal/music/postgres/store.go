@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/music"
@@ -19,7 +20,7 @@ type Store struct{ db *pgxpool.Pool }
 // New 装配曲库持久化。
 func New(db *pgxpool.Pool) *Store { return &Store{db} }
 
-const tracks = `select t.id::text,t.title,t.sort_order,t.monster_siren_cid,t.audio_asset_id::text,t.version from tracks t`
+const tracks = `select t.id::text,t.title,t.artist,t.album,t.cover_url,t.monster_siren_cid,t.audio_asset_id::text,t.version,t.created_at from tracks t`
 const playlists = `select p.id::text,p.name,p.subtitle,p.badge,p.sort_order,p.version,
 	array(select m.track_id::text from playlist_tracks m where m.playlist_id=p.id order by m.position)
 	from playlists p`
@@ -34,10 +35,10 @@ func (s *Store) Playlist(ctx context.Context, id string) (music.Playlist, error)
 	return scanPlaylist(s.db.QueryRow(ctx, playlists+` where p.id=$1`, id))
 }
 
-// Tracks 按完整排序键读取收录曲目。
+// Tracks 按收录时间及 UUID 游标读取曲库。
 func (s *Store) Tracks(ctx context.Context, after pagination.Key, limit int) ([]music.Track, error) {
-	rows, err := s.db.Query(ctx, tracks+` where ($1='' or (t.sort_order,t.id)>($2,nullif($1,'')::uuid))
-		order by t.sort_order,t.id limit $3`, after.ID, after.Order, limit)
+	rows, err := s.db.Query(ctx, tracks+` where ($1='' or (t.created_at,t.id)>($2,nullif($1,'')::uuid))
+		order by t.created_at,t.id limit $3`, after.ID, after.At, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -54,19 +55,45 @@ func (s *Store) Playlists(ctx context.Context, after pagination.Key, limit int) 
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (music.Playlist, error) { return scanPlaylist(row) })
 }
 
-// CreateTrack 登记校验后的可播放来源。
-func (s *Store) CreateTrack(ctx context.Context, cmd edit.Command, spec music.TrackSpec) (music.Track, error) {
-	return receipts.Transact(ctx, s.db, cmd.Key, func(tx pgx.Tx) (music.Track, error) {
+// CreateTrack 登记校验后的可播放来源；若指定 playlistID 则在同一事务追加至该歌单末尾。
+func (s *Store) CreateTrack(ctx context.Context, cmd edit.Command, spec music.TrackSpec, playlistID string) (music.CreatedTrack, error) {
+	return receipts.Transact(ctx, s.db, cmd.Key, func(tx pgx.Tx) (music.CreatedTrack, error) {
 		if err := validateAudio(ctx, tx, spec); err != nil {
-			return music.Track{}, err
+			return music.CreatedTrack{}, err
 		}
-		item, err := scanTrack(tx.QueryRow(ctx, `insert into tracks(title,sort_order,monster_siren_cid,audio_asset_id)
-			values($1,$2,$3,$4) returning id::text,title,sort_order,monster_siren_cid,audio_asset_id::text,version`,
-			spec.Title, spec.SortOrder, spec.Source.CID, spec.Source.AudioID))
-		if err == nil {
-			err = pgresource.Audit(ctx, tx, cmd, item.ID, item.Version)
+		item, err := scanTrack(tx.QueryRow(ctx, `insert into tracks(title,artist,album,cover_url,monster_siren_cid,audio_asset_id)
+			values($1,$2,$3,$4,$5,$6)
+			returning id::text,title,artist,album,cover_url,monster_siren_cid,audio_asset_id::text,version,created_at`,
+			spec.Title, spec.Artist, spec.Album, spec.CoverURL, spec.Source.CID, spec.Source.AudioID))
+		if err != nil {
+			return music.CreatedTrack{}, err
 		}
-		return item, err
+		var updatedPlaylist *music.Playlist
+		if playlistID != "" {
+			var curVersion int64
+			if err := tx.QueryRow(ctx, `select version from playlists where id=$1 for update`, playlistID).Scan(&curVersion); err != nil {
+				return music.CreatedTrack{}, pgresource.Error(err)
+			}
+			if _, err := tx.Exec(ctx, `insert into playlist_tracks(playlist_id,position,track_id)
+				select $1, coalesce(max(position), 0) + 1, $2 from playlist_tracks where playlist_id=$1`, playlistID, item.ID); err != nil {
+				return music.CreatedTrack{}, pgresource.Error(err)
+			}
+			if _, err := tx.Exec(ctx, `update playlists set version=version+1 where id=$1`, playlistID); err != nil {
+				return music.CreatedTrack{}, pgresource.Error(err)
+			}
+			loaded, err := scanPlaylist(tx.QueryRow(ctx, playlists+` where p.id=$1`, playlistID))
+			if err != nil {
+				return music.CreatedTrack{}, err
+			}
+			if len(loaded.Spec.TrackIDs) > 1000 {
+				return music.CreatedTrack{}, fmt.Errorf("%w：歌单曲目已达上限", edit.ErrInvalid)
+			}
+			updatedPlaylist = &loaded
+		}
+		if err := pgresource.Audit(ctx, tx, cmd, item.ID, item.Version); err != nil {
+			return music.CreatedTrack{}, err
+		}
+		return music.CreatedTrack{Track: item, Playlist: updatedPlaylist}, nil
 	})
 }
 
@@ -91,10 +118,10 @@ func (s *Store) UpdateTrack(ctx context.Context, cmd edit.Command, id string, pa
 		if err = validateAudio(ctx, tx, spec); err != nil {
 			return current, err
 		}
-		item, err := scanTrack(tx.QueryRow(ctx, `update tracks set title=$2,sort_order=$3,monster_siren_cid=$4,
-			audio_asset_id=$5,version=version+1 where id=$1
-			returning id::text,title,sort_order,monster_siren_cid,audio_asset_id::text,version`,
-			id, spec.Title, spec.SortOrder, spec.Source.CID, spec.Source.AudioID))
+		item, err := scanTrack(tx.QueryRow(ctx, `update tracks set title=$2,artist=$3,album=$4,cover_url=$5,
+			monster_siren_cid=$6,audio_asset_id=$7,version=version+1 where id=$1
+			returning id::text,title,artist,album,cover_url,monster_siren_cid,audio_asset_id::text,version,created_at`,
+			id, spec.Title, spec.Artist, spec.Album, spec.CoverURL, spec.Source.CID, spec.Source.AudioID))
 		if err == nil {
 			err = pgresource.Audit(ctx, tx, cmd, item.ID, item.Version)
 		}
@@ -102,7 +129,18 @@ func (s *Store) UpdateTrack(ctx context.Context, cmd edit.Command, id string, pa
 	})
 }
 
-// DeleteTrack 只删除没有歌单引用的曲目。
+// BackfillTrackMeta 在首次解析出外部专辑元信息后静默补全空字段，不干扰编辑乐观锁版本。
+func (s *Store) BackfillTrackMeta(ctx context.Context, id, artist, album, coverURL string) error {
+	_, err := s.db.Exec(ctx, `update tracks set
+		artist=case when artist='' then $2 else artist end,
+		album=case when album='' then $3 else album end,
+		cover_url=case when cover_url='' then $4 else cover_url end
+		where id=$1 and (artist='' or album='' or cover_url='')`,
+		id, artist, album, coverURL)
+	return err
+}
+
+// DeleteTrack 删除曲目并级联从所属歌单移出，同时推进受影响歌单的版本号。
 func (s *Store) DeleteTrack(ctx context.Context, cmd edit.Command, id string) error {
 	_, err := receipts.Transact(ctx, s.db, cmd.Key, func(tx pgx.Tx) (struct{}, error) {
 		current, err := scanTrack(tx.QueryRow(ctx, tracks+` where t.id=$1 for update`, id))
@@ -111,6 +149,10 @@ func (s *Store) DeleteTrack(ctx context.Context, cmd edit.Command, id string) er
 		}
 		if current.Version != cmd.Version {
 			return struct{}{}, edit.ErrConflict
+		}
+		if _, err := tx.Exec(ctx, `update playlists set version=version+1
+			where id in (select playlist_id from playlist_tracks where track_id=$1)`, id); err != nil {
+			return struct{}{}, pgresource.Error(err)
 		}
 		if _, err := tx.Exec(ctx, `delete from tracks where id=$1`, id); err != nil {
 			return struct{}{}, pgresource.Error(err)
@@ -222,10 +264,11 @@ func validateAudio(ctx context.Context, tx pgx.Tx, spec music.TrackSpec) error {
 	return pgresource.Media(ctx, tx, *spec.Source.AudioID, "audio")
 }
 
-// scanTrack 解析曲名、顺序和互斥来源。
+// scanTrack 解析曲名、缓存元信息、收录时间与互斥来源。
 func scanTrack(row pgx.Row) (music.Track, error) {
 	var item music.Track
-	err := row.Scan(&item.ID, &item.Spec.Title, &item.Spec.SortOrder, &item.Spec.Source.CID, &item.Spec.Source.AudioID, &item.Version)
+	err := row.Scan(&item.ID, &item.Spec.Title, &item.Spec.Artist, &item.Spec.Album, &item.Spec.CoverURL,
+		&item.Spec.Source.CID, &item.Spec.Source.AudioID, &item.Version, &item.CreatedAt)
 	return item, pgresource.Error(err)
 }
 

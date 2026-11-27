@@ -3,7 +3,6 @@ package gallery
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
@@ -11,13 +10,11 @@ import (
 
 // Details 描述作品展示信息。缺省焦点由页面使用 50/25。
 type Details struct {
-	Title          string   `json:"title"`
 	ArtistName     string   `json:"artist_name"`
 	ArtistURL      string   `json:"artist_url"`
 	SourcePlatform string   `json:"source_platform"`
 	SourceURL      string   `json:"source_url"`
 	Characters     []string `json:"characters"`
-	Tone           string   `json:"tone"`
 	FocalX         *uint32  `json:"focal_x,omitempty"`
 	FocalY         *uint32  `json:"focal_y,omitempty"`
 	SortOrder      int32    `json:"sort_order"`
@@ -40,11 +37,15 @@ type Artwork struct {
 // Normalize 校验来源链接和焦点范围，并规范化媒体 ID。
 func (s Spec) Normalize() (Spec, error) {
 	d := s.Details
-	if strings.TrimSpace(d.Title) == "" || !edit.ValidLink(d.ArtistURL) || !edit.ValidLink(d.SourceURL) ||
-		(d.FocalX != nil && *d.FocalX > 100) || (d.FocalY != nil && *d.FocalY > 100) ||
-		!slices.Contains([]string{"", "amiya", "theresa"}, d.Tone) {
-		return Spec{}, fmt.Errorf("%w：作品标题、来源、色调或焦点无效", edit.ErrInvalid)
+	d.ArtistName = strings.TrimSpace(d.ArtistName)
+	d.ArtistURL = strings.TrimSpace(d.ArtistURL)
+	d.SourcePlatform = strings.TrimSpace(d.SourcePlatform)
+	d.SourceURL = strings.TrimSpace(d.SourceURL)
+	if !edit.ValidLink(d.ArtistURL) || !edit.ValidLink(d.SourceURL) ||
+		(d.FocalX != nil && *d.FocalX > 100) || (d.FocalY != nil && *d.FocalY > 100) {
+		return Spec{}, fmt.Errorf("%w：作品来源链接或焦点无效", edit.ErrInvalid)
 	}
+	s.Details = d
 	image, err := edit.ID(s.ImageID)
 	s.ImageID = image
 	return s, err

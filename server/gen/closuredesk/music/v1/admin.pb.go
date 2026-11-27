@@ -110,7 +110,9 @@ type TrackSpec struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	Source        *TrackSource           `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	SortOrder     int32                  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
+	Artist        string                 `protobuf:"bytes,4,opt,name=artist,proto3" json:"artist,omitempty"`
+	Album         string                 `protobuf:"bytes,5,opt,name=album,proto3" json:"album,omitempty"`
+	CoverUrl      string                 `protobuf:"bytes,6,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -159,11 +161,25 @@ func (x *TrackSpec) GetSource() *TrackSource {
 	return nil
 }
 
-func (x *TrackSpec) GetSortOrder() int32 {
+func (x *TrackSpec) GetArtist() string {
 	if x != nil {
-		return x.SortOrder
+		return x.Artist
 	}
-	return 0
+	return ""
+}
+
+func (x *TrackSpec) GetAlbum() string {
+	if x != nil {
+		return x.Album
+	}
+	return ""
+}
+
+func (x *TrackSpec) GetCoverUrl() string {
+	if x != nil {
+		return x.CoverUrl
+	}
+	return ""
 }
 
 type ManagedTrack struct {
@@ -314,17 +330,107 @@ func (x *GetManagedTrackResponse) GetTrack() *ManagedTrack {
 	return nil
 }
 
-type CreateTrackRequest struct {
+type LookupSirenTrackRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	MonsterSirenCid string                 `protobuf:"bytes,1,opt,name=monster_siren_cid,json=monsterSirenCid,proto3" json:"monster_siren_cid,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *LookupSirenTrackRequest) Reset() {
+	*x = LookupSirenTrackRequest{}
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupSirenTrackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupSirenTrackRequest) ProtoMessage() {}
+
+func (x *LookupSirenTrackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupSirenTrackRequest.ProtoReflect.Descriptor instead.
+func (*LookupSirenTrackRequest) Descriptor() ([]byte, []int) {
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *LookupSirenTrackRequest) GetMonsterSirenCid() string {
+	if x != nil {
+		return x.MonsterSirenCid
+	}
+	return ""
+}
+
+type LookupSirenTrackResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mutation      *v1.Mutation           `protobuf:"bytes,1,opt,name=mutation,proto3" json:"mutation,omitempty"`
-	Spec          *TrackSpec             `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
+	Preview       *Playback              `protobuf:"bytes,1,opt,name=preview,proto3" json:"preview,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookupSirenTrackResponse) Reset() {
+	*x = LookupSirenTrackResponse{}
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupSirenTrackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupSirenTrackResponse) ProtoMessage() {}
+
+func (x *LookupSirenTrackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupSirenTrackResponse.ProtoReflect.Descriptor instead.
+func (*LookupSirenTrackResponse) Descriptor() ([]byte, []int) {
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *LookupSirenTrackResponse) GetPreview() *Playback {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+type CreateTrackRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Mutation *v1.Mutation           `protobuf:"bytes,1,opt,name=mutation,proto3" json:"mutation,omitempty"`
+	Spec     *TrackSpec             `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
+	// Optional: append the created track to this playlist in the same transaction.
+	PlaylistId    string `protobuf:"bytes,3,opt,name=playlist_id,json=playlistId,proto3" json:"playlist_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateTrackRequest) Reset() {
 	*x = CreateTrackRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[5]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -336,7 +442,7 @@ func (x *CreateTrackRequest) String() string {
 func (*CreateTrackRequest) ProtoMessage() {}
 
 func (x *CreateTrackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[5]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -349,7 +455,7 @@ func (x *CreateTrackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrackRequest.ProtoReflect.Descriptor instead.
 func (*CreateTrackRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{5}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateTrackRequest) GetMutation() *v1.Mutation {
@@ -366,16 +472,24 @@ func (x *CreateTrackRequest) GetSpec() *TrackSpec {
 	return nil
 }
 
+func (x *CreateTrackRequest) GetPlaylistId() string {
+	if x != nil {
+		return x.PlaylistId
+	}
+	return ""
+}
+
 type CreateTrackResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Track         *ManagedTrack          `protobuf:"bytes,1,opt,name=track,proto3" json:"track,omitempty"`
+	Playlist      *Playlist              `protobuf:"bytes,2,opt,name=playlist,proto3" json:"playlist,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateTrackResponse) Reset() {
 	*x = CreateTrackResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[6]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -387,7 +501,7 @@ func (x *CreateTrackResponse) String() string {
 func (*CreateTrackResponse) ProtoMessage() {}
 
 func (x *CreateTrackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[6]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,12 +514,19 @@ func (x *CreateTrackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrackResponse.ProtoReflect.Descriptor instead.
 func (*CreateTrackResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{6}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateTrackResponse) GetTrack() *ManagedTrack {
 	if x != nil {
 		return x.Track
+	}
+	return nil
+}
+
+func (x *CreateTrackResponse) GetPlaylist() *Playlist {
+	if x != nil {
+		return x.Playlist
 	}
 	return nil
 }
@@ -422,7 +543,7 @@ type UpdateTrackRequest struct {
 
 func (x *UpdateTrackRequest) Reset() {
 	*x = UpdateTrackRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[7]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +555,7 @@ func (x *UpdateTrackRequest) String() string {
 func (*UpdateTrackRequest) ProtoMessage() {}
 
 func (x *UpdateTrackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[7]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +568,7 @@ func (x *UpdateTrackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTrackRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTrackRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{7}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateTrackRequest) GetMutation() *v1.Mutation {
@@ -487,7 +608,7 @@ type UpdateTrackResponse struct {
 
 func (x *UpdateTrackResponse) Reset() {
 	*x = UpdateTrackResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[8]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -499,7 +620,7 @@ func (x *UpdateTrackResponse) String() string {
 func (*UpdateTrackResponse) ProtoMessage() {}
 
 func (x *UpdateTrackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[8]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -512,7 +633,7 @@ func (x *UpdateTrackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTrackResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTrackResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateTrackResponse) GetTrack() *ManagedTrack {
@@ -532,7 +653,7 @@ type DeleteTrackRequest struct {
 
 func (x *DeleteTrackRequest) Reset() {
 	*x = DeleteTrackRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[9]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +665,7 @@ func (x *DeleteTrackRequest) String() string {
 func (*DeleteTrackRequest) ProtoMessage() {}
 
 func (x *DeleteTrackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[9]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +678,7 @@ func (x *DeleteTrackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTrackRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTrackRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{9}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteTrackRequest) GetMutation() *v1.Mutation {
@@ -582,7 +703,7 @@ type DeleteTrackResponse struct {
 
 func (x *DeleteTrackResponse) Reset() {
 	*x = DeleteTrackResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[10]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +715,7 @@ func (x *DeleteTrackResponse) String() string {
 func (*DeleteTrackResponse) ProtoMessage() {}
 
 func (x *DeleteTrackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[10]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +728,7 @@ func (x *DeleteTrackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTrackResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTrackResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{10}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{12}
 }
 
 type CreatePlaylistRequest struct {
@@ -620,7 +741,7 @@ type CreatePlaylistRequest struct {
 
 func (x *CreatePlaylistRequest) Reset() {
 	*x = CreatePlaylistRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[11]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +753,7 @@ func (x *CreatePlaylistRequest) String() string {
 func (*CreatePlaylistRequest) ProtoMessage() {}
 
 func (x *CreatePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[11]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +766,7 @@ func (x *CreatePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*CreatePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{11}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreatePlaylistRequest) GetMutation() *v1.Mutation {
@@ -671,7 +792,7 @@ type CreatePlaylistResponse struct {
 
 func (x *CreatePlaylistResponse) Reset() {
 	*x = CreatePlaylistResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[12]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +804,7 @@ func (x *CreatePlaylistResponse) String() string {
 func (*CreatePlaylistResponse) ProtoMessage() {}
 
 func (x *CreatePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[12]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +817,7 @@ func (x *CreatePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*CreatePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{12}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreatePlaylistResponse) GetPlaylist() *Playlist {
@@ -718,7 +839,7 @@ type UpdatePlaylistRequest struct {
 
 func (x *UpdatePlaylistRequest) Reset() {
 	*x = UpdatePlaylistRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[13]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +851,7 @@ func (x *UpdatePlaylistRequest) String() string {
 func (*UpdatePlaylistRequest) ProtoMessage() {}
 
 func (x *UpdatePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[13]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +864,7 @@ func (x *UpdatePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{13}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdatePlaylistRequest) GetMutation() *v1.Mutation {
@@ -783,7 +904,7 @@ type UpdatePlaylistResponse struct {
 
 func (x *UpdatePlaylistResponse) Reset() {
 	*x = UpdatePlaylistResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[14]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +916,7 @@ func (x *UpdatePlaylistResponse) String() string {
 func (*UpdatePlaylistResponse) ProtoMessage() {}
 
 func (x *UpdatePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[14]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +929,7 @@ func (x *UpdatePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{14}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdatePlaylistResponse) GetPlaylist() *Playlist {
@@ -828,7 +949,7 @@ type DeletePlaylistRequest struct {
 
 func (x *DeletePlaylistRequest) Reset() {
 	*x = DeletePlaylistRequest{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[15]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -840,7 +961,7 @@ func (x *DeletePlaylistRequest) String() string {
 func (*DeletePlaylistRequest) ProtoMessage() {}
 
 func (x *DeletePlaylistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[15]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -853,7 +974,7 @@ func (x *DeletePlaylistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaylistRequest.ProtoReflect.Descriptor instead.
 func (*DeletePlaylistRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{15}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeletePlaylistRequest) GetMutation() *v1.Mutation {
@@ -878,7 +999,7 @@ type DeletePlaylistResponse struct {
 
 func (x *DeletePlaylistResponse) Reset() {
 	*x = DeletePlaylistResponse{}
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[16]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +1011,7 @@ func (x *DeletePlaylistResponse) String() string {
 func (*DeletePlaylistResponse) ProtoMessage() {}
 
 func (x *DeletePlaylistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[16]
+	mi := &file_closuredesk_music_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +1024,7 @@ func (x *DeletePlaylistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaylistResponse.ProtoReflect.Descriptor instead.
 func (*DeletePlaylistResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{16}
+	return file_closuredesk_music_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
 var File_closuredesk_music_v1_admin_proto protoreflect.FileDescriptor
@@ -915,12 +1036,14 @@ const file_closuredesk_music_v1_admin_proto_rawDesc = "" +
 	"\x11monster_siren_cid\x18\x01 \x01(\tH\x00R\x0fmonsterSirenCid\x12&\n" +
 	"\x0eaudio_asset_id\x18\x02 \x01(\tH\x00R\faudioAssetIdB\n" +
 	"\n" +
-	"\bprovider\"{\n" +
+	"\bprovider\"\xb9\x01\n" +
 	"\tTrackSpec\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x129\n" +
-	"\x06source\x18\x02 \x01(\v2!.closuredesk.music.v1.TrackSourceR\x06source\x12\x1d\n" +
-	"\n" +
-	"sort_order\x18\x03 \x01(\x05R\tsortOrder\"g\n" +
+	"\x06source\x18\x02 \x01(\v2!.closuredesk.music.v1.TrackSourceR\x06source\x12\x16\n" +
+	"\x06artist\x18\x04 \x01(\tR\x06artist\x12\x14\n" +
+	"\x05album\x18\x05 \x01(\tR\x05album\x12\x1b\n" +
+	"\tcover_url\x18\x06 \x01(\tR\bcoverUrlJ\x04\b\x03\x10\x04R\n" +
+	"sort_order\"g\n" +
 	"\fManagedTrack\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1f.closuredesk.music.v1.TrackSpecR\x04spec\x12\x12\n" +
@@ -928,12 +1051,19 @@ const file_closuredesk_music_v1_admin_proto_rawDesc = "" +
 	"\x16GetManagedTrackRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"S\n" +
 	"\x17GetManagedTrackResponse\x128\n" +
-	"\x05track\x18\x01 \x01(\v2\".closuredesk.music.v1.ManagedTrackR\x05track\"\x86\x01\n" +
+	"\x05track\x18\x01 \x01(\v2\".closuredesk.music.v1.ManagedTrackR\x05track\"E\n" +
+	"\x17LookupSirenTrackRequest\x12*\n" +
+	"\x11monster_siren_cid\x18\x01 \x01(\tR\x0fmonsterSirenCid\"T\n" +
+	"\x18LookupSirenTrackResponse\x128\n" +
+	"\apreview\x18\x01 \x01(\v2\x1e.closuredesk.music.v1.PlaybackR\apreview\"\xa7\x01\n" +
 	"\x12CreateTrackRequest\x12;\n" +
 	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x123\n" +
-	"\x04spec\x18\x02 \x01(\v2\x1f.closuredesk.music.v1.TrackSpecR\x04spec\"O\n" +
+	"\x04spec\x18\x02 \x01(\v2\x1f.closuredesk.music.v1.TrackSpecR\x04spec\x12\x1f\n" +
+	"\vplaylist_id\x18\x03 \x01(\tR\n" +
+	"playlistId\"\x8b\x01\n" +
 	"\x13CreateTrackResponse\x128\n" +
-	"\x05track\x18\x01 \x01(\v2\".closuredesk.music.v1.ManagedTrackR\x05track\"\xd3\x01\n" +
+	"\x05track\x18\x01 \x01(\v2\".closuredesk.music.v1.ManagedTrackR\x05track\x12:\n" +
+	"\bplaylist\x18\x02 \x01(\v2\x1e.closuredesk.music.v1.PlaylistR\bplaylist\"\xd3\x01\n" +
 	"\x12UpdateTrackRequest\x12;\n" +
 	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x123\n" +
@@ -962,9 +1092,10 @@ const file_closuredesk_music_v1_admin_proto_rawDesc = "" +
 	"\x15DeletePlaylistRequest\x12;\n" +
 	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x18\n" +
-	"\x16DeletePlaylistResponse2\xf6\x05\n" +
+	"\x16DeletePlaylistResponse2\xe9\x06\n" +
 	"\x11MusicAdminService\x12n\n" +
-	"\x0fGetManagedTrack\x12,.closuredesk.music.v1.GetManagedTrackRequest\x1a-.closuredesk.music.v1.GetManagedTrackResponse\x12b\n" +
+	"\x0fGetManagedTrack\x12,.closuredesk.music.v1.GetManagedTrackRequest\x1a-.closuredesk.music.v1.GetManagedTrackResponse\x12q\n" +
+	"\x10LookupSirenTrack\x12-.closuredesk.music.v1.LookupSirenTrackRequest\x1a..closuredesk.music.v1.LookupSirenTrackResponse\x12b\n" +
 	"\vCreateTrack\x12(.closuredesk.music.v1.CreateTrackRequest\x1a).closuredesk.music.v1.CreateTrackResponse\x12b\n" +
 	"\vUpdateTrack\x12(.closuredesk.music.v1.UpdateTrackRequest\x1a).closuredesk.music.v1.UpdateTrackResponse\x12b\n" +
 	"\vDeleteTrack\x12(.closuredesk.music.v1.DeleteTrackRequest\x1a).closuredesk.music.v1.DeleteTrackResponse\x12k\n" +
@@ -984,69 +1115,76 @@ func file_closuredesk_music_v1_admin_proto_rawDescGZIP() []byte {
 	return file_closuredesk_music_v1_admin_proto_rawDescData
 }
 
-var file_closuredesk_music_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_closuredesk_music_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_closuredesk_music_v1_admin_proto_goTypes = []any{
-	(*TrackSource)(nil),             // 0: closuredesk.music.v1.TrackSource
-	(*TrackSpec)(nil),               // 1: closuredesk.music.v1.TrackSpec
-	(*ManagedTrack)(nil),            // 2: closuredesk.music.v1.ManagedTrack
-	(*GetManagedTrackRequest)(nil),  // 3: closuredesk.music.v1.GetManagedTrackRequest
-	(*GetManagedTrackResponse)(nil), // 4: closuredesk.music.v1.GetManagedTrackResponse
-	(*CreateTrackRequest)(nil),      // 5: closuredesk.music.v1.CreateTrackRequest
-	(*CreateTrackResponse)(nil),     // 6: closuredesk.music.v1.CreateTrackResponse
-	(*UpdateTrackRequest)(nil),      // 7: closuredesk.music.v1.UpdateTrackRequest
-	(*UpdateTrackResponse)(nil),     // 8: closuredesk.music.v1.UpdateTrackResponse
-	(*DeleteTrackRequest)(nil),      // 9: closuredesk.music.v1.DeleteTrackRequest
-	(*DeleteTrackResponse)(nil),     // 10: closuredesk.music.v1.DeleteTrackResponse
-	(*CreatePlaylistRequest)(nil),   // 11: closuredesk.music.v1.CreatePlaylistRequest
-	(*CreatePlaylistResponse)(nil),  // 12: closuredesk.music.v1.CreatePlaylistResponse
-	(*UpdatePlaylistRequest)(nil),   // 13: closuredesk.music.v1.UpdatePlaylistRequest
-	(*UpdatePlaylistResponse)(nil),  // 14: closuredesk.music.v1.UpdatePlaylistResponse
-	(*DeletePlaylistRequest)(nil),   // 15: closuredesk.music.v1.DeletePlaylistRequest
-	(*DeletePlaylistResponse)(nil),  // 16: closuredesk.music.v1.DeletePlaylistResponse
-	(*v1.Mutation)(nil),             // 17: closuredesk.common.v1.Mutation
-	(*fieldmaskpb.FieldMask)(nil),   // 18: google.protobuf.FieldMask
-	(*PlaylistSpec)(nil),            // 19: closuredesk.music.v1.PlaylistSpec
-	(*Playlist)(nil),                // 20: closuredesk.music.v1.Playlist
+	(*TrackSource)(nil),              // 0: closuredesk.music.v1.TrackSource
+	(*TrackSpec)(nil),                // 1: closuredesk.music.v1.TrackSpec
+	(*ManagedTrack)(nil),             // 2: closuredesk.music.v1.ManagedTrack
+	(*GetManagedTrackRequest)(nil),   // 3: closuredesk.music.v1.GetManagedTrackRequest
+	(*GetManagedTrackResponse)(nil),  // 4: closuredesk.music.v1.GetManagedTrackResponse
+	(*LookupSirenTrackRequest)(nil),  // 5: closuredesk.music.v1.LookupSirenTrackRequest
+	(*LookupSirenTrackResponse)(nil), // 6: closuredesk.music.v1.LookupSirenTrackResponse
+	(*CreateTrackRequest)(nil),       // 7: closuredesk.music.v1.CreateTrackRequest
+	(*CreateTrackResponse)(nil),      // 8: closuredesk.music.v1.CreateTrackResponse
+	(*UpdateTrackRequest)(nil),       // 9: closuredesk.music.v1.UpdateTrackRequest
+	(*UpdateTrackResponse)(nil),      // 10: closuredesk.music.v1.UpdateTrackResponse
+	(*DeleteTrackRequest)(nil),       // 11: closuredesk.music.v1.DeleteTrackRequest
+	(*DeleteTrackResponse)(nil),      // 12: closuredesk.music.v1.DeleteTrackResponse
+	(*CreatePlaylistRequest)(nil),    // 13: closuredesk.music.v1.CreatePlaylistRequest
+	(*CreatePlaylistResponse)(nil),   // 14: closuredesk.music.v1.CreatePlaylistResponse
+	(*UpdatePlaylistRequest)(nil),    // 15: closuredesk.music.v1.UpdatePlaylistRequest
+	(*UpdatePlaylistResponse)(nil),   // 16: closuredesk.music.v1.UpdatePlaylistResponse
+	(*DeletePlaylistRequest)(nil),    // 17: closuredesk.music.v1.DeletePlaylistRequest
+	(*DeletePlaylistResponse)(nil),   // 18: closuredesk.music.v1.DeletePlaylistResponse
+	(*Playback)(nil),                 // 19: closuredesk.music.v1.Playback
+	(*v1.Mutation)(nil),              // 20: closuredesk.common.v1.Mutation
+	(*Playlist)(nil),                 // 21: closuredesk.music.v1.Playlist
+	(*fieldmaskpb.FieldMask)(nil),    // 22: google.protobuf.FieldMask
+	(*PlaylistSpec)(nil),             // 23: closuredesk.music.v1.PlaylistSpec
 }
 var file_closuredesk_music_v1_admin_proto_depIdxs = []int32{
 	0,  // 0: closuredesk.music.v1.TrackSpec.source:type_name -> closuredesk.music.v1.TrackSource
 	1,  // 1: closuredesk.music.v1.ManagedTrack.spec:type_name -> closuredesk.music.v1.TrackSpec
 	2,  // 2: closuredesk.music.v1.GetManagedTrackResponse.track:type_name -> closuredesk.music.v1.ManagedTrack
-	17, // 3: closuredesk.music.v1.CreateTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	1,  // 4: closuredesk.music.v1.CreateTrackRequest.spec:type_name -> closuredesk.music.v1.TrackSpec
-	2,  // 5: closuredesk.music.v1.CreateTrackResponse.track:type_name -> closuredesk.music.v1.ManagedTrack
-	17, // 6: closuredesk.music.v1.UpdateTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	1,  // 7: closuredesk.music.v1.UpdateTrackRequest.spec:type_name -> closuredesk.music.v1.TrackSpec
-	18, // 8: closuredesk.music.v1.UpdateTrackRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 9: closuredesk.music.v1.UpdateTrackResponse.track:type_name -> closuredesk.music.v1.ManagedTrack
-	17, // 10: closuredesk.music.v1.DeleteTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	17, // 11: closuredesk.music.v1.CreatePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	19, // 12: closuredesk.music.v1.CreatePlaylistRequest.spec:type_name -> closuredesk.music.v1.PlaylistSpec
-	20, // 13: closuredesk.music.v1.CreatePlaylistResponse.playlist:type_name -> closuredesk.music.v1.Playlist
-	17, // 14: closuredesk.music.v1.UpdatePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	19, // 15: closuredesk.music.v1.UpdatePlaylistRequest.spec:type_name -> closuredesk.music.v1.PlaylistSpec
-	18, // 16: closuredesk.music.v1.UpdatePlaylistRequest.update_mask:type_name -> google.protobuf.FieldMask
-	20, // 17: closuredesk.music.v1.UpdatePlaylistResponse.playlist:type_name -> closuredesk.music.v1.Playlist
-	17, // 18: closuredesk.music.v1.DeletePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	3,  // 19: closuredesk.music.v1.MusicAdminService.GetManagedTrack:input_type -> closuredesk.music.v1.GetManagedTrackRequest
-	5,  // 20: closuredesk.music.v1.MusicAdminService.CreateTrack:input_type -> closuredesk.music.v1.CreateTrackRequest
-	7,  // 21: closuredesk.music.v1.MusicAdminService.UpdateTrack:input_type -> closuredesk.music.v1.UpdateTrackRequest
-	9,  // 22: closuredesk.music.v1.MusicAdminService.DeleteTrack:input_type -> closuredesk.music.v1.DeleteTrackRequest
-	11, // 23: closuredesk.music.v1.MusicAdminService.CreatePlaylist:input_type -> closuredesk.music.v1.CreatePlaylistRequest
-	13, // 24: closuredesk.music.v1.MusicAdminService.UpdatePlaylist:input_type -> closuredesk.music.v1.UpdatePlaylistRequest
-	15, // 25: closuredesk.music.v1.MusicAdminService.DeletePlaylist:input_type -> closuredesk.music.v1.DeletePlaylistRequest
-	4,  // 26: closuredesk.music.v1.MusicAdminService.GetManagedTrack:output_type -> closuredesk.music.v1.GetManagedTrackResponse
-	6,  // 27: closuredesk.music.v1.MusicAdminService.CreateTrack:output_type -> closuredesk.music.v1.CreateTrackResponse
-	8,  // 28: closuredesk.music.v1.MusicAdminService.UpdateTrack:output_type -> closuredesk.music.v1.UpdateTrackResponse
-	10, // 29: closuredesk.music.v1.MusicAdminService.DeleteTrack:output_type -> closuredesk.music.v1.DeleteTrackResponse
-	12, // 30: closuredesk.music.v1.MusicAdminService.CreatePlaylist:output_type -> closuredesk.music.v1.CreatePlaylistResponse
-	14, // 31: closuredesk.music.v1.MusicAdminService.UpdatePlaylist:output_type -> closuredesk.music.v1.UpdatePlaylistResponse
-	16, // 32: closuredesk.music.v1.MusicAdminService.DeletePlaylist:output_type -> closuredesk.music.v1.DeletePlaylistResponse
-	26, // [26:33] is the sub-list for method output_type
-	19, // [19:26] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	19, // 3: closuredesk.music.v1.LookupSirenTrackResponse.preview:type_name -> closuredesk.music.v1.Playback
+	20, // 4: closuredesk.music.v1.CreateTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	1,  // 5: closuredesk.music.v1.CreateTrackRequest.spec:type_name -> closuredesk.music.v1.TrackSpec
+	2,  // 6: closuredesk.music.v1.CreateTrackResponse.track:type_name -> closuredesk.music.v1.ManagedTrack
+	21, // 7: closuredesk.music.v1.CreateTrackResponse.playlist:type_name -> closuredesk.music.v1.Playlist
+	20, // 8: closuredesk.music.v1.UpdateTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	1,  // 9: closuredesk.music.v1.UpdateTrackRequest.spec:type_name -> closuredesk.music.v1.TrackSpec
+	22, // 10: closuredesk.music.v1.UpdateTrackRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 11: closuredesk.music.v1.UpdateTrackResponse.track:type_name -> closuredesk.music.v1.ManagedTrack
+	20, // 12: closuredesk.music.v1.DeleteTrackRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	20, // 13: closuredesk.music.v1.CreatePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	23, // 14: closuredesk.music.v1.CreatePlaylistRequest.spec:type_name -> closuredesk.music.v1.PlaylistSpec
+	21, // 15: closuredesk.music.v1.CreatePlaylistResponse.playlist:type_name -> closuredesk.music.v1.Playlist
+	20, // 16: closuredesk.music.v1.UpdatePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	23, // 17: closuredesk.music.v1.UpdatePlaylistRequest.spec:type_name -> closuredesk.music.v1.PlaylistSpec
+	22, // 18: closuredesk.music.v1.UpdatePlaylistRequest.update_mask:type_name -> google.protobuf.FieldMask
+	21, // 19: closuredesk.music.v1.UpdatePlaylistResponse.playlist:type_name -> closuredesk.music.v1.Playlist
+	20, // 20: closuredesk.music.v1.DeletePlaylistRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	3,  // 21: closuredesk.music.v1.MusicAdminService.GetManagedTrack:input_type -> closuredesk.music.v1.GetManagedTrackRequest
+	5,  // 22: closuredesk.music.v1.MusicAdminService.LookupSirenTrack:input_type -> closuredesk.music.v1.LookupSirenTrackRequest
+	7,  // 23: closuredesk.music.v1.MusicAdminService.CreateTrack:input_type -> closuredesk.music.v1.CreateTrackRequest
+	9,  // 24: closuredesk.music.v1.MusicAdminService.UpdateTrack:input_type -> closuredesk.music.v1.UpdateTrackRequest
+	11, // 25: closuredesk.music.v1.MusicAdminService.DeleteTrack:input_type -> closuredesk.music.v1.DeleteTrackRequest
+	13, // 26: closuredesk.music.v1.MusicAdminService.CreatePlaylist:input_type -> closuredesk.music.v1.CreatePlaylistRequest
+	15, // 27: closuredesk.music.v1.MusicAdminService.UpdatePlaylist:input_type -> closuredesk.music.v1.UpdatePlaylistRequest
+	17, // 28: closuredesk.music.v1.MusicAdminService.DeletePlaylist:input_type -> closuredesk.music.v1.DeletePlaylistRequest
+	4,  // 29: closuredesk.music.v1.MusicAdminService.GetManagedTrack:output_type -> closuredesk.music.v1.GetManagedTrackResponse
+	6,  // 30: closuredesk.music.v1.MusicAdminService.LookupSirenTrack:output_type -> closuredesk.music.v1.LookupSirenTrackResponse
+	8,  // 31: closuredesk.music.v1.MusicAdminService.CreateTrack:output_type -> closuredesk.music.v1.CreateTrackResponse
+	10, // 32: closuredesk.music.v1.MusicAdminService.UpdateTrack:output_type -> closuredesk.music.v1.UpdateTrackResponse
+	12, // 33: closuredesk.music.v1.MusicAdminService.DeleteTrack:output_type -> closuredesk.music.v1.DeleteTrackResponse
+	14, // 34: closuredesk.music.v1.MusicAdminService.CreatePlaylist:output_type -> closuredesk.music.v1.CreatePlaylistResponse
+	16, // 35: closuredesk.music.v1.MusicAdminService.UpdatePlaylist:output_type -> closuredesk.music.v1.UpdatePlaylistResponse
+	18, // 36: closuredesk.music.v1.MusicAdminService.DeletePlaylist:output_type -> closuredesk.music.v1.DeletePlaylistResponse
+	29, // [29:37] is the sub-list for method output_type
+	21, // [21:29] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_closuredesk_music_v1_admin_proto_init() }
@@ -1065,7 +1203,7 @@ func file_closuredesk_music_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_closuredesk_music_v1_admin_proto_rawDesc), len(file_closuredesk_music_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -75,7 +75,6 @@ func (ContactTarget) EnumDescriptor() ([]byte, []int) {
 
 type SocialLink struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
-	Key    string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	Label  string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	Handle string                 `protobuf:"bytes,3,opt,name=handle,proto3" json:"handle,omitempty"`
 	Icon   string                 `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
@@ -118,13 +117,6 @@ func (x *SocialLink) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SocialLink.ProtoReflect.Descriptor instead.
 func (*SocialLink) Descriptor() ([]byte, []int) {
 	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *SocialLink) GetKey() string {
-	if x != nil {
-		return x.Key
-	}
-	return ""
 }
 
 func (x *SocialLink) GetLabel() string {
@@ -775,10 +767,9 @@ var File_closuredesk_site_v1_site_proto protoreflect.FileDescriptor
 
 const file_closuredesk_site_v1_site_proto_rawDesc = "" +
 	"\n" +
-	"\x1eclosuredesk/site/v1/site.proto\x12\x13closuredesk.site.v1\"\xfa\x01\n" +
+	"\x1eclosuredesk/site/v1/site.proto\x12\x13closuredesk.site.v1\"\xf3\x01\n" +
 	"\n" +
-	"SocialLink\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"SocialLink\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x16\n" +
 	"\x06handle\x18\x03 \x01(\tR\x06handle\x12\x12\n" +
 	"\x04icon\x18\x04 \x01(\tR\x04icon\x12\x12\n" +
@@ -786,7 +777,7 @@ const file_closuredesk_site_v1_site_proto_rawDesc = "" +
 	"\acontact\x18\x06 \x01(\x0e2\".closuredesk.site.v1.ContactTargetH\x00R\acontact\x12\x1b\n" +
 	"\blink_url\x18\a \x01(\tH\x00R\alinkUrl\x12\x1d\n" +
 	"\tcopy_text\x18\b \x01(\tH\x00R\bcopyTextB\b\n" +
-	"\x06target\"\xd0\x02\n" +
+	"\x06targetJ\x04\b\x01\x10\x02R\x03key\"\xd0\x02\n" +
 	"\aProfile\x12\x1b\n" +
 	"\tsite_name\x18\x01 \x01(\tR\bsiteName\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +

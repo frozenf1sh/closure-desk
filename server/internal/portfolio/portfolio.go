@@ -29,7 +29,6 @@ type Details struct {
 	RepoURL     string   `json:"repo_url"`
 	DemoURL     string   `json:"demo_url"`
 	Schematic   string   `json:"schematic"`
-	Featured    bool     `json:"featured"`
 	SortOrder   int32    `json:"sort_order"`
 }
 
@@ -67,7 +66,6 @@ func (s Spec) Normalize() (Spec, error) {
 
 // TimelineEntry 保存履历条目和原样展示的时间文本。
 type TimelineEntry struct {
-	Key          string `json:"key"`
 	Period       string `json:"period"`
 	Tag          string `json:"tag"`
 	Title        string `json:"title"`
@@ -76,21 +74,19 @@ type TimelineEntry struct {
 	Tone         string `json:"tone"`
 }
 
-// Timeline 维护有序履历及条目稳定键。
+// Timeline 维护有序履历条目列表。
 type Timeline struct {
 	Entries []TimelineEntry `json:"entries"`
 }
 
-// Validate 拒绝重复键和无法在展板展示的条目。
+// Validate 拒绝无法在展板展示的履历条目。
 func (t Timeline) Validate() error {
-	seen := map[string]bool{}
 	for _, entry := range t.Entries {
-		if !edit.ValidSlug(entry.Key) || seen[entry.Key] || strings.TrimSpace(entry.Title) == "" ||
+		if strings.TrimSpace(entry.Title) == "" ||
 			strings.TrimSpace(entry.Period) == "" ||
 			!slices.Contains([]string{"", "current", "pink", "cyan", "indigo"}, entry.Tone) {
-			return fmt.Errorf("%w：履历条目缺少有效标识、标题、时间或色调", edit.ErrInvalid)
+			return fmt.Errorf("%w：履历条目缺少有效标题、时间或色调", edit.ErrInvalid)
 		}
-		seen[entry.Key] = true
 	}
 	return nil
 }
