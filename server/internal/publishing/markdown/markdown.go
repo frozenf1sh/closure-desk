@@ -13,8 +13,10 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	goldhtml "github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -48,7 +50,7 @@ func New() *Renderer {
 	policy.AllowURLSchemes("http", "https", "mailto")
 	return &Renderer{
 		markdown: goldmark.New(
-			goldmark.WithExtensions(extension.GFM),
+			goldmark.WithExtensions(extension.GFM, calloutExtension{}),
 			goldmark.WithRendererOptions(goldhtml.WithUnsafe()),
 		),
 		policy: policy,
@@ -81,12 +83,8 @@ func (r *Renderer) Render(source string, resolve publishing.ResolveImage) (publi
 	if err != nil {
 		return result, err
 	}
-	var untrusted bytes.Buffer
-	if err := r.markdown.Convert(body, &untrusted); err != nil {
-		return result, err
-	}
-	nodes, err := html.ParseFragment(bytes.NewReader(r.policy.SanitizeBytes(untrusted.Bytes())),
-		&html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
+	doc := r.markdown.Parser().Parse(text.NewReader(body))
+	nodes, err := r.renderContainer(body, doc)
 	if err != nil {
 		return result, err
 	}
@@ -284,6 +282,17 @@ func decorate(node *html.Node, resolve publishing.ResolveImage) error {
 			if language == "" {
 				language = "text"
 			}
+			var raw strings.Builder
+			appendText(&raw, code, false)
+			if highlighted, ok := highlightCode(language, raw.String()); ok {
+				for code.FirstChild != nil {
+					code.RemoveChild(code.FirstChild)
+				}
+				for _, child := range highlighted {
+					code.AppendChild(child)
+				}
+				node.Attr = append(node.Attr, html.Attribute{Key: "class", Val: "chroma"})
+			}
 			label := newElement("span")
 			label.AppendChild(&html.Node{Type: html.TextNode, Data: language})
 			bar := newElement("div", "class", "post-code-bar")
@@ -297,6 +306,118 @@ func decorate(node *html.Node, resolve publishing.ResolveImage) error {
 		}
 	}
 	return nil
+}
+
+// renderContainer 按 AST 边界渲染块级子节点，保证所有用户内容先经 bluemonday 清洗，
+// 再由服务端安全组装受控的提示块 DOM，防止原始 HTML 伪造提示块或绕过策略。
+func (r *Renderer) renderContainer(source []byte, container ast.Node) ([]*html.Node, error) {
+	var out []*html.Node
+	var chunk bytes.Buffer
+	flush := func() error {
+		if chunk.Len() == 0 {
+			return nil
+		}
+		sanitized := r.policy.SanitizeBytes(chunk.Bytes())
+		chunk.Reset()
+		parsed, err := html.ParseFragment(bytes.NewReader(sanitized),
+			&html.Node{Type: html.ElementNode, Data: "div", DataAtom: atom.Div})
+		if err != nil {
+			return err
+		}
+		out = append(out, parsed...)
+		return nil
+	}
+	for child := container.FirstChild(); child != nil; child = child.NextSibling() {
+		if callout, ok := child.(*Callout); ok {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+			box := newElement("div", "class", "post-callout post-callout-"+callout.Variant)
+			title := newElement("div", "class", "post-callout-title")
+			title.AppendChild(&html.Node{Type: html.TextNode, Data: callout.Title})
+			box.AppendChild(title)
+			inner, err := r.renderContainer(source, callout)
+			if err != nil {
+				return nil, err
+			}
+			for _, item := range inner {
+				box.AppendChild(item)
+			}
+			out = append(out, box)
+			continue
+		}
+		if hasCallout(child) {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+			wrapped, err := r.renderWrappedWithCallout(source, child)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, wrapped...)
+			continue
+		}
+		if err := r.markdown.Renderer().Render(&chunk, source, child); err != nil {
+			return nil, err
+		}
+	}
+	if err := flush(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// hasCallout 检查子树中是否嵌套了提示块容器。
+func hasCallout(node ast.Node) bool {
+	found := false
+	_ = ast.Walk(node, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering && n.Kind() == KindCallout {
+			found = true
+			return ast.WalkStop, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return found
+}
+
+// renderWrappedWithCallout 递归处理包含提示块的引用或列表容器，保持嵌套结构和清洗边界完整。
+func (r *Renderer) renderWrappedWithCallout(source []byte, node ast.Node) ([]*html.Node, error) {
+	switch n := node.(type) {
+	case *ast.Blockquote:
+		el := newElement("blockquote")
+		children, err := r.renderContainer(source, n)
+		if err != nil {
+			return nil, err
+		}
+		for _, child := range children {
+			el.AppendChild(child)
+		}
+		return []*html.Node{el}, nil
+	case *ast.List:
+		tag := "ul"
+		var attrs []string
+		if n.IsOrdered() {
+			tag = "ol"
+			if n.Start != 1 {
+				attrs = []string{"start", strconv.Itoa(n.Start)}
+			}
+		}
+		el := newElement(tag, attrs...)
+		for item := n.FirstChild(); item != nil; item = item.NextSibling() {
+			li := newElement("li")
+			children, err := r.renderContainer(source, item)
+			if err != nil {
+				return nil, err
+			}
+			for _, child := range children {
+				li.AppendChild(child)
+			}
+			el.AppendChild(li)
+		}
+		return []*html.Node{el}, nil
+	default:
+		return r.renderContainer(source, node)
+	}
 }
 
 // wrap 保留节点在正文中的位置，并把它移进呈现容器。
