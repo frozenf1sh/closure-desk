@@ -1,17 +1,24 @@
 /**
- * 项目展板与个人履历管理页（/admin/portfolio）：
- * - 项目列表惰性加载，点击单项目时按需调用 GetManagedProject 获取 etag 与真实外键；
- * - 关联文章下拉复用共享 editorial-store，零额外重复文章查询；
- * - 写操作后原地更新内存列表并定向清理访客端 portfolio 缓存。
+ * 项目与履历（/admin/portfolio）—— 采购部橱窗与横向时间线实时预览：
+ * - 项目以游客同款 16:10 橱窗卡片网格展示，支持拖拽排序；
+ * - 抽屉内提供实时卡片预览与 4 套 SVG 示意画可视化四选一，彻底移除僵尸字段 featured 与强制手填 slug；
+ * - 个人履历顶部提供横向发光时间线预览，支持拖拽调序与色调圆点选择，彻底移除手填唯一键 key。
  */
 import { useEffect, useState } from "preact/hooks";
 import { ProjectStatus, type Project } from "../../gen/closuredesk/portfolio/v1/portfolio_pb.ts";
+import { buildCoverPoster, SCHEMATIC_PRESETS } from "../../projects/schematics.js";
+import { AdminIcon } from "../components/AdminIcons.tsx";
+import { requestConfirm } from "../components/ConfirmDialog.tsx";
 import { ConflictBanner } from "../components/ConflictBanner.tsx";
 import { MediaPickerModal } from "../components/MediaPickerModal.tsx";
+import { SlideDrawer } from "../components/SlideDrawer.tsx";
+import { TagInput } from "../components/TagInput.tsx";
 import { pushToast } from "../components/Toast.tsx";
+import { resolveSiteUrl } from "../lib/base.ts";
 import { invalidatePublicCache } from "../lib/cache.ts";
 import { getEditorialListState, loadEditorialPosts, subscribeEditorialList } from "../lib/editorial-store.ts";
 import { deepEqual, diffFieldMask } from "../lib/field-mask.ts";
+import { resolveAdminAssetPreview } from "../lib/media-preview.ts";
 import {
   collectAdminPages,
   formatAdminError,
@@ -20,16 +27,22 @@ import {
   portfolioAdminClient,
   portfolioReadClient,
 } from "../lib/rpc.ts";
+import { isValidSlug, slugifyTitle } from "../lib/slug.ts";
 
 type PortfolioTab = "projects" | "timeline";
 
-const STATUS_OPTIONS = [
-  { value: ProjectStatus.ACTIVE, label: "运行中（ACTIVE）" },
-  { value: ProjectStatus.WIP, label: "开发中（WIP）" },
-  { value: ProjectStatus.ARCHIVED, label: "归档（ARCHIVED）" },
+const STATUS_META = [
+  { value: ProjectStatus.ACTIVE, label: "运行中" },
+  { value: ProjectStatus.WIP, label: "开发中" },
+  { value: ProjectStatus.ARCHIVED, label: "归档" },
 ];
-const SCHEMATIC_OPTIONS = ["", "desk", "backend", "k8s", "graphics"] as const;
-const TIMELINE_TONES = ["", "current", "pink", "cyan", "indigo"] as const;
+
+const TIMELINE_TONES = [
+  { id: "current", label: "现阶段" },
+  { id: "pink", label: "洋红" },
+  { id: "cyan", label: "青蓝" },
+  { id: "indigo", label: "蓝紫" },
+] as const;
 
 interface ProjectForm {
   id: string;
@@ -42,19 +55,18 @@ interface ProjectForm {
   description: string;
   status: ProjectStatus;
   year: number;
-  techStackText: string;
+  techStack: string[];
   specs: Array<{ label: string; value: string }>;
   repoUrl: string;
   demoUrl: string;
   schematic: string;
-  featured: boolean;
   sortOrder: number;
   coverAssetId: string;
+  coverPreviewUrl: string;
   relatedPostId: string;
 }
 
 interface TimelineFormItem {
-  key: string;
   period: string;
   tag: string;
   title: string;
@@ -63,32 +75,35 @@ interface TimelineFormItem {
   tone: string;
 }
 
-function emptyProjectForm(): ProjectForm {
+function statusLabel(s: ProjectStatus): string {
+  return STATUS_META.find((o) => o.value === s)?.label || "运行中";
+}
+
+function emptyProjectForm(nextIdx = 0): ProjectForm {
   return {
     id: "",
     slug: "",
     etag: "",
     name: "",
-    code: "",
+    code: `PRJ // ${String(nextIdx + 1).padStart(2, "0")}`,
     badge: "",
     tagline: "",
     description: "",
     status: ProjectStatus.ACTIVE,
     year: new Date().getFullYear(),
-    techStackText: "",
+    techStack: [],
     specs: [],
     repoUrl: "",
     demoUrl: "",
     schematic: "desk",
-    featured: false,
-    sortOrder: 0,
+    sortOrder: nextIdx,
     coverAssetId: "",
+    coverPreviewUrl: "",
     relatedPostId: "",
   };
 }
 
 function projectToMaskObject(form: ProjectForm): Record<string, unknown> {
-  const techStack = form.techStackText.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
   return {
     details: {
       name: form.name.trim(),
@@ -98,12 +113,11 @@ function projectToMaskObject(form: ProjectForm): Record<string, unknown> {
       description: form.description.trim(),
       status: form.status,
       year: Number(form.year) || 0,
-      techStack,
+      techStack: form.techStack,
       specs: form.specs.map((s) => ({ label: s.label.trim(), value: s.value.trim() })).filter((s) => s.label || s.value),
       repoUrl: form.repoUrl.trim(),
       demoUrl: form.demoUrl.trim(),
       schematic: form.schematic,
-      featured: form.featured,
       sortOrder: Number(form.sortOrder) || 0,
     },
     coverAssetId: form.coverAssetId.trim(),
@@ -112,7 +126,6 @@ function projectToMaskObject(form: ProjectForm): Record<string, unknown> {
 }
 
 function projectToProtoSpec(form: ProjectForm) {
-  const techStack = form.techStackText.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
   return {
     details: {
       name: form.name.trim(),
@@ -122,12 +135,11 @@ function projectToProtoSpec(form: ProjectForm) {
       description: form.description.trim(),
       status: form.status,
       year: Math.max(0, Math.min(9999, Number(form.year) || 0)),
-      techStack,
+      techStack: form.techStack,
       specs: form.specs.map((s) => ({ label: s.label.trim(), value: s.value.trim() })).filter((s) => s.label || s.value),
       repoUrl: form.repoUrl.trim(),
       demoUrl: form.demoUrl.trim(),
       schematic: form.schematic,
-      featured: form.featured,
       sortOrder: Number(form.sortOrder) || 0,
     },
     coverAssetId: form.coverAssetId.trim(),
@@ -140,7 +152,7 @@ export function PortfolioPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
 
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [formInit, setFormInit] = useState<ProjectForm | null>(null);
   const [form, setForm] = useState<ProjectForm>(emptyProjectForm());
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
@@ -150,6 +162,9 @@ export function PortfolioPage() {
   const [tlEtag, setTlEtag] = useState("");
   const [tlInit, setTlInit] = useState<TimelineFormItem[]>([]);
   const [tlForm, setTlForm] = useState<TimelineFormItem[]>([]);
+
+  const [dragProjIdx, setDragProjIdx] = useState<number | null>(null);
+  const [dragTlIdx, setDragTlIdx] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -170,7 +185,7 @@ export function PortfolioPage() {
       setProjects(list);
       setProjectsLoaded(true);
     } catch (err) {
-      if (!isAbortError(err)) setError(formatAdminError(err, "加载项目列表失败").message);
+      if (!isAbortError(err)) setError(formatAdminError(err, "加载项目橱窗失败").message);
     } finally {
       setLoading(false);
     }
@@ -182,29 +197,25 @@ export function PortfolioPage() {
     try {
       const res = await portfolioReadClient.getTimeline({}, { signal });
       const entries: TimelineFormItem[] = (res.timeline?.entries ?? []).map((e) => ({
-        key: e.key,
         period: e.period,
         tag: e.tag,
         title: e.title,
         organization: e.organization,
         summary: e.summary,
-        tone: e.tone,
+        tone: e.tone || "indigo",
       }));
       setTlEtag(res.etag);
       setTlInit(entries);
       setTlForm(entries.map((x) => ({ ...x })));
       setTlLoaded(true);
     } catch (err) {
-      if (!isAbortError(err)) setError(formatAdminError(err, "加载履历时间线失败").message);
+      if (!isAbortError(err)) setError(formatAdminError(err, "加载履历失败").message);
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    const unsub = subscribeEditorialList((st) => setPosts(st.items));
-    return unsub;
-  }, []);
+  useEffect(() => subscribeEditorialList((st) => setPosts(st.items)), []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -213,13 +224,13 @@ export function PortfolioPage() {
     return () => ctrl.abort();
   }, [tab, projectsLoaded, tlLoaded]);
 
-  async function openEditProject(id: string) {
+  async function openEditProject(proj: Project) {
     setLoading(true);
     setError("");
     setConflictMsg("");
     void loadEditorialPosts().catch(() => {});
     try {
-      const res = await portfolioAdminClient.getManagedProject({ id });
+      const res = await portfolioAdminClient.getManagedProject({ id: proj.id });
       const mp = res.project;
       if (!mp?.spec) return;
       const d = mp.spec.details;
@@ -234,19 +245,19 @@ export function PortfolioPage() {
         description: d?.description ?? "",
         status: d?.status ?? ProjectStatus.ACTIVE,
         year: d?.year ?? new Date().getFullYear(),
-        techStackText: (d?.techStack ?? []).join(", "),
+        techStack: [...(d?.techStack ?? [])],
         specs: (d?.specs ?? []).map((s) => ({ label: s.label, value: s.value })),
         repoUrl: d?.repoUrl ?? "",
         demoUrl: d?.demoUrl ?? "",
-        schematic: d?.schematic ?? "",
-        featured: Boolean(d?.featured),
+        schematic: d?.schematic ?? "desk",
         sortOrder: d?.sortOrder ?? 0,
         coverAssetId: mp.spec.coverAssetId ?? "",
+        coverPreviewUrl: proj.cover?.url ? resolveSiteUrl(proj.cover.url) : "",
         relatedPostId: mp.spec.relatedPostId ?? "",
       };
       setFormInit(next);
-      setForm({ ...next, specs: next.specs.map((s) => ({ ...s })) });
-      setEditorOpen(true);
+      setForm({ ...next, techStack: [...next.techStack], specs: next.specs.map((s) => ({ ...s })) });
+      setDrawerOpen(true);
     } catch (err) {
       setError(formatAdminError(err, "加载项目详情失败").message);
     } finally {
@@ -256,30 +267,40 @@ export function PortfolioPage() {
 
   function openNewProject() {
     void loadEditorialPosts().catch(() => {});
-    const blank = emptyProjectForm();
+    const blank = emptyProjectForm(projects.length);
     setFormInit(null);
     setForm(blank);
     setError("");
     setConflictMsg("");
-    setEditorOpen(true);
+    setDrawerOpen(true);
   }
 
   async function saveProject(e: Event) {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setError("请填写项目名称");
+      return;
+    }
     setSaving(true);
     setError("");
     setConflictMsg("");
     try {
       const spec = projectToProtoSpec(form);
       if (!form.id) {
+        const slug = form.slug.trim() ? form.slug.trim().toLowerCase() : slugifyTitle(form.name, "prj");
+        if (!isValidSlug(slug)) {
+          setError("自定义标识仅支持小写字母、数字和连字符");
+          setSaving(false);
+          return;
+        }
         const res = await portfolioAdminClient.createProject({
           mutation: makeMutation(),
-          slug: form.slug.trim().toLowerCase(),
+          slug,
           spec,
         });
         if (res.project) {
-          pushToast(`已创建项目：${form.name}`, "success");
-          setEditorOpen(false);
+          pushToast(`已上架项目「${form.name}」`, "success");
+          setDrawerOpen(false);
           invalidatePublicCache(["portfolio:projects:"]);
           await loadProjects();
         }
@@ -290,7 +311,7 @@ export function PortfolioPage() {
           ["details.tech_stack", "details.specs"],
         );
         if (!paths.length) {
-          setEditorOpen(false);
+          setDrawerOpen(false);
           return;
         }
         const res = await portfolioAdminClient.updateProject({
@@ -300,17 +321,10 @@ export function PortfolioPage() {
           updateMask: { paths },
         });
         if (res.project) {
-          pushToast(`已保存项目：${res.project.spec?.details?.name || form.slug}`, "success");
-          setEditorOpen(false);
+          pushToast(`已保存项目「${res.project.spec?.details?.name || form.name}」`, "success");
+          setDrawerOpen(false);
           invalidatePublicCache(["portfolio:projects:"]);
-          // 原地更新列表摘要，避免不必要整表重拉（若未改关联文章/封面路径）。
-          setProjects((prev) =>
-            prev.map((p) =>
-              p.id === res.project!.id && res.project!.spec?.details
-                ? { ...p, details: res.project!.spec.details }
-                : p,
-            ),
-          );
+          await loadProjects();
         }
       }
     } catch (err) {
@@ -323,13 +337,18 @@ export function PortfolioPage() {
   }
 
   async function deleteProject(proj: Project) {
-    if (!window.confirm(`确认删除项目「${proj.details?.name || proj.slug}」？`)) return;
+    const ok = await requestConfirm({
+      title: `下架项目「${proj.details?.name || proj.slug}」`,
+      message: "确认从可露希尔采购部展板中移除此项目？",
+      confirmText: "确认删除",
+      tone: "danger",
+    });
+    if (!ok) return;
     setSaving(true);
     setError("");
     try {
       const managed = await portfolioAdminClient.getManagedProject({ id: proj.id });
-      const etag = managed.project?.etag || "";
-      await portfolioAdminClient.deleteProject({ mutation: makeMutation(etag), id: proj.id });
+      await portfolioAdminClient.deleteProject({ mutation: makeMutation(managed.project?.etag || ""), id: proj.id });
       setProjects((prev) => prev.filter((p) => p.id !== proj.id));
       invalidatePublicCache(["portfolio:projects:"]);
       pushToast("项目已删除", "success");
@@ -337,6 +356,34 @@ export function PortfolioPage() {
       setError(formatAdminError(err, "删除项目失败").message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function reorderProjects(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    const next = [...projects];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setProjects(next);
+    try {
+      for (let i = 0; i < next.length; i++) {
+        const proj = next[i];
+        if ((proj.details?.sortOrder ?? 0) === i) continue;
+        const managed = await portfolioAdminClient.getManagedProject({ id: proj.id });
+        const mp = managed.project;
+        if (!mp?.spec?.details) continue;
+        await portfolioAdminClient.updateProject({
+          mutation: makeMutation(mp.etag),
+          id: mp.id,
+          spec: { ...mp.spec, details: { ...mp.spec.details, sortOrder: i } },
+          updateMask: { paths: ["details.sort_order"] },
+        });
+      }
+      invalidatePublicCache(["portfolio:projects:"]);
+      pushToast("项目展示顺序已更新", "success");
+    } catch (err) {
+      pushToast(formatAdminError(err, "更新顺序失败").message, "error");
+      void loadProjects();
     }
   }
 
@@ -353,7 +400,6 @@ export function PortfolioPage() {
         mutation: makeMutation(tlEtag),
         timeline: {
           entries: tlForm.map((item) => ({
-            key: item.key.trim(),
             period: item.period.trim(),
             tag: item.tag.trim(),
             title: item.title.trim(),
@@ -364,19 +410,18 @@ export function PortfolioPage() {
         },
       });
       const updated = (res.timeline?.entries ?? []).map((item) => ({
-        key: item.key,
         period: item.period,
         tag: item.tag,
         title: item.title,
         organization: item.organization,
         summary: item.summary,
-        tone: item.tone,
+        tone: item.tone || "indigo",
       }));
       setTlEtag(res.etag);
       setTlInit(updated);
       setTlForm(updated.map((x) => ({ ...x })));
       invalidatePublicCache(["portfolio:timeline"]);
-      pushToast("个人履历已更新", "success");
+      pushToast("个人履历已保存", "success");
     } catch (err) {
       const info = formatAdminError(err, "保存履历失败");
       if (info.isConflict) setConflictMsg(info.message);
@@ -386,12 +431,11 @@ export function PortfolioPage() {
     }
   }
 
-  function moveTimeline(idx: number, dir: -1 | 1) {
-    const target = idx + dir;
-    if (target < 0 || target >= tlForm.length) return;
+  function reorderTimeline(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
     const next = [...tlForm];
-    const [item] = next.splice(idx, 1);
-    next.splice(target, 0, item);
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
     setTlForm(next);
   }
 
@@ -400,448 +444,569 @@ export function PortfolioPage() {
       <div class="adm-page-head">
         <div>
           <h2>项目与履历</h2>
-          <p>管理个人项目橱窗、关联笔记及独立有序履历时间线。</p>
+          <p>实时预览可露希尔采购部橱窗与横向履历时间线，拖拽卡片即可排顺序。</p>
         </div>
-        {tab === "projects" && (
-          <button type="button" class="adm-btn is-primary" onClick={openNewProject} data-new-project>
-            + 新建项目
-          </button>
-        )}
-      </div>
-
-      <div class="adm-tabs" role="tablist">
-        <button type="button" class={`adm-tab${tab === "projects" ? " is-active" : ""}`} onClick={() => setTab("projects")}>
-          项目展板（{projects.length}）
-        </button>
-        <button type="button" class={`adm-tab${tab === "timeline" ? " is-active" : ""}`} onClick={() => setTab("timeline")}>
-          个人履历{tlDirty ? " *" : ""}
-        </button>
+        <div class="adm-head-actions">
+          <div class="adm-segmented" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "projects"}
+              class={`adm-seg-btn${tab === "projects" ? " is-active" : ""}`}
+              onClick={() => setTab("projects")}
+            >
+              项目橱窗 ({projects.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "timeline"}
+              class={`adm-seg-btn${tab === "timeline" ? " is-active" : ""}`}
+              onClick={() => setTab("timeline")}
+            >
+              个人履历{tlDirty ? " ·" : ""}
+            </button>
+          </div>
+          {tab === "projects" && (
+            <button type="button" class="adm-btn is-primary" onClick={openNewProject} data-new-project>
+              <AdminIcon name="plus" size={15} />
+              <span>新增项目</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <ConflictBanner
         message={conflictMsg}
         onReload={() => {
-          if (tab === "projects" && form.id) void openEditProject(form.id);
-          else if (tab === "timeline") void loadTimeline();
+          if (tab === "projects") { setDrawerOpen(false); void loadProjects(); }
+          else void loadTimeline();
         }}
         onDismiss={() => setConflictMsg("")}
       />
       {error && <div class="adm-alert is-danger">{error}</div>}
 
       {tab === "projects" && (
-        <div class="adm-card">
-          {projects.length > 0 ? (
-            <table class="adm-table">
-              <thead>
-                <tr>
-                  <th>编号 / 项目名称</th>
-                  <th>状态 / 年份</th>
-                  <th>关联文章</th>
-                  <th>排序</th>
-                  <th style="text-align:right">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((p) => (
-                  <tr key={p.id} data-project-row={p.slug}>
-                    <td>
-                      <strong>{p.details?.name || p.slug}</strong>
-                      <div class="adm-muted" style="font-size:12px">
-                        {p.details?.code} · /{p.slug}
+        projects.length > 0 ? (
+          <div class="adm-shop-grid">
+            {projects.map((p, idx) => {
+              const d = p.details;
+              const coverUrl = p.cover?.url ? resolveSiteUrl(p.cover.url) : "";
+              return (
+                <article
+                  key={p.id}
+                  class={`adm-shop-card${dragProjIdx === idx ? " is-dragging" : ""}`}
+                  data-project-row={p.slug}
+                  draggable
+                  onDragStart={() => setDragProjIdx(idx)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragProjIdx !== null) void reorderProjects(dragProjIdx, idx);
+                    setDragProjIdx(null);
+                  }}
+                  onDragEnd={() => setDragProjIdx(null)}
+                >
+                  <div class="adm-top-rail" aria-hidden="true"><i /><i /><i /></div>
+                  <div class="adm-shop-cover" onClick={() => void openEditProject(p)} style="cursor:pointer">
+                    {coverUrl ? (
+                      <img src={coverUrl} alt={d?.name || p.slug} loading="lazy" />
+                    ) : (
+                      <div dangerouslySetInnerHTML={{ __html: buildCoverPoster(d?.schematic || "desk") }} />
+                    )}
+                    <div class="adm-shop-cover-badges">
+                      {d?.badge && <span class="adm-shop-sticker">{d.badge}</span>}
+                      <span class="adm-shop-status">{statusLabel(d?.status ?? ProjectStatus.ACTIVE)}</span>
+                      {d?.year ? <span class="adm-shop-status">{d.year}</span> : null}
+                    </div>
+                  </div>
+                  <div class="adm-shop-body">
+                    {d?.code && <span class="adm-shop-code">{d.code}</span>}
+                    <h4>{d?.name || p.slug}</h4>
+                    {d?.tagline && <p class="adm-shop-tagline">{d.tagline}</p>}
+                    {(d?.techStack?.length ?? 0) > 0 && (
+                      <div class="adm-shop-tags">
+                        {d!.techStack.slice(0, 4).map((t) => <span key={t}>{t}</span>)}
                       </div>
-                    </td>
-                    <td>
-                      <span class="adm-pill">
-                        {p.details?.status === ProjectStatus.ACTIVE ? "运行中" : p.details?.status === ProjectStatus.WIP ? "开发中" : "归档"}
-                      </span>
-                      <span class="adm-muted" style="margin-left:8px">{p.details?.year || "—"}</span>
-                    </td>
-                    <td class="adm-muted">{p.relatedPost?.title || "—"}</td>
-                    <td class="adm-muted">{p.details?.sortOrder ?? 0}</td>
-                    <td style="text-align:right">
-                      <div class="adm-row" style="justify-content:flex-end">
-                        <button type="button" class="adm-btn is-sm" onClick={() => void openEditProject(p.id)}>编辑</button>
-                        <button type="button" class="adm-btn is-sm is-danger" disabled={saving} onClick={() => void deleteProject(p)}>
-                          删除
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p class="adm-empty">{loading ? "正在加载项目展板…" : "暂无项目"}</p>
-          )}
-        </div>
+                    )}
+                  </div>
+                  <footer class="adm-shop-foot">
+                    <span class="adm-subtle">{p.relatedPost?.title ? `关联：${p.relatedPost.title}` : "拖拽卡片排序"}</span>
+                    <div class="adm-row" style="gap:4px">
+                      <button type="button" class="adm-btn is-xs" onClick={() => void openEditProject(p)}>
+                        <AdminIcon name="edit" size={12} />
+                        <span>编辑</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="adm-icon-btn is-danger"
+                        title="删除项目"
+                        disabled={saving}
+                        onClick={() => void deleteProject(p)}
+                      >
+                        <AdminIcon name="trash" size={13} />
+                      </button>
+                    </div>
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p class="adm-empty">{loading ? "正在摆放项目橱窗…" : "还没有项目，点击右上角「新增项目」上架第一张卡片"}</p>
+        )
       )}
 
       {tab === "timeline" && tlLoaded && (
-        <form class="adm-card" onSubmit={(e) => void saveTimeline(e)}>
-          <div class="adm-card-title">
-            <span>有序履历时间线（左新右旧 · ETag v{tlEtag}）</span>
-            <div class="adm-row">
-              <button
-                type="button"
-                class="adm-btn is-sm"
-                onClick={() =>
-                  setTlForm([
-                    {
-                      key: `tl-${Date.now().toString(36)}`,
-                      period: "2026 — NOW",
-                      tag: "经历",
-                      title: "",
-                      organization: "",
-                      summary: "",
-                      tone: "current",
-                    },
-                    ...tlForm,
-                  ])
-                }
-              >
-                + 新增履历
-              </button>
-              <button type="submit" class="adm-btn is-primary" disabled={!tlDirty || saving} data-save-timeline>
-                {saving ? "保存中…" : "保存履历"}
-              </button>
-            </div>
-          </div>
-
-          <div class="adm-list-box">
-            {tlForm.map((item, idx) => (
-              <div key={item.key || idx} class="adm-card" style="padding:14px;box-shadow:none">
-                <div class="adm-form-grid">
-                  <div class="adm-field">
-                    <label>唯一键（slug）</label>
-                    <input
-                      class="adm-input"
-                      value={item.key}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, key: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                  <div class="adm-field">
-                    <label>时间段（原样展示）</label>
-                    <input
-                      class="adm-input"
-                      value={item.period}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, period: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                  <div class="adm-field">
-                    <label>标题</label>
-                    <input
-                      class="adm-input"
-                      value={item.title}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, title: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                  <div class="adm-field">
-                    <label>组织 / 机构</label>
-                    <input
-                      class="adm-input"
-                      value={item.organization}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, organization: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                  <div class="adm-field">
-                    <label>类别标签</label>
-                    <input
-                      class="adm-input"
-                      value={item.tag}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, tag: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                  <div class="adm-field">
-                    <label>节点色调</label>
-                    <select
-                      class="adm-select"
-                      value={item.tone}
-                      onChange={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, tone: (e.currentTarget as HTMLSelectElement).value };
-                        setTlForm(next);
-                      }}
-                    >
-                      {TIMELINE_TONES.map((t) => <option key={t} value={t}>{t || "默认"}</option>)}
-                    </select>
-                  </div>
-                  <div class="adm-field is-full">
-                    <label>简述</label>
-                    <input
-                      class="adm-input"
-                      value={item.summary}
-                      onInput={(e) => {
-                        const next = [...tlForm];
-                        next[idx] = { ...item, summary: (e.currentTarget as HTMLInputElement).value };
-                        setTlForm(next);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div class="adm-row" style="margin-top:10px;justify-content:flex-end">
-                  <button type="button" class="adm-btn is-sm" disabled={idx === 0} onClick={() => moveTimeline(idx, -1)}>上移</button>
-                  <button type="button" class="adm-btn is-sm" disabled={idx === tlForm.length - 1} onClick={() => moveTimeline(idx, 1)}>下移</button>
-                  <button type="button" class="adm-btn is-sm is-danger" onClick={() => setTlForm(tlForm.filter((_, i) => i !== idx))}>删除</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </form>
-      )}
-
-      {editorOpen && (
-        <div class="adm-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setEditorOpen(false); }}>
-          <form class="adm-modal is-wide" onSubmit={(e) => void saveProject(e)}>
-            <header class="adm-modal-head">
-              <h3>{form.id ? `编辑项目：${form.slug}（ETag v${form.etag}）` : "新建项目"}</h3>
-              <button type="button" class="adm-btn is-sm" onClick={() => setEditorOpen(false)}>关闭</button>
-            </header>
-            <div class="adm-modal-body">
-              <div class="adm-form-grid">
-                {!form.id && (
-                  <div class="adm-field">
-                    <label>项目 Slug（创建后固定）</label>
-                    <input
-                      class="adm-input"
-                      required
-                      value={form.slug}
-                      onInput={(e) => setForm({ ...form, slug: (e.currentTarget as HTMLInputElement).value })}
-                    />
-                  </div>
-                )}
-                <div class="adm-field">
-                  <label>项目名称</label>
-                  <input
-                    class="adm-input"
-                    required
-                    value={form.name}
-                    onInput={(e) => setForm({ ...form, name: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>陈列代号（如 PRJ // 01）</label>
-                  <input
-                    class="adm-input"
-                    value={form.code}
-                    onInput={(e) => setForm({ ...form, code: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>徽章文案（如 ★ PICK / NEW）</label>
-                  <input
-                    class="adm-input"
-                    value={form.badge}
-                    onInput={(e) => setForm({ ...form, badge: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>状态</label>
-                  <select
-                    class="adm-select"
-                    value={String(form.status)}
-                    onChange={(e) => setForm({ ...form, status: Number((e.currentTarget as HTMLSelectElement).value) as ProjectStatus })}
-                  >
-                    {STATUS_OPTIONS.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
-                  </select>
-                </div>
-                <div class="adm-field">
-                  <label>年份 / 排序值</label>
-                  <div class="adm-row">
-                    <input
-                      type="number"
-                      class="adm-input"
-                      style="flex:1"
-                      value={form.year}
-                      onInput={(e) => setForm({ ...form, year: Number((e.currentTarget as HTMLInputElement).value) })}
-                    />
-                    <input
-                      type="number"
-                      class="adm-input"
-                      style="flex:1"
-                      value={form.sortOrder}
-                      onInput={(e) => setForm({ ...form, sortOrder: Number((e.currentTarget as HTMLInputElement).value) })}
-                    />
-                  </div>
-                </div>
-                <div class="adm-field is-full">
-                  <label>一句话定位（Tagline）</label>
-                  <input
-                    class="adm-input"
-                    value={form.tagline}
-                    onInput={(e) => setForm({ ...form, tagline: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field is-full">
-                  <label>详细介绍</label>
-                  <textarea
-                    class="adm-textarea"
-                    value={form.description}
-                    onInput={(e) => setForm({ ...form, description: (e.currentTarget as HTMLTextAreaElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>技术栈（逗号分隔）</label>
-                  <input
-                    class="adm-input"
-                    value={form.techStackText}
-                    onInput={(e) => setForm({ ...form, techStackText: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>内置示意画主题</label>
-                  <select
-                    class="adm-select"
-                    value={form.schematic}
-                    onChange={(e) => setForm({ ...form, schematic: (e.currentTarget as HTMLSelectElement).value })}
-                  >
-                    {SCHEMATIC_OPTIONS.map((s) => <option key={s} value={s}>{s || "无内置示意画"}</option>)}
-                  </select>
-                </div>
-                <div class="adm-field">
-                  <label>代码仓库 URL</label>
-                  <input
-                    class="adm-input"
-                    value={form.repoUrl}
-                    onInput={(e) => setForm({ ...form, repoUrl: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>在线演示 URL</label>
-                  <input
-                    class="adm-input"
-                    value={form.demoUrl}
-                    onInput={(e) => setForm({ ...form, demoUrl: (e.currentTarget as HTMLInputElement).value })}
-                  />
-                </div>
-                <div class="adm-field">
-                  <label>关联文章</label>
-                  <select
-                    class="adm-select"
-                    value={form.relatedPostId}
-                    onChange={(e) => setForm({ ...form, relatedPostId: (e.currentTarget as HTMLSelectElement).value })}
-                  >
-                    <option value="">不关联文章</option>
-                    {posts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.draftLink?.title || p.draftLink?.slug} ({p.liveRevision ? "已发布" : "草稿"})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div class="adm-field">
-                  <label>封面图资产 ID</label>
-                  <div class="adm-row">
-                    <input
-                      class="adm-input"
-                      style="flex:1"
-                      placeholder="留空则展示内置示意画"
-                      value={form.coverAssetId}
-                      onInput={(e) => setForm({ ...form, coverAssetId: (e.currentTarget as HTMLInputElement).value })}
-                    />
-                    <button type="button" class="adm-btn is-sm" onClick={() => setCoverPickerOpen(true)}>选择</button>
-                    {form.coverAssetId && (
-                      <button type="button" class="adm-btn is-sm is-ghost" onClick={() => setForm({ ...form, coverAssetId: "" })}>清除</button>
-                    )}
-                  </div>
-                </div>
-                <div class="adm-field is-full">
-                  <label class="adm-checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={form.featured}
-                      onChange={(e) => setForm({ ...form, featured: (e.currentTarget as HTMLInputElement).checked })}
-                    />
-                    <span>精选推荐项目（Featured）</span>
-                  </label>
-                </div>
-                <div class="adm-field is-full">
-                  <label>项目规格参数（Specs）</label>
-                  <div class="adm-list-box">
-                    {form.specs.map((spec, idx) => (
-                      <div key={idx} class="adm-row">
-                        <input
-                          class="adm-input"
-                          style="flex:1"
-                          placeholder="参数名（如 PROTOCOL）"
-                          value={spec.label}
-                          onInput={(e) => {
-                            const next = [...form.specs];
-                            next[idx] = { ...spec, label: (e.currentTarget as HTMLInputElement).value };
-                            setForm({ ...form, specs: next });
-                          }}
-                        />
-                        <input
-                          class="adm-input"
-                          style="flex:1"
-                          placeholder="参数值（如 Connect RPC）"
-                          value={spec.value}
-                          onInput={(e) => {
-                            const next = [...form.specs];
-                            next[idx] = { ...spec, value: (e.currentTarget as HTMLInputElement).value };
-                            setForm({ ...form, specs: next });
-                          }}
-                        />
-                        <button
-                          type="button"
-                          class="adm-btn is-sm is-danger"
-                          onClick={() => setForm({ ...form, specs: form.specs.filter((_, i) => i !== idx) })}
-                        >
-                          删
-                        </button>
+        <>
+          {/* 顶部：游客同款横向时间线实时预览 */}
+          <div class="adm-tl-preview" aria-label="履历时间线实时预览">
+            <div class="adm-subtle" style="margin-bottom:4px">LIVE TIMELINE // 左新右旧实时预览</div>
+            {tlForm.length > 0 ? (
+              <div class="adm-tl-rail">
+                {tlForm.map((item, idx) => (
+                  <div key={idx} class={`adm-tl-node is-${item.tone || "indigo"}`}>
+                    <span class="adm-tl-beacon" aria-hidden="true" />
+                    <div class="adm-tl-node-card">
+                      <div class="adm-tl-node-top">
+                        <span>{item.period || "时间段"}</span>
+                        <span>{item.tag || "节点"}</span>
                       </div>
-                    ))}
-                    <div>
-                      <button
-                        type="button"
-                        class="adm-btn is-sm"
-                        onClick={() => setForm({ ...form, specs: [...form.specs, { label: "", value: "" }] })}
-                      >
-                        + 添加规格参数
-                      </button>
+                      <strong>{item.title || "未填写标题"}</strong>
+                      <span>{item.organization}</span>
+                      {item.summary && <span>{item.summary}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p class="adm-muted" style="margin:10px 0 0">暂无履历节点</p>
+            )}
+          </div>
+
+          <form class="adm-card" onSubmit={(e) => void saveTimeline(e)}>
+            <div class="adm-card-head">
+              <div>
+                <h3>履历节点列表</h3>
+                <span class="adm-subtle">按左新右旧顺序排列，拖拽节点即可调整位置</span>
+              </div>
+              <div class="adm-row">
+                <button
+                  type="button"
+                  class="adm-btn is-sm"
+                  onClick={() =>
+                    setTlForm([
+                      { period: "2026 — NOW", tag: "经历", title: "", organization: "", summary: "", tone: "current" },
+                      ...tlForm,
+                    ])
+                  }
+                >
+                  <AdminIcon name="plus" size={14} />
+                  <span>新增节点</span>
+                </button>
+                <button type="submit" class="adm-btn is-primary" disabled={!tlDirty || saving} data-save-timeline>
+                  {saving ? "保存中…" : "保存履历"}
+                </button>
+              </div>
+            </div>
+
+            <div class="adm-list-box">
+              {tlForm.map((item, idx) => (
+                <div
+                  key={idx}
+                  class={`adm-social-item-card${dragTlIdx === idx ? " is-dragging" : ""}`}
+                  draggable
+                  onDragStart={() => setDragTlIdx(idx)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragTlIdx !== null) reorderTimeline(dragTlIdx, idx);
+                    setDragTlIdx(null);
+                  }}
+                  onDragEnd={() => setDragTlIdx(null)}
+                >
+                  <div class="adm-toolbar" style="margin-bottom:10px">
+                    <div class="adm-row">
+                      <span class="adm-drag-handle" title="拖拽调整顺序"><AdminIcon name="drag" size={15} /></span>
+                      <strong>{item.title || `履历节点 ${idx + 1}`}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      class="adm-icon-btn is-danger"
+                      aria-label="删除节点"
+                      onClick={() => setTlForm(tlForm.filter((_, i) => i !== idx))}
+                    >
+                      <AdminIcon name="trash" size={14} />
+                    </button>
+                  </div>
+
+                  <div class="adm-form-grid">
+                    <div class="adm-field">
+                      <label>时间段</label>
+                      <input
+                        class="adm-input"
+                        placeholder="如 2026 — NOW"
+                        value={item.period}
+                        onInput={(e) => {
+                          const next = [...tlForm];
+                          next[idx] = { ...item, period: (e.currentTarget as HTMLInputElement).value };
+                          setTlForm(next);
+                        }}
+                      />
+                    </div>
+                    <div class="adm-field">
+                      <label>角色 / 标题</label>
+                      <input
+                        class="adm-input"
+                        placeholder="如 后端研发工程师"
+                        value={item.title}
+                        onInput={(e) => {
+                          const next = [...tlForm];
+                          next[idx] = { ...item, title: (e.currentTarget as HTMLInputElement).value };
+                          setTlForm(next);
+                        }}
+                      />
+                    </div>
+                    <div class="adm-field">
+                      <label>组织 / 方向</label>
+                      <input
+                        class="adm-input"
+                        value={item.organization}
+                        onInput={(e) => {
+                          const next = [...tlForm];
+                          next[idx] = { ...item, organization: (e.currentTarget as HTMLInputElement).value };
+                          setTlForm(next);
+                        }}
+                      />
+                    </div>
+                    <div class="adm-field">
+                      <label>标签与信标色</label>
+                      <div class="adm-row">
+                        <input
+                          class="adm-input"
+                          style="flex:1"
+                          placeholder="如 实习 / 教育"
+                          value={item.tag}
+                          onInput={(e) => {
+                            const next = [...tlForm];
+                            next[idx] = { ...item, tag: (e.currentTarget as HTMLInputElement).value };
+                            setTlForm(next);
+                          }}
+                        />
+                        <div class="adm-swatch-row">
+                          {TIMELINE_TONES.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              class={`adm-swatch is-${t.id}${item.tone === t.id ? " is-active" : ""}`}
+                              title={t.label}
+                              onClick={() => {
+                                const next = [...tlForm];
+                                next[idx] = { ...item, tone: t.id };
+                                setTlForm(next);
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="adm-field is-full">
+                      <label>一句话简述</label>
+                      <input
+                        class="adm-input"
+                        value={item.summary}
+                        onInput={(e) => {
+                          const next = [...tlForm];
+                          next[idx] = { ...item, summary: (e.currentTarget as HTMLInputElement).value };
+                          setTlForm(next);
+                        }}
+                      />
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+          </form>
+        </>
+      )}
+
+      {/* 项目编辑右侧抽屉（带实时卡片预览与 4 套 SVG 示意画选择器） */}
+      <SlideDrawer
+        open={drawerOpen}
+        wide
+        title={form.id ? `编辑项目：${form.name || form.slug}` : "上架新项目"}
+        subtitle="所见即所得配置封面、示意画与展板详情"
+        onClose={() => setDrawerOpen(false)}
+        footer={
+          <>
+            <button type="button" class="adm-btn" onClick={() => setDrawerOpen(false)}>取消</button>
+            <button type="button" class="adm-btn is-primary" disabled={saving} onClick={(e) => void saveProject(e)}>
+              {saving ? "保存中…" : "保存项目"}
+            </button>
+          </>
+        }
+      >
+        <form onSubmit={(e) => void saveProject(e)}>
+          {/* 实时迷你卡片预览 */}
+          <div class="adm-shop-card" style="max-width:340px;margin:0 auto 18px">
+            <div class="adm-top-rail" aria-hidden="true"><i /><i /><i /></div>
+            <div class="adm-shop-cover">
+              {form.coverPreviewUrl ? (
+                <img src={form.coverPreviewUrl} alt="" />
+              ) : (
+                <div dangerouslySetInnerHTML={{ __html: buildCoverPoster(form.schematic || "desk") }} />
+              )}
+              <div class="adm-shop-cover-badges">
+                {form.badge && <span class="adm-shop-sticker">{form.badge}</span>}
+                <span class="adm-shop-status">{statusLabel(form.status)}</span>
+                {form.year ? <span class="adm-shop-status">{form.year}</span> : null}
               </div>
             </div>
-            <footer class="adm-modal-foot">
-              <button type="button" class="adm-btn" onClick={() => setEditorOpen(false)}>取消</button>
-              <button type="submit" class="adm-btn is-primary" disabled={saving}>
-                {saving ? "保存中…" : "保存项目"}
-              </button>
-            </footer>
-          </form>
-        </div>
-      )}
+            <div class="adm-shop-body">
+              {form.code && <span class="adm-shop-code">{form.code}</span>}
+              <h4>{form.name || "项目名称预览"}</h4>
+              <p class="adm-shop-tagline">{form.tagline || "一句话项目定位…"}</p>
+            </div>
+          </div>
+
+          <div class="adm-form-grid">
+            <div class="adm-field">
+              <label>项目名称</label>
+              <input
+                class="adm-input"
+                required
+                placeholder="例如：Closure Desk"
+                value={form.name}
+                onInput={(e) => setForm({ ...form, name: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+            <div class="adm-field">
+              <label>状态与年份</label>
+              <div class="adm-row">
+                <select
+                  class="adm-select"
+                  style="flex:1"
+                  value={String(form.status)}
+                  onChange={(e) => setForm({ ...form, status: Number((e.currentTarget as HTMLSelectElement).value) as ProjectStatus })}
+                >
+                  {STATUS_META.map((o) => <option key={o.value} value={String(o.value)}>{o.label}</option>)}
+                </select>
+                <input
+                  type="number"
+                  class="adm-input"
+                  style="width:96px"
+                  value={form.year}
+                  onInput={(e) => setForm({ ...form, year: Number((e.currentTarget as HTMLInputElement).value) })}
+                />
+              </div>
+            </div>
+
+            <div class="adm-field is-full">
+              <label>一句话定位</label>
+              <input
+                class="adm-input"
+                placeholder="简洁介绍这个项目解决了什么问题"
+                value={form.tagline}
+                onInput={(e) => setForm({ ...form, tagline: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+
+            <div class="adm-field is-full">
+              <label>详细介绍（展开卡片时展示）</label>
+              <textarea
+                class="adm-textarea"
+                value={form.description}
+                onInput={(e) => setForm({ ...form, description: (e.currentTarget as HTMLTextAreaElement).value })}
+              />
+            </div>
+
+            <div class="adm-field is-full">
+              <label>
+                <span>橱窗封面（可上传实景图，或直接选一套内置示意画）</span>
+                <div class="adm-row">
+                  <button type="button" class="adm-btn is-xs" onClick={() => setCoverPickerOpen(true)}>
+                    <AdminIcon name="upload" size={12} />
+                    <span>{form.coverAssetId ? "更换实景封面" : "上传实景封面"}</span>
+                  </button>
+                  {form.coverAssetId && (
+                    <button
+                      type="button"
+                      class="adm-btn is-xs is-ghost"
+                      onClick={() => setForm({ ...form, coverAssetId: "", coverPreviewUrl: "" })}
+                    >
+                      改用示意画
+                    </button>
+                  )}
+                </div>
+              </label>
+
+              {!form.coverAssetId && (
+                <div class="adm-schematic-grid">
+                  {SCHEMATIC_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      class={`adm-schematic-opt${form.schematic === preset.id ? " is-active" : ""}`}
+                      onClick={() => setForm({ ...form, schematic: preset.id })}
+                    >
+                      <div class="adm-schematic-opt-art" dangerouslySetInnerHTML={{ __html: buildCoverPoster(preset.id) }} />
+                      <div class="adm-schematic-opt-meta">
+                        <strong>{preset.label}</strong>
+                        <span>{preset.desc}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div class="adm-field is-full">
+              <label>技术栈标签</label>
+              <TagInput
+                values={form.techStack}
+                onChange={(techStack) => setForm({ ...form, techStack })}
+                placeholder="输入技术名回车添加，如 Golang、PostgreSQL…"
+              />
+            </div>
+
+            <div class="adm-field">
+              <label>代码仓库链接</label>
+              <input
+                class="adm-input"
+                placeholder="https://github.com/..."
+                value={form.repoUrl}
+                onInput={(e) => setForm({ ...form, repoUrl: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+            <div class="adm-field">
+              <label>在线演示链接（可选）</label>
+              <input
+                class="adm-input"
+                placeholder="https://..."
+                value={form.demoUrl}
+                onInput={(e) => setForm({ ...form, demoUrl: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+
+            <div class="adm-field">
+              <label>关联文章笔记（可选）</label>
+              <select
+                class="adm-select"
+                value={form.relatedPostId}
+                onChange={(e) => setForm({ ...form, relatedPostId: (e.currentTarget as HTMLSelectElement).value })}
+              >
+                <option value="">不关联文章</option>
+                {posts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.draftLink?.title || p.draftLink?.slug} ({p.liveRevision ? "已发布" : "草稿"})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div class="adm-field">
+              <label>推荐角标（可选）</label>
+              <input
+                class="adm-input"
+                placeholder="如 ★ PICK / NEW"
+                value={form.badge}
+                onInput={(e) => setForm({ ...form, badge: (e.currentTarget as HTMLInputElement).value })}
+              />
+            </div>
+
+            <div class="adm-field is-full">
+              <details class="adm-disclosure">
+                <summary>
+                  <span>展开卡片规格参数与编号（可选）</span>
+                  <AdminIcon name="chevron-down" size={14} />
+                </summary>
+                <div class="adm-disclosure-body">
+                  <div class="adm-form-grid">
+                    <div class="adm-field">
+                      <label>陈列代号</label>
+                      <input
+                        class="adm-input"
+                        value={form.code}
+                        onInput={(e) => setForm({ ...form, code: (e.currentTarget as HTMLInputElement).value })}
+                      />
+                    </div>
+                    {!form.id && (
+                      <div class="adm-field">
+                        <label>终端文件名标识（留空自动生成）</label>
+                        <input
+                          class="adm-input"
+                          placeholder="如 closure-desk"
+                          value={form.slug}
+                          onInput={(e) => setForm({ ...form, slug: (e.currentTarget as HTMLInputElement).value })}
+                        />
+                      </div>
+                    )}
+                    <div class="adm-field is-full">
+                      <label>项目规格参数（Specs）</label>
+                      <div class="adm-list-box">
+                        {form.specs.map((spec, idx) => (
+                          <div key={idx} class="adm-row">
+                            <input
+                              class="adm-input"
+                              style="flex:1"
+                              placeholder="参数名（如 PROTOCOL）"
+                              value={spec.label}
+                              onInput={(e) => {
+                                const next = [...form.specs];
+                                next[idx] = { ...spec, label: (e.currentTarget as HTMLInputElement).value };
+                                setForm({ ...form, specs: next });
+                              }}
+                            />
+                            <input
+                              class="adm-input"
+                              style="flex:1"
+                              placeholder="参数值（如 Connect RPC）"
+                              value={spec.value}
+                              onInput={(e) => {
+                                const next = [...form.specs];
+                                next[idx] = { ...spec, value: (e.currentTarget as HTMLInputElement).value };
+                                setForm({ ...form, specs: next });
+                              }}
+                            />
+                            <button
+                              type="button"
+                              class="adm-icon-btn is-danger"
+                              aria-label="删除规格"
+                              onClick={() => setForm({ ...form, specs: form.specs.filter((_, i) => i !== idx) })}
+                            >
+                              <AdminIcon name="trash" size={14} />
+                            </button>
+                          </div>
+                        ))}
+                        <div>
+                          <button
+                            type="button"
+                            class="adm-btn is-xs"
+                            onClick={() => setForm({ ...form, specs: [...form.specs, { label: "", value: "" }] })}
+                          >
+                            <AdminIcon name="plus" size={13} />
+                            <span>添加规格参数</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </form>
+      </SlideDrawer>
 
       <MediaPickerModal
         open={coverPickerOpen}
-        title="选择或上传项目封面图"
+        title="选择或上传项目实景封面"
         acceptPrefix="image/"
         acceptAttr="image/*"
         onClose={() => setCoverPickerOpen(false)}
         onSelect={(asset) => {
           setCoverPickerOpen(false);
           setForm((prev) => ({ ...prev, coverAssetId: asset.id }));
+          resolveAdminAssetPreview(asset.id)
+            .then((url) => setForm((prev) => (prev.coverAssetId === asset.id ? { ...prev, coverPreviewUrl: url } : prev)))
+            .catch(() => {});
         }}
       />
     </section>

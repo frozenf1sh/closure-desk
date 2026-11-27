@@ -1,11 +1,11 @@
 /**
- * 管理后台认证守卫页面：
- * - 自动根据单飞 GET /auth/session 的响应展示 OIDC 登录或本地回环开发者登录按钮；
- * - 未配置任何认证方式时清晰给出服务端启动提示。
+ * 管理工作台登录守卫页：延续纸感点阵书桌与可露希尔蓝紫美学。
  */
 import { useState } from "preact/hooks";
+import closureIcon from "../../assets/closure/closure-icon.webp";
 import { loginWithDevMode, loadSession, startOidcLogin, type AuthState } from "../lib/auth.ts";
 import { resolveSiteUrl } from "../lib/base.ts";
+import { AdminIcon } from "./AdminIcons.tsx";
 
 export function LoginGate({ auth }: { auth: AuthState }) {
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export function LoginGate({ auth }: { auth: AuthState }) {
     try {
       await loginWithDevMode();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "开发登录失败");
+      setLocalError(err instanceof Error ? err.message : "本地登录失败");
     } finally {
       setBusy(false);
     }
@@ -26,20 +26,28 @@ export function LoginGate({ auth }: { auth: AuthState }) {
   return (
     <div class="adm-login-wrap">
       <section class="adm-login-card">
-        <div class="adm-login-kicker">CLOSURE.DESK // ADMIN CONSOLE</div>
-        <h1>管理工作台</h1>
+        <div class="adm-top-rail" aria-hidden="true"><i /><i /><i /></div>
+        <div class="adm-login-head">
+          <div class="adm-brand-avatar is-lg">
+            <img src={closureIcon} alt="" aria-hidden="true" />
+          </div>
+          <div>
+            <div class="adm-login-kicker">CLOSURE.DESK // STUDIO</div>
+            <h1>回到你的书桌工作台</h1>
+          </div>
+        </div>
         <p class="adm-muted">
-          管理文章草稿、书桌资料、项目履历、画廊展陈、塞壬曲库与 R2 媒体资产。
+          在这里所见即所得地打理近况便利贴、文章、画廊相片叠、塞壬歌单与项目橱窗。
         </p>
 
         {auth.status === "loading" && (
-          <div class="adm-login-state">正在核验管理员会话…</div>
+          <div class="adm-login-state">正在确认登录状态…</div>
         )}
 
         {auth.status === "error" && (
           <div class="adm-alert is-danger">
             <p>{auth.error}</p>
-            <button type="button" class="adm-btn" onClick={() => void loadSession({ force: true })}>
+            <button type="button" class="adm-btn is-sm" onClick={() => void loadSession({ force: true })}>
               重试连接
             </button>
           </div>
@@ -49,40 +57,46 @@ export function LoginGate({ auth }: { auth: AuthState }) {
           <div class="adm-alert is-warning">
             <strong>后端尚未启用管理员认证</strong>
             <p>
-              本地联调请为 Go 后端配置 <code>DEV_ADMIN_AUTH=1</code>（仅限回环地址）；生产环境请配置 HTTPS OIDC 环境变量。
+              本地联调请设置 <code>DEV_ADMIN_AUTH=1</code>；线上部署请配置 HTTPS OIDC 参数。
             </p>
           </div>
         )}
 
         {auth.status === "unauthenticated" && auth.authMode === "dev" && (
           <div class="adm-login-actions">
-            <div class="adm-alert is-info">
-              当前为本地回环开发模式（<code>DEV_ADMIN_AUTH=1</code>），仍完整执行服务端数据库会话、Origin 与 CSRF 校验。
-            </div>
             {localError && <div class="adm-alert is-danger">{localError}</div>}
             <button
               type="button"
-              class="adm-btn is-primary is-lg"
+              class="adm-btn is-primary is-lg is-block"
               disabled={busy}
               onClick={handleDevLogin}
               data-dev-login
             >
-              {busy ? "正在建立本地会话…" : "本地开发者一键登录"}
+              {busy ? "正在进入工作台…" : "本地开发模式一键进入"}
             </button>
+            <span class="adm-muted" style="font-size:12px;text-align:center">
+              仅限本机回环地址的本地会话登录
+            </span>
           </div>
         )}
 
         {auth.status === "unauthenticated" && (auth.authMode === "oidc" || auth.authMode === "unknown") && (
           <div class="adm-login-actions">
-            <button type="button" class="adm-btn is-primary is-lg" onClick={startOidcLogin} data-oidc-login>
-              通过 OIDC 站主身份登录
+            <button
+              type="button"
+              class="adm-btn is-primary is-lg is-block"
+              onClick={startOidcLogin}
+              data-oidc-login
+            >
+              使用站主身份登录
             </button>
           </div>
         )}
 
         <div class="adm-login-foot">
-          <a href={resolveSiteUrl("")} class="adm-link">
-            ← 返回访客书桌
+          <a href={resolveSiteUrl("")} class="adm-back-link">
+            <AdminIcon name="arrow-left" size={14} />
+            <span>返回游客书桌</span>
           </a>
         </div>
       </section>

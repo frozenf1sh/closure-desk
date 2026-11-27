@@ -1,17 +1,18 @@
 /**
  * 画廊作品可视化焦点拾取器：
- * 在预览图上直接点击或拖拽准星，实时计算 focal_x / focal_y（0..100 整数百分比），
- * 并同步展示相片叠裁剪后的局部构图预览。
+ * 在预览图上点击或拖拽准星，右侧实时预览书桌拍立得相片叠的真实裁切效果。
  */
 import { useRef } from "preact/hooks";
 
 export function FocalPointPicker({
   imageUrl,
+  artistName,
   focalX,
   focalY,
   onChange,
 }: {
   imageUrl: string;
+  artistName?: string;
   focalX: number | undefined;
   focalY: number | undefined;
   onChange: (next: { focalX: number | undefined; focalY: number | undefined }) => void;
@@ -37,25 +38,24 @@ export function FocalPointPicker({
     <div class="adm-field is-full">
       <div class="adm-toolbar" style="margin-bottom:6px">
         <label style="margin:0">
-          可视化焦点位置：{isCustom ? `${displayX}% / ${displayY}%` : "默认（50% / 25%）"}
+          画面焦点位置 <span class="adm-focal-coord">{displayX}% · {displayY}%</span>
         </label>
         {isCustom && (
           <button
             type="button"
-            class="adm-btn is-sm is-ghost"
+            class="adm-btn is-xs is-ghost"
             onClick={() => onChange({ focalX: undefined, focalY: undefined })}
           >
-            恢复默认 50/25
+            恢复默认焦点
           </button>
         )}
       </div>
 
       {imageUrl ? (
-        <div class="adm-row" style="align-items:flex-start;gap:14px">
+        <div class="adm-focal-layout">
           <div
             ref={stageRef}
             class="adm-focal-stage"
-            style="flex:1;min-width:220px"
             data-focal-stage
             onPointerDown={(e) => {
               draggingRef.current = true;
@@ -81,15 +81,21 @@ export function FocalPointPicker({
             />
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:6px">
-            <span class="adm-muted" style="font-size:11px">书桌卡片裁剪效果</span>
-            <div class="adm-focal-preview">
-              <img src={imageUrl} alt="" style={`object-position:${displayX}% ${displayY}%`} />
+          <div class="adm-focal-polaroid-wrap">
+            <span class="adm-muted" style="font-size:11px">书桌拍立得预览</span>
+            <div class="adm-live-polaroid-mini">
+              <div class="adm-live-polaroid-frame">
+                <img src={imageUrl} alt="" style={`object-position:${displayX}% ${displayY}%`} />
+              </div>
+              <div class="adm-live-polaroid-cap">
+                <span>{artistName?.trim() ? `by ${artistName.trim()}` : "by xxx"}</span>
+                <em>01 / 09</em>
+              </div>
             </div>
           </div>
         </div>
       ) : (
-        <p class="adm-muted" style="margin:0">请先选择作品图片，即可点击设置可视化焦点。</p>
+        <p class="adm-muted" style="margin:0">选择图片后，点击画面任意位置即可微调裁切重心。</p>
       )}
     </div>
   );

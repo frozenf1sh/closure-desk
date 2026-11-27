@@ -1,8 +1,5 @@
 /**
- * 通用 R2 媒体直传与选择器弹窗：
- * - 支持直接拖拽/选择文件执行三步直传（计算 SHA-256 -> BeginUpload -> PUT -> CompleteUpload）；
- * - 支持按 MIME 前缀（image/、audio/）从已有 READY 媒体库分页挑选；
- * - 缩略图统一经 resolveAdminAssetPreview 会话缓存加载，禁止重复请求预览接口。
+ * 通用媒体上传与精选弹窗：支持拖入直传与缩略图点选，隐藏底层资产 ID 与校验术语。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { AssetState, type Asset } from "../../gen/closuredesk/media/v1/admin_pb.ts";
@@ -10,13 +7,14 @@ import { formatBytes } from "../lib/base.ts";
 import { resolveAdminAssetPreview } from "../lib/media-preview.ts";
 import { formatAdminError, isAbortError, mediaAdminClient } from "../lib/rpc.ts";
 import { uploadMediaAsset, type UploadProgress } from "../lib/upload.ts";
+import { AdminIcon } from "./AdminIcons.tsx";
 import { pushToast } from "./Toast.tsx";
 
 const STAGE_LABEL: Record<UploadProgress["stage"], string> = {
-  hashing: "计算 SHA-256",
-  preparing: "申请上传凭证",
-  uploading: "直传对象存储",
-  verifying: "服务端安全校验",
+  hashing: "准备文件",
+  preparing: "请求上传",
+  uploading: "上传中",
+  verifying: "处理中",
 };
 
 /** 惰性加载单个私有媒体缩略图，复用会话缓存避免重复请求。 */
@@ -36,19 +34,24 @@ export function AssetThumb({ asset }: { asset: Asset }) {
   if (!isImage) {
     return (
       <div class="adm-thumb-fallback">
+        <AdminIcon name={asset.contentType.startsWith("audio/") ? "audio" : "media"} size={22} />
         <span>{asset.contentType.startsWith("audio/") ? "AUDIO" : "FILE"}</span>
       </div>
     );
   }
   if (!url) {
-    return <div class="adm-thumb-fallback"><span>IMG</span></div>;
+    return (
+      <div class="adm-thumb-fallback">
+        <AdminIcon name="image" size={20} />
+      </div>
+    );
   }
   return <img class="adm-thumb-img" src={url} alt={asset.filename} loading="lazy" />;
 }
 
 export function MediaPickerModal({
   open,
-  title = "选择或上传媒体",
+  title = "选择或上传文件",
   acceptPrefix = "",
   acceptAttr = "image/*",
   onSelect,
@@ -66,6 +69,7 @@ export function MediaPickerModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function loadPage(token = "", append = false, signal?: AbortSignal) {
@@ -79,7 +83,7 @@ export function MediaPickerModal({
       setAssets((prev) => (append ? [...prev, ...res.assets] : res.assets));
       setNextToken(res.nextPageToken);
     } catch (err) {
-      if (!isAbortError(err)) setError(formatAdminError(err, "加载媒体库失败").message);
+      if (!isAbortError(err)) setError(formatAdminError(err, "加载文件列表失败").message);
     } finally {
       setLoading(false);
     }
@@ -104,10 +108,10 @@ export function MediaPickerModal({
     try {
       const created = await uploadMediaAsset(file, { onProgress: setProgress });
       setAssets((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
-      pushToast(`已上传并校验：${created.filename}`, "success");
+      pushToast(`已上传：${created.filename}`, "success");
       onSelect(created);
     } catch (err) {
-      setError(formatAdminError(err, "文件上传失败").message);
+      setError(formatAdminError(err, "上传失败").message);
     } finally {
       setProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -117,13 +121,25 @@ export function MediaPickerModal({
   return (
     <div class="adm-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="adm-modal is-wide" role="dialog" aria-modal="true" aria-label={title}>
+        <div class="adm-top-rail" aria-hidden="true"><i /><i /><i /></div>
         <header class="adm-modal-head">
           <h3>{title}</h3>
-          <button type="button" class="adm-btn is-sm" onClick={onClose}>关闭</button>
+          <button type="button" class="adm-icon-btn" onClick={onClose} aria-label="关闭">
+            <AdminIcon name="close" size={16} />
+          </button>
         </header>
 
         <div class="adm-modal-body">
-          <div class="adm-upload-strip">
+          <div
+            class={`adm-dropzone${dragging ? " is-dragging" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              void handleFile(e.dataTransfer?.files?.[0]);
+            }}
+          >
             <input
               ref={fileInputRef}
               type="file"
@@ -137,9 +153,10 @@ export function MediaPickerModal({
               disabled={Boolean(progress)}
               onClick={() => fileInputRef.current?.click()}
             >
-              {progress ? `${STAGE_LABEL[progress.stage]} ${progress.percent}%` : "上传新文件到 R2"}
+              <AdminIcon name="upload" size={15} />
+              <span>{progress ? `${STAGE_LABEL[progress.stage]} ${progress.percent}%` : "上传新文件"}</span>
             </button>
-            <span class="adm-muted">支持直接从已就绪媒体库复用，避免重复上传</span>
+            <span class="adm-muted">支持直接拖拽文件到这里，或从下方已传素材中直接复用</span>
           </div>
 
           {error && <div class="adm-alert is-danger">{error}</div>}
@@ -157,14 +174,14 @@ export function MediaPickerModal({
                 </div>
                 <div class="adm-media-pick-meta">
                   <strong title={asset.filename}>{asset.filename}</strong>
-                  <span>{formatBytes(asset.sizeBytes)} · {asset.contentType}</span>
+                  <span>{formatBytes(asset.sizeBytes)}</span>
                 </div>
               </button>
             ))}
           </div>
 
           {!loading && visible.length === 0 && (
-            <p class="adm-empty">当前筛选下没有可用的就绪媒体，请点击上方按钮上传。</p>
+            <p class="adm-empty">还没有可用素材，点击上方按钮或拖入文件即可上传。</p>
           )}
 
           {nextToken && (
@@ -175,7 +192,7 @@ export function MediaPickerModal({
                 disabled={loading}
                 onClick={() => void loadPage(nextToken, true)}
               >
-                {loading ? "加载中…" : "加载更多媒体"}
+                {loading ? "加载中…" : "加载更多"}
               </button>
             </div>
           )}

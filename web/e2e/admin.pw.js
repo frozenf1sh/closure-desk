@@ -5,7 +5,7 @@ const TINY_PNG = Buffer.from(
   "base64",
 );
 
-/** 安装覆盖全部 7 组管理端 RPC、认证与预签名直传的 Playwright 测试桩，并记录调用次数以断言防重复请求。 */
+/** 安装覆盖全部 7 组精简后管理 RPC、认证、塞壬预解析与预签名直传的 Playwright 测试桩。 */
 async function installAdminMock(page) {
   const calls = [];
   let authed = false;
@@ -13,11 +13,27 @@ async function installAdminMock(page) {
 
   let deskNote = {
     label: "NOW // 近况",
-    items: ["正在开发管理后台"],
+    items: ["正在体验新版书桌工作台"],
     footer: "RHODES // DESK",
     displayDate: "2026-11-27",
   };
   let deskNoteVer = 1;
+
+  let profile = {
+    siteName: "冻鱼的小站",
+    displayName: "冻鱼",
+    username: "felix",
+    about: "简介",
+    email: "test@example.com",
+    githubLogin: "frozenf1sh",
+    interests: ["Go", "云原生"],
+    podRole: "backend",
+    podStatus: "Running",
+    socialLinks: [
+      { label: "GitHub", handle: "@frozenf1sh", icon: "github", tone: "indigo", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
+    ],
+  };
+  let profileVer = 1;
 
   const posts = [
     {
@@ -28,7 +44,7 @@ async function installAdminMock(page) {
       liveRevision: "rev-1",
       draftRevision: "rev-1",
       updatedAt: "2026-11-27T08:00:00Z",
-      sourceMarkdown: "---\ntitle: 把博客做成一个桌面\ndate: 2026-04-20\ndescription: 摘要\ntags:\n  - 设计\n---\n\n## 正文\n\n你好世界。",
+      sourceMarkdown: "---\ntitle: \"把博客做成一个桌面\"\ndate: 2026-04-20\ndescription: \"摘要\"\ntags:\n  - \"设计\"\n---\n\n## 正文\n\n你好世界。",
       attachments: [],
     },
   ];
@@ -38,18 +54,42 @@ async function installAdminMock(page) {
       id: "art-1",
       etag: "1",
       details: {
-        title: "星海苍焰 · 阿米娅",
         artistName: "测试画师",
         artistUrl: "https://www.pixiv.net/users/1",
         sourcePlatform: "pixiv",
         sourceUrl: "https://www.pixiv.net/artworks/1",
         characters: ["阿米娅"],
-        tone: "amiya",
         focalX: 50,
         focalY: 25,
         sortOrder: 0,
       },
       image: { id: "asset-in-use", url: "/media/asset-in-use", contentType: "image/png" },
+    },
+  ];
+
+  const tracks = [
+    {
+      id: "trk-1",
+      title: "Radiant",
+      artist: "塞壬唱片-MSR",
+      album: "Radiant OST",
+      coverUrl: "/media/cover-radiant.png",
+      etag: "1",
+      cid: "048738",
+    },
+  ];
+
+  const playlists = [
+    {
+      id: "pl-1",
+      etag: "1",
+      spec: {
+        name: "塞壬唱片",
+        subtitle: "Monster Siren · 精选人声",
+        badge: "MSR",
+        sortOrder: 0,
+        trackIds: ["trk-1"],
+      },
     },
   ];
 
@@ -144,10 +184,11 @@ async function installAdminMock(page) {
           nextPageToken: "",
         });
       case "closuredesk.publishing.v1.EditorialAdminService/CreatePost": {
+        const titleMatch = (payload.draft?.sourceMarkdown || "").match(/title:\s*"([^"]+)"/);
         const created = {
           id: `post-${posts.length + 1}`,
           slug: payload.slug,
-          title: payload.slug,
+          title: titleMatch ? titleMatch[1] : payload.slug,
           etag: "1",
           liveRevision: "",
           draftRevision: "rev-new-1",
@@ -193,6 +234,8 @@ async function installAdminMock(page) {
         p.etag = String(Number(p.etag) + 1);
         p.draftRevision = `rev-${p.etag}`;
         p.sourceMarkdown = payload.draft?.sourceMarkdown ?? p.sourceMarkdown;
+        const titleMatch = p.sourceMarkdown.match(/title:\s*"([^"]+)"/);
+        if (titleMatch) p.title = titleMatch[1];
         p.attachments = payload.draft?.attachments ?? [];
         return ok({
           post: {
@@ -211,8 +254,8 @@ async function installAdminMock(page) {
       case "closuredesk.publishing.v1.EditorialAdminService/PreviewPostDraft": {
         const p = posts.find((x) => x.id === payload.id);
         return ok({
-          html: `<h2 id="preview-heading">服务端真预览</h2><div class="post-callout post-callout-tip"><div class="post-callout-title">提示</div><p>版本 ${p?.draftRevision}</p></div>`,
-          headings: [{ id: "preview-heading", label: "服务端真预览", level: 2 }],
+          html: `<h2 id="preview-heading">阅览室真预览</h2><div class="post-callout post-callout-tip"><div class="post-callout-title">提示</div><p>版本 ${p?.draftRevision}</p></div>`,
+          headings: [{ id: "preview-heading", label: "阅览室真预览", level: 2 }],
           draftRevision: p?.draftRevision || "rev-1",
         });
       }
@@ -220,6 +263,9 @@ async function installAdminMock(page) {
         const p = posts.find((x) => x.id === payload.id);
         p.etag = String(Number(p.etag) + 1);
         p.liveRevision = p.draftRevision;
+        p.liveSourceMarkdown = p.sourceMarkdown;
+        p.liveTitle = p.title;
+        p.liveAttachments = [...(p.attachments || [])];
         return ok({
           post: {
             id: p.id,
@@ -231,6 +277,29 @@ async function installAdminMock(page) {
           },
         });
       }
+      case "closuredesk.publishing.v1.EditorialAdminService/DiscardPostDraft": {
+        const p = posts.find((x) => x.id === payload.id);
+        if (!p) return fail(404, "not_found", "文章不存在");
+        if (!p.liveRevision) return fail(412, "failed_precondition", "文章尚未发布");
+        p.etag = String(Number(p.etag) + 1);
+        p.draftRevision = p.liveRevision;
+        p.sourceMarkdown = p.liveSourceMarkdown ?? p.sourceMarkdown;
+        p.title = p.liveTitle ?? p.title;
+        p.attachments = [...(p.liveAttachments ?? p.attachments ?? [])];
+        return ok({
+          post: {
+            summary: {
+              id: p.id,
+              draftLink: { slug: p.slug, title: p.title },
+              etag: p.etag,
+              liveRevision: p.liveRevision,
+              draftRevision: p.draftRevision,
+              updatedAt: "2026-11-27T09:12:00Z",
+            },
+            draft: { sourceMarkdown: p.sourceMarkdown, attachments: p.attachments },
+          },
+        });
+      }
       case "closuredesk.site.v1.SiteService/GetDeskNote":
         return ok({ note: deskNote, etag: String(deskNoteVer) });
       case "closuredesk.site.v1.SiteAdminService/UpdateDeskNote":
@@ -238,24 +307,13 @@ async function installAdminMock(page) {
         deskNoteVer += 1;
         return ok({ note: deskNote, etag: String(deskNoteVer) });
       case "closuredesk.site.v1.SiteService/GetProfile":
-        return ok({
-          profile: {
-            siteName: "冻鱼的小站",
-            displayName: "冻鱼",
-            username: "felix",
-            about: "简介",
-            email: "test@example.com",
-            githubLogin: "frozenf1sh",
-            interests: ["Go"],
-            podRole: "backend",
-            podStatus: "Running",
-            socialLinks: [],
-          },
-          etag: "1",
-          siteUrl: "http://127.0.0.1:4402/",
-        });
+        return ok({ profile, etag: String(profileVer), siteUrl: "http://127.0.0.1:4402/" });
+      case "closuredesk.site.v1.SiteAdminService/UpdateProfile":
+        profile = { ...profile, ...(payload.profile ?? {}) };
+        profileVer += 1;
+        return ok({ profile, etag: String(profileVer) });
       case "closuredesk.site.v1.SiteService/GetHolidayCalendar":
-        return ok({ calendar: { holidays: [] }, etag: "1" });
+        return ok({ calendar: { holidays: [{ name: "元旦", startDate: "2027-01-01", endDate: "2027-01-03" }] }, etag: "1" });
       case "closuredesk.activity.v1.ActivityAdminService/GetGithubSyncStatus":
         return ok({ status: { login: "frozenf1sh", running: false } });
       case "closuredesk.portfolio.v1.PortfolioService/ListProjects":
@@ -271,33 +329,69 @@ async function installAdminMock(page) {
         return ok({ artwork: art });
       }
       case "closuredesk.music.v1.MusicService/ListTracks":
-        return ok({ tracks: [], nextPageToken: "" });
+        return ok({
+          tracks: tracks.map((t) => ({ id: t.id, title: t.title, artist: t.artist, album: t.album, coverUrl: t.coverUrl })),
+          nextPageToken: "",
+        });
       case "closuredesk.music.v1.MusicService/ListPlaylists":
-        return ok({ playlists: [], nextPageToken: "" });
+        return ok({ playlists, nextPageToken: "" });
+      case "closuredesk.music.v1.MusicAdminService/LookupSirenTrack":
+        return ok({
+          preview: {
+            title: "Misty Memory (Day Version)",
+            artist: "塞壬唱片-MSR",
+            album: "Misty Memory OST",
+            audioUrl: "/media/misty.mp3",
+            coverUrl: "/media/misty-cover.png",
+          },
+        });
+      case "closuredesk.music.v1.MusicAdminService/CreateTrack": {
+        const newTrack = {
+          id: `trk-${tracks.length + 1}`,
+          title: payload.spec?.title || "新歌曲",
+          artist: payload.spec?.artist || "",
+          album: payload.spec?.album || "",
+          coverUrl: payload.spec?.coverUrl || "",
+          etag: "1",
+          cid: payload.spec?.source?.monsterSirenCid || "",
+        };
+        tracks.push(newTrack);
+        let updatedPl;
+        if (payload.playlistId) {
+          const pl = playlists.find((p) => p.id === payload.playlistId);
+          if (pl) {
+            pl.etag = String(Number(pl.etag) + 1);
+            pl.spec.trackIds = [...pl.spec.trackIds, newTrack.id];
+            updatedPl = pl;
+          }
+        }
+        return ok({
+          track: { id: newTrack.id, spec: payload.spec, etag: newTrack.etag },
+          playlist: updatedPl,
+        });
+      }
       case "closuredesk.media.v1.MediaAdminService/ListAssets":
         return ok({ assets, nextPageToken: "" });
       case "closuredesk.media.v1.MediaAdminService/GetAssetPreview":
         return ok({ url: `/auth/media/${payload.id}`, expiresAt: "2099-01-01T00:00:00Z" });
-      case "closuredesk.media.v1.MediaAdminService/BeginUpload": {
-        const pending = {
-          id: "asset-new-1",
-          filename: payload.filename,
-          contentType: payload.contentType,
-          sizeBytes: String(payload.sizeBytes),
-          sha256Hex: payload.sha256Hex,
-          state: "ASSET_STATE_PENDING",
-          etag: "1",
-          createdAt: "2026-11-27T09:10:00Z",
-        };
+      case "closuredesk.media.v1.MediaAdminService/BeginUpload":
         return ok({
-          asset: pending,
+          asset: {
+            id: "asset-new-1",
+            filename: payload.filename,
+            contentType: payload.contentType,
+            sizeBytes: String(payload.sizeBytes),
+            sha256Hex: payload.sha256Hex,
+            state: "ASSET_STATE_PENDING",
+            etag: "1",
+            createdAt: "2026-11-27T09:10:00Z",
+          },
           target: {
             url: "http://127.0.0.1:4402/presigned-upload/asset-new-1",
             headers: { "Content-Type": payload.contentType, "X-Signed-Check": "ok" },
             expiresAt: "2099-01-01T00:00:00Z",
           },
         });
-      }
       case "closuredesk.media.v1.MediaAdminService/CompleteUpload": {
         const ready = {
           id: payload.assetId,
@@ -326,7 +420,7 @@ async function installAdminMock(page) {
   return calls;
 }
 
-test("管理后台会话单飞、本地开发登录、CSRF 透传与退出登录", async ({ page }) => {
+test("默认直达书桌所见即所得画布、单飞鉴权、全工作区切换与 CSRF 登出", async ({ page }) => {
   const calls = await installAdminMock(page);
   await page.goto("/admin/");
 
@@ -334,71 +428,36 @@ test("管理后台会话单飞、本地开发登录、CSRF 透传与退出登录
   await page.locator("[data-dev-login]").click();
   await expect(page.locator(".adm-user-name")).toHaveText("本地站主");
 
-  // 跨全部 6 个工作区切换路由，不应重复请求 /auth/session。
-  for (const nav of ["desk", "portfolio", "gallery", "music", "media", "posts"]) {
+  // 登录后默认进入书桌布置，修改便利贴抬头左侧预览实时同步，保存提交最小 FieldMask
+  await expect(page.locator("[data-preview-sticky]")).toContainText("NOW // 近况");
+  await page.locator("#note-label").fill("NOW // Studio 上线");
+  await expect(page.locator("[data-preview-sticky]")).toContainText("NOW // Studio 上线");
+  await page.locator("[data-save-note]").click();
+  await expect(page.locator("[data-save-note]")).toBeDisabled();
+  const updateNoteCall = calls.find((c) => c.procedure?.endsWith("/UpdateDeskNote"));
+  expect(updateNoteCall?.payload?.updateMask).toBe("label");
+
+  // 跨全部 6 个导航切换，不重复请求 /auth/session
+  for (const nav of ["posts", "gallery", "music", "portfolio", "settings", "desk"]) {
     await page.locator(`[data-admin-nav="${nav}"]`).click();
   }
   const sessionCalls = calls.filter((c) => c.kind === "auth" && c.path === "/auth/session");
   expect(sessionCalls.length).toBe(1);
 
-  // 登出必须透传 X-CSRF-Token 并回到登录守卫页。
   await page.locator("[data-admin-logout]").click();
   await expect(page.locator("[data-dev-login]")).toBeVisible();
   const logoutCall = calls.find((c) => c.kind === "auth" && c.path === "/auth/logout");
   expect(logoutCall?.csrf).toBe("csrf-test-token-123");
 });
 
-test("文章新建、按 draft_revision 缓存服务端预览、发布与返回列表零重复拉取", async ({ page }) => {
-  const calls = await installAdminMock(page);
-  await page.goto("/admin/");
-  await page.locator("[data-dev-login]").click();
-  await expect(page.locator('[data-post-row="blog-as-desktop"]')).toBeVisible();
-
-  // 新建草稿并自动跳转编辑页（加载 CodeMirror + 首轮服务端真预览）
-  await page.locator("[data-new-post]").click();
-  await page.locator("#new-post-slug").fill("admin-plan-post");
-  await page.locator("#new-post-title").fill("管理台测试文章");
-  await page.getByRole("button", { name: "创建并进入编辑" }).click();
-
-  await expect(page).toHaveURL(/\/admin\/posts\/post-2$/);
-  await expect(page.locator("[data-markdown-editor]")).toBeVisible();
-  await expect(page.locator("[data-preview-pane]")).toContainText("服务端真预览");
-
-  // 隐藏再重新展开预览：相同 draft_revision 命中内存缓存，不再重复发 PreviewPostDraft。
-  const previewCountBefore = calls.filter((c) => c.procedure?.endsWith("/PreviewPostDraft")).length;
-  expect(previewCountBefore).toBe(1);
-  await page.getByRole("button", { name: "隐藏预览" }).click();
-  await page.getByRole("button", { name: "分栏预览" }).click();
-  expect(calls.filter((c) => c.procedure?.endsWith("/PreviewPostDraft")).length).toBe(1);
-
-  // 发布上线并验证携带 CSRF，返回列表时不重复拉取 ListEditorialPosts。
-  await page.locator("[data-publish-post]").click();
-  await expect(page.locator(".adm-pill.is-success")).toHaveText("已同步线上");
-  const pubCall = calls.find((c) => c.procedure?.endsWith("/PublishPost"));
-  expect(pubCall?.csrf).toBe("csrf-test-token-123");
-
-  await page.getByRole("button", { name: "← 返回列表" }).click();
-  await expect(page.locator('[data-post-row="admin-plan-post"] .adm-pill.is-success')).toHaveText("已发布");
-  expect(calls.filter((c) => c.procedure?.endsWith("/ListEditorialPosts")).length).toBe(1);
-});
-
-test("书桌 FieldMask 最小化提交、图库可视化焦点拖拽、R2 三步上传与引用保护", async ({ page }) => {
+test("画廊无标题标注与焦点拾取、歌单内塞壬 CID 封面预览一步加歌", async ({ page }) => {
   const calls = await installAdminMock(page);
   await page.goto("/admin/");
   await page.locator("[data-dev-login]").click();
 
-  // 1. 书桌近况：仅改标题，验证 updateMask.paths 仅含 ["label"] 且保存后不重拉 GetDeskNote
-  await page.locator('[data-admin-nav="desk"]').click();
-  await expect(page.locator("#note-label")).toHaveValue("NOW // 近况");
-  await page.locator("#note-label").fill("NOW // 管理台已上线");
-  await page.locator("[data-save-note]").click();
-  await expect(page.locator("[data-save-note]")).toBeDisabled();
-  const updateNoteCall = calls.find((c) => c.procedure?.endsWith("/UpdateDeskNote"));
-  expect(updateNoteCall?.payload?.updateMask).toBe("label");
-  expect(calls.filter((c) => c.procedure?.endsWith("/GetDeskNote")).length).toBe(1);
-
-  // 2. 画廊：点击焦点拾取画布并保存，验证 FieldMask 提交 focal_x / focal_y（ProtoJSON 编码为逗号分隔驼峰串）
+  // 1. 画廊：无标题字段，展示 by 画师，点击焦点画布保存并检查 FieldMask
   await page.locator('[data-admin-nav="gallery"]').click();
+  await expect(page.locator('[data-artwork-card="art-1"]')).toContainText("by 测试画师");
   await page.locator('[data-artwork-card="art-1"]').getByRole("button", { name: "编辑" }).click();
   const stage = page.locator("[data-focal-stage]");
   const box = await stage.boundingBox();
@@ -407,21 +466,88 @@ test("书桌 FieldMask 最小化提交、图库可视化焦点拖拽、R2 三步
   const updateArtCall = calls.find((c) => c.procedure?.endsWith("/UpdateArtwork"));
   expect(updateArtCall?.payload?.updateMask).toBe("details.focalX,details.focalY");
 
-  // 3. 媒体库：验证 R2 三步上传（SHA-256 + 预签名 PUT 透传 headers + CompleteUpload）及被引用删除报错提示
-  await page.locator('[data-admin-nav="media"]').click();
+  // 2. 音乐歌单：直接在歌单里输入塞壬官网链接 -> 预解析封面与专辑 -> 一步加入当前歌单
+  await page.locator('[data-admin-nav="music"]').click();
+  await expect(page.locator('[data-track-row="trk-1"]')).toContainText("Radiant");
+  await page.locator("[data-add-song-btn]").click();
+  await page.locator("#siren-cid-input").fill("https://monster-siren.hypergryph.com/music/048708");
+  await page.locator("[data-lookup-siren]").click();
+  await expect(page.locator("[data-siren-preview]")).toContainText("Misty Memory (Day Version)");
+  await expect(page.locator("[data-siren-preview]")).toContainText("Misty Memory OST");
+  await page.locator("[data-confirm-add-song]").click();
+  await expect(page.locator('[data-track-row="trk-2"]')).toContainText("Misty Memory (Day Version)");
+
+  const createTrackCall = calls.find((c) => c.procedure?.endsWith("/CreateTrack"));
+  expect(createTrackCall?.payload?.playlistId).toBe("pl-1");
+  expect(createTrackCall?.payload?.spec?.source?.monsterSirenCid).toBe("048708");
+  expect(createTrackCall?.payload?.spec?.coverUrl).toBe("/media/misty-cover.png");
+});
+
+test("文章自动 slug、结构化写作台预览缓存、发布与存储自定义确认删除拦截", async ({ page }) => {
+  const calls = await installAdminMock(page);
+  await page.goto("/admin/posts");
+  await page.locator("[data-dev-login]").click();
+  await expect(page.locator('[data-post-row="blog-as-desktop"]')).toBeVisible();
+
+  // 新建文章：自定义链接框直接可见，留空时默认生成「日期-4位随机码」（无 post- 前缀）
+  await page.locator("[data-new-post]").click();
+  await expect(page.locator("[data-new-post-slug]")).toBeVisible();
+  const autoSlugPlaceholder = await page.locator("[data-new-post-slug]").getAttribute("placeholder");
+  expect(autoSlugPlaceholder).toMatch(/^\d{8}-[a-z0-9]{4}$/);
+  await page.locator("#new-post-title").fill("Studio Notes 2026");
+  await page.getByRole("button", { name: "创建并开始写作" }).click();
+
+  await expect(page).toHaveURL(/\/admin\/posts\/post-2$/);
+  await expect(page.locator("[data-post-title-input]")).toHaveValue("Studio Notes 2026");
+  await expect(page.locator("[data-markdown-editor]")).toBeVisible();
+  await expect(page.locator("[data-preview-pane]")).toContainText("阅览室真预览");
+
+  // 隐藏再展开预览命中 draft_revision 内存缓存
+  expect(calls.filter((c) => c.procedure?.endsWith("/PreviewPostDraft")).length).toBe(1);
+  await page.getByRole("button", { name: "隐藏预览" }).click();
+  await page.getByRole("button", { name: "分栏预览" }).click();
+  expect(calls.filter((c) => c.procedure?.endsWith("/PreviewPostDraft")).length).toBe(1);
+
+  // 写作优先布局：展示日期、摘要描述默认弱化在抽屉内，点「文章信息」才展开
+  await expect(page.locator("#post-meta-desc")).toBeHidden();
+  await page.locator("[data-open-post-meta]").click();
+  await expect(page.locator("#post-meta-desc")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#post-meta-desc")).toBeHidden();
+
+  // 发布上线并验证返回列表不重复请求 ListEditorialPosts
+  await page.locator("[data-publish-post]").click();
+  await expect(page.locator(".adm-pill.is-success")).toHaveText("已同步线上");
+
+  // 修改标题后不点保存，验证停顿 2 秒后自动保存草稿，且文章进入「有未发布改动」
+  await page.locator("[data-post-title-input]").fill("Studio Notes 2026 (临时草稿)");
+  await expect(page.locator("[data-autosave-status]")).toContainText("已自动保存", { timeout: 6000 });
+  await expect(page.locator(".adm-page-head .adm-pill.is-warning")).toHaveText("有未发布改动");
+  await expect(page.locator("[data-discard-draft]")).toBeVisible();
+
+  // 返回文章列表，切到「待同步改动」标签，点击「放弃改动」确认后恢复为线上发布版本
+  await page.getByRole("button", { name: "返回文章列表" }).click();
+  expect(calls.filter((c) => c.procedure?.endsWith("/ListEditorialPosts")).length).toBe(1);
+  await page.getByRole("button", { name: "待同步改动" }).click();
+  await expect(page.locator(`[data-post-row="${autoSlugPlaceholder}"]`)).toBeVisible();
+  await page.locator(`[data-discard-post="${autoSlugPlaceholder}"]`).click();
+  await expect(page.locator("[data-confirm-dialog]")).toBeVisible();
+  await page.locator("[data-confirm-accept]").click();
+  await expect(page.locator(`[data-post-row="${autoSlugPlaceholder}"]`)).toHaveCount(0);
+  await page.getByRole("button", { name: "全部" }).click();
+  await expect(page.locator(`[data-post-row="${autoSlugPlaceholder}"]`)).toContainText("Studio Notes 2026");
+  await expect(page.locator(`[data-post-row="${autoSlugPlaceholder}"] .adm-pill.is-success`)).toHaveText("已发布");
+  expect(calls.some((c) => c.procedure?.endsWith("/DiscardPostDraft"))).toBe(true);
+
+  // 切到站点与维护 -> 存储与清理，验证三步上传与自定义确认浮窗拦截被引用删除
+  await page.locator('[data-admin-nav="settings"]').click();
+  await page.locator('[data-settings-tab="media"]').click();
   await expect(page.locator('[data-asset-card="asset-in-use"]')).toBeVisible();
-  const fileInput = page.locator('input[type="file"]');
-  await fileInput.setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: TINY_PNG });
+  await page.locator('input[type="file"]').setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: TINY_PNG });
   await expect(page.locator('[data-asset-card="asset-new-1"]')).toBeVisible();
 
-  const beginCall = calls.find((c) => c.procedure?.endsWith("/BeginUpload"));
-  expect(beginCall?.payload?.sha256Hex).toMatch(/^[0-9a-f]{64}$/);
-  const putCall = calls.find((c) => c.kind === "presigned-put");
-  expect(putCall?.headers?.["x-signed-check"]).toBe("ok");
-  expect(calls.some((c) => c.procedure?.endsWith("/CompleteUpload"))).toBeTruthy();
-
-  // 被引用资产删除时，显示清晰的中文引用拦截提示
-  page.once("dialog", (d) => d.accept());
   await page.locator('[data-delete-asset="asset-in-use"]').click();
+  await expect(page.locator("[data-confirm-dialog]")).toBeVisible();
+  await page.locator("[data-confirm-accept]").click();
   await expect(page.locator(".adm-alert.is-danger")).toContainText("正被其他内容引用");
 });

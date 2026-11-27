@@ -1,5 +1,5 @@
 /**
- * 乐观锁 ETag 并发冲突与统一操作错误横幅组件。
+ * 内容更新冲突提示条：用自然语言引导刷新最新版本，不暴露 ETag 等工程术语。
  */
 export function ConflictBanner({
   message,
@@ -7,25 +7,23 @@ export function ConflictBanner({
   onDismiss,
 }: {
   message: string;
-  onReload?: () => void;
+  onReload: () => void;
   onDismiss?: () => void;
 }) {
   if (!message) return null;
   return (
-    <div class="adm-banner is-warning" role="alert">
+    <div class="adm-banner" role="alert">
       <div class="adm-banner-body">
-        <strong>版本冲突</strong>
+        <strong>这份内容刚在其他标签页被更新过</strong>
         <span>{message}</span>
       </div>
       <div class="adm-banner-actions">
-        {onReload && (
-          <button type="button" class="adm-btn is-primary is-sm" onClick={onReload}>
-            拉取最新版本
-          </button>
-        )}
+        <button type="button" class="adm-btn is-sm is-primary" onClick={onReload}>
+          加载最新内容
+        </button>
         {onDismiss && (
-          <button type="button" class="adm-btn is-sm" onClick={onDismiss}>
-            忽略
+          <button type="button" class="adm-btn is-sm is-ghost" onClick={onDismiss}>
+            稍后处理
           </button>
         )}
       </div>

@@ -1,17 +1,22 @@
 /**
- * 管理后台轻量 History 路由器，支持未保存修改离开拦截（Dirty Guard）。
+ * 管理后台轻量 History 路由器：
+ * - 默认落地页为「书桌布置」（/admin/desk）；
+ * - 支持 /admin/settings（含 /admin/media 兼容直达存储清理）与未保存自定义确认拦截。
  */
 import { useEffect, useState } from "preact/hooks";
+import { requestConfirm } from "../components/ConfirmDialog.tsx";
 import { resolveAdminBasePath } from "./base.ts";
 
+export type SettingsTab = "general" | "github" | "media";
+
 export type AdminRoute =
+  | { page: "desk" }
   | { page: "posts" }
   | { page: "post-edit"; id: string }
-  | { page: "desk" }
-  | { page: "portfolio" }
   | { page: "gallery" }
   | { page: "music" }
-  | { page: "media" };
+  | { page: "portfolio" }
+  | { page: "settings"; tab?: SettingsTab };
 
 const basePath = resolveAdminBasePath();
 
@@ -19,44 +24,49 @@ const basePath = resolveAdminBasePath();
 export function parseAdminRoute(pathname: string = globalThis.location?.pathname || "/admin/"): AdminRoute {
   const rel = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname.replace(/^\/+/, "");
   const segments = rel.split("/").filter(Boolean);
-  if (segments.length === 0 || segments[0] === "posts") {
-    if (segments[0] === "posts" && segments[1]) {
-      return { page: "post-edit", id: decodeURIComponent(segments[1]) };
-    }
-    return { page: "posts" };
+  if (segments.length === 0 || segments[0] === "desk") {
+    return { page: "desk" };
   }
   switch (segments[0]) {
-    case "desk":
-      return { page: "desk" };
-    case "portfolio":
-      return { page: "portfolio" };
+    case "posts":
+      if (segments[1]) return { page: "post-edit", id: decodeURIComponent(segments[1]) };
+      return { page: "posts" };
     case "gallery":
       return { page: "gallery" };
     case "music":
       return { page: "music" };
+    case "portfolio":
+      return { page: "portfolio" };
     case "media":
-      return { page: "media" };
+      return { page: "settings", tab: "media" };
+    case "settings": {
+      const sub = segments[1];
+      if (sub === "github" || sub === "media") return { page: "settings", tab: sub };
+      return { page: "settings", tab: "general" };
+    }
     default:
-      return { page: "posts" };
+      return { page: "desk" };
   }
 }
 
 export function adminRouteHref(route: AdminRoute): string {
   switch (route.page) {
+    case "desk":
+      return `${basePath}desk`;
     case "posts":
       return `${basePath}posts`;
     case "post-edit":
       return `${basePath}posts/${encodeURIComponent(route.id)}`;
-    case "desk":
-      return `${basePath}desk`;
-    case "portfolio":
-      return `${basePath}portfolio`;
     case "gallery":
       return `${basePath}gallery`;
     case "music":
       return `${basePath}music`;
-    case "media":
-      return `${basePath}media`;
+    case "portfolio":
+      return `${basePath}portfolio`;
+    case "settings":
+      if (route.tab === "media") return `${basePath}media`;
+      if (route.tab === "github") return `${basePath}settings/github`;
+      return `${basePath}settings`;
   }
 }
 
@@ -81,21 +91,36 @@ export function registerNavigationGuard(guard: DirtyGuard): () => void {
   };
 }
 
-/** 跳转到指定后台路由；若存在未保存修改则先征询确认。 */
-export function navigateAdmin(route: AdminRoute, { replace = false, skipGuard = false } = {}): boolean {
+function commitNavigation(route: AdminRoute, replace: boolean) {
   const nextHref = adminRouteHref(route);
-  if (nextHref === globalThis.location.pathname) return true;
-  if (!skipGuard && activeGuard) {
-    const msg = activeGuard();
-    if (msg && !window.confirm(msg)) return false;
-  }
   if (replace) {
     history.replaceState(null, "", nextHref);
   } else {
     history.pushState(null, "", nextHref);
   }
   for (const fn of routeListeners) fn(route);
-  return true;
+}
+
+/** 跳转到指定后台路由；存在未保存修改时通过自定义确认弹窗征询意见。 */
+export function navigateAdmin(route: AdminRoute, { replace = false, skipGuard = false } = {}): void {
+  const nextHref = adminRouteHref(route);
+  if (nextHref === globalThis.location.pathname) return;
+  if (!skipGuard && activeGuard) {
+    const msg = activeGuard();
+    if (msg) {
+      void requestConfirm({
+        title: "尚有未保存的改动",
+        message: msg,
+        confirmText: "放弃改动并离开",
+        cancelText: "继续编辑",
+        tone: "danger",
+      }).then((ok) => {
+        if (ok) commitNavigation(route, replace);
+      });
+      return;
+    }
+  }
+  commitNavigation(route, replace);
 }
 
 export function useAdminRoute(): AdminRoute {
