@@ -67,6 +67,11 @@ type Store interface {
 
 // SyncOne 认领当前账号任务，在数据库事务之外读取并校验上游数据。
 func SyncOne(ctx context.Context, store Store, source Source, now time.Time) error {
+	return SyncOneObserved(ctx, store, source, now, nil)
+}
+
+// SyncOneObserved 在执行同步的同时将真实发生的同步结果（ok 或错误分类）上报给指标回调。
+func SyncOneObserved(ctx context.Context, store Store, source Source, now time.Time, onResult func(string)) error {
 	job, err := store.Claim(ctx)
 	if err != nil || job == nil {
 		return err
@@ -78,7 +83,13 @@ func SyncOne(ctx context.Context, store Store, source Source, now time.Time) err
 	finished := time.Now().UTC()
 	next := finished.Add(RefreshInterval)
 	if fetchErr == nil {
-		return store.Finish(ctx, *job, days, finished, next, "")
+		if err := store.Finish(ctx, *job, days, finished, next, ""); err != nil {
+			return err
+		}
+		if onResult != nil {
+			onResult("ok")
+		}
+		return nil
 	}
 	next = finished.Add(15 * time.Minute)
 	code := "upstream_unavailable"
@@ -88,6 +99,9 @@ func SyncOne(ctx context.Context, store Store, source Source, now time.Time) err
 		if failure.RetryAt.After(next) {
 			next = failure.RetryAt
 		}
+	}
+	if onResult != nil {
+		onResult(code)
 	}
 	if err := store.Finish(ctx, *job, nil, finished, next, code); err != nil {
 		return errors.Join(fetchErr, err)

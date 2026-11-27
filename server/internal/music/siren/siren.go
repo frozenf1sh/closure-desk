@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,8 +22,8 @@ import (
 
 const apiHost = "monster-siren.hypergryph.com"
 
-var mediaPath = regexp.MustCompile(`^/siren/(pic/[0-9]{8}/[a-f0-9]+\.(png|jpg|jpeg|webp)|lyric/[0-9]{8}/[a-f0-9]+\.lrc)$`)
-var audioPath = regexp.MustCompile(`^(/[a-zA-Z0-9]+)*/siren/audio/[0-9]{8}/[a-f0-9]+\.(mp3|wav|ogg|m4a)$`)
+var mediaPath = regexp.MustCompile(`^/siren/(pic/[0-9]{8}/[a-fA-F0-9]+\.(png|jpg|jpeg|webp)|lyric/[0-9]{8}/[a-fA-F0-9]+\.lrc)$`)
+var audioPath = regexp.MustCompile(`^(/[a-zA-Z0-9_-]+)*/siren/audio/[0-9]{8}/[a-fA-F0-9]+\.(mp3|wav|ogg|m4a)$`)
 
 type cached struct {
 	bytes []byte
@@ -31,17 +32,24 @@ type cached struct {
 
 // Adapter 只访问已知主机，并合并同一资源的并发请求。
 type Adapter struct {
-	client  *http.Client
-	mu      sync.Mutex
-	cache   map[string]cached
-	pending singleflight.Group
+	client   *http.Client
+	onResult func(string)
+	mu       sync.Mutex
+	cache    map[string]cached
+	pending  singleflight.Group
 }
 
 // New 创建有界连接和缓存的塞壬适配器。
 func New() *Adapter {
+	return NewWithOptions(nil, nil)
+}
+
+// NewWithOptions 允许注入自定义传输层（供测试）与结果观测回调（供指标记录）。
+func NewWithOptions(transport http.RoundTripper, onResult func(string)) *Adapter {
 	return &Adapter{
-		client: &http.Client{Timeout: 6 * time.Second, CheckRedirect: redirect},
-		cache:  map[string]cached{},
+		client:   &http.Client{Timeout: 6 * time.Second, Transport: transport, CheckRedirect: redirect},
+		onResult: onResult,
+		cache:    map[string]cached{},
 	}
 }
 
@@ -59,11 +67,14 @@ func (a *Adapter) Resolve(ctx context.Context, cid string) (music.Playback, erro
 	}
 	deadline, err := a.loadJSON(ctx, "/api/song/"+cid, time.Minute, &song)
 	if err != nil {
+		a.report(err)
 		return music.Playback{}, fmt.Errorf("%w：%v", music.ErrUnavailable, err)
 	}
 	if !validAudio(song.Audio) || song.Name == "" {
+		a.report(errors.New("无效音频响应"))
 		return music.Playback{}, music.ErrUnavailable
 	}
+	a.report(nil)
 	result := music.Playback{Title: song.Name, Artist: "塞壬唱片-MSR", Album: "Monster Siren", AudioURL: song.Audio, ExpiresAt: deadline}
 	if len(song.Artists) > 0 {
 		result.Artist = strings.Join(song.Artists, " / ")
@@ -146,8 +157,11 @@ func (a *Adapter) load(ctx context.Context, address string, ttl time.Duration, l
 		if err != nil || int64(len(data)) > limit {
 			return cached{}, errors.New("塞壬响应读取失败或超出限制")
 		}
-		value := cached{data, time.Now().Add(ttl)}
-		a.save(address, value)
+		effectiveTTL := clampTTL(ttl, resp.Header.Get("Cache-Control"))
+		value := cached{data, time.Now().Add(effectiveTTL)}
+		if effectiveTTL > 0 {
+			a.save(address, value)
+		}
 		return value, nil
 	})
 	select {
@@ -212,6 +226,58 @@ func validMedia(raw, kind string) bool {
 func validAudio(raw string) bool {
 	parsed, err := url.Parse(raw)
 	return err == nil && validURL(parsed, "res01.hycdn.cn") && audioPath.MatchString(parsed.Path)
+}
+
+// report 将解析结果分类上报给指标回调，区分成功、超时与一般上游错误。
+func (a *Adapter) report(err error) {
+	if a.onResult == nil {
+		return
+	}
+	if err == nil {
+		a.onResult("ok")
+		return
+	}
+	if isTimeout(err) {
+		a.onResult("timeout")
+		return
+	}
+	a.onResult("error")
+}
+
+// isTimeout 遍历错误链识别上下文截止或任意返回 Timeout()==true 的网络超时。
+func isTimeout(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	for cur := err; cur != nil; cur = errors.Unwrap(cur) {
+		if t, ok := cur.(interface{ Timeout() bool }); ok && t.Timeout() {
+			return true
+		}
+	}
+	return false
+}
+
+// clampTTL 在上游返回更短的 max-age 或 no-store 时收紧本地缓存有效期。
+func clampTTL(base time.Duration, cacheControl string) time.Duration {
+	if cacheControl == "" {
+		return base
+	}
+	for _, directive := range strings.Split(cacheControl, ",") {
+		part := strings.ToLower(strings.TrimSpace(directive))
+		if part == "no-store" || part == "no-cache" {
+			return 0
+		}
+		if raw, ok := strings.CutPrefix(part, "max-age="); ok {
+			secs, err := strconv.ParseInt(strings.Trim(raw, `"`), 10, 64)
+			if err != nil || secs <= 0 {
+				return 0
+			}
+			if d := time.Duration(secs) * time.Second; d < base {
+				base = d
+			}
+		}
+	}
+	return base
 }
 
 // validURL 限制协议、端口和路径编码，避免 URL 指向其他网络位置。

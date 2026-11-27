@@ -13,16 +13,17 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/media/v1/mediav1connect"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type mediaHandler struct{ service *media.Service }
 
 // MountMedia 注册完整的媒体管理 RPC，并对整组接口要求管理员会话。
-func MountMedia(mux *http.ServeMux, service *media.Service, sessions *auth.Service, logger *slog.Logger) {
+func MountMedia(mux *http.ServeMux, service *media.Service, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	prefix, handler := mediav1connect.NewMediaAdminServiceHandler(&mediaHandler{service},
 		connect.WithReadMaxBytes(64<<10),
-		connect.WithInterceptors(translateErrors(logger), authorizeAdmin(sessions,
+		connect.WithInterceptors(translateErrors(logger, metrics), authorizeAdmin(sessions,
 			mediav1connect.MediaAdminServiceListAssetsProcedure,
 			mediav1connect.MediaAdminServiceGetAssetProcedure,
 			mediav1connect.MediaAdminServiceGetAssetPreviewProcedure,

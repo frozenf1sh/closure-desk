@@ -12,6 +12,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/gallery"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"github.com/frozenf1sh/closure-desk/server/internal/pagination"
 )
 
@@ -30,11 +31,11 @@ type galleryHandler struct {
 }
 
 // MountGallery 注册公开作品目录和后台展陈编辑。
-func MountGallery(mux *http.ServeMux, store galleryStore, base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger) {
+func MountGallery(mux *http.ServeMux, store galleryStore, base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	h := &galleryHandler{store, base, key}
-	path, handler := galleryv1connect.NewGalleryServiceHandler(h, resourceOptions(logger)...)
+	path, handler := galleryv1connect.NewGalleryServiceHandler(h, resourceOptions(logger, metrics)...)
 	mountedPublic(mux, path, handler)
-	path, handler = galleryv1connect.NewGalleryAdminServiceHandler(h, adminOptions(logger, sessions)...)
+	path, handler = galleryv1connect.NewGalleryAdminServiceHandler(h, adminOptions(logger, metrics, sessions)...)
 	mux.Handle(path, cacheControl(handler, "no-store"))
 }
 

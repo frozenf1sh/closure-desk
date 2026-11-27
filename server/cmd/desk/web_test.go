@@ -186,7 +186,7 @@ func TestWebViteShellInjection(t *testing.T) {
 	}, pool, logger, provider.Client())
 	requireOK(t, err)
 	posts := publishing.NewService(postgres.NewStore(pool), markdown.New(), key, nil)
-	app.Config.Handler = newHandler(pool, posts, nil, sessions, siteURL, key, shell, logger)
+	app.Config.Handler = newHandler(pool, posts, nil, sessions, siteURL, key, shell, nil, logger)
 	app.StartTLS()
 	t.Cleanup(app.Close)
 

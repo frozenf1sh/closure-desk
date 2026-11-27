@@ -51,13 +51,18 @@ func mediaService(pool *pgxpool.Pool, objects media.Objects, site *url.URL, key 
 	return media.NewService(mediapg.NewStore(pool), objects, site, key)
 }
 
-// startWorker 轮询已持久化的后台任务，并在关闭时等待退出。
+// startWorker 每分钟轮询一次持久化后台任务，并在关闭时等待退出。
 func startWorker(ctx context.Context, name string, timeout time.Duration, work func(context.Context) error, logger *slog.Logger) func() {
+	return startWorkerInterval(ctx, name, time.Minute, timeout, work, logger)
+}
+
+// startWorkerInterval 按指定周期执行后台维护或同步任务，并在退出信号到达时排空当前轮次。
+func startWorkerInterval(ctx context.Context, name string, interval, timeout time.Duration, work func(context.Context) error, logger *slog.Logger) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		timer := time.NewTicker(time.Minute)
+		timer := time.NewTicker(interval)
 		defer timer.Stop()
 		for ctx.Err() == nil {
 			batch, finish := context.WithTimeout(ctx, timeout)

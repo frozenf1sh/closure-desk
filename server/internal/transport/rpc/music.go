@@ -13,6 +13,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	"github.com/frozenf1sh/closure-desk/server/internal/music"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"github.com/frozenf1sh/closure-desk/server/internal/pagination"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -38,12 +39,12 @@ type musicHandler struct {
 }
 
 // MountMusic 开放曲库查询并保护管理命令，解析响应不进入缓存。
-func MountMusic(mux *http.ServeMux, store musicStore, siren music.Resolver, base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger) {
+func MountMusic(mux *http.ServeMux, store musicStore, siren music.Resolver, base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	h := &musicHandler{store, siren, base, key}
-	path, handler := musicv1connect.NewMusicServiceHandler(h, resourceOptions(logger)...)
+	path, handler := musicv1connect.NewMusicServiceHandler(h, resourceOptions(logger, metrics)...)
 	mountedPublic(mux, path, handler)
 	mux.Handle(musicv1connect.MusicServiceResolveTrackProcedure, cacheControl(handler, "no-store"))
-	path, handler = musicv1connect.NewMusicAdminServiceHandler(h, adminOptions(logger, sessions, musicv1connect.MusicAdminServiceGetManagedTrackProcedure)...)
+	path, handler = musicv1connect.NewMusicAdminServiceHandler(h, adminOptions(logger, metrics, sessions, musicv1connect.MusicAdminServiceGetManagedTrackProcedure)...)
 	mux.Handle(path, cacheControl(handler, "no-store"))
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -49,9 +50,9 @@ func resourceCommand(ctx context.Context, procedure string, meta *commonv1.Mutat
 // etag 格式化契约中不透明的数据库版本。
 func etag(version int64) string { return strconv.FormatInt(version, 10) }
 
-// resourceOptions 为公开与管理服务复用解析限制和错误转换。
-func resourceOptions(logger *slog.Logger) []connect.HandlerOption {
-	return []connect.HandlerOption{connect.WithReadMaxBytes(512 << 10), connect.WithInterceptors(translateErrors(logger))}
+// resourceOptions 为公开与管理服务复用解析限制、指标记录和错误转换。
+func resourceOptions(logger *slog.Logger, metrics *observe.Metrics) []connect.HandlerOption {
+	return []connect.HandlerOption{connect.WithReadMaxBytes(512 << 10), connect.WithInterceptors(translateErrors(logger, metrics))}
 }
 
 // mountedPublic 统一公开资源读取的响应缓存策略。
@@ -60,8 +61,8 @@ func mountedPublic(mux *http.ServeMux, path string, h http.Handler) {
 }
 
 // adminOptions 给新管理服务添加默认写校验。
-func adminOptions(logger *slog.Logger, sessions *auth.Service, reads ...string) []connect.HandlerOption {
-	return append(resourceOptions(logger), connect.WithInterceptors(authorizeAdmin(sessions, reads...)))
+func adminOptions(logger *slog.Logger, metrics *observe.Metrics, sessions *auth.Service, reads ...string) []connect.HandlerOption {
+	return append(resourceOptions(logger, metrics), connect.WithInterceptors(authorizeAdmin(sessions, reads...)))
 }
 
 // fileRef 返回仅由可见父资源确认的媒体路由。

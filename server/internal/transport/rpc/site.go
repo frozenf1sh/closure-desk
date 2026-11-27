@@ -10,6 +10,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1/sitev1connect"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"github.com/frozenf1sh/closure-desk/server/internal/site"
 )
 
@@ -19,11 +20,11 @@ type siteHandler struct {
 }
 
 // MountSite 注册站点公开查询和登录保护的管理命令。
-func MountSite(mux *http.ServeMux, service *site.Service, base string, sessions *auth.Service, logger *slog.Logger) {
+func MountSite(mux *http.ServeMux, service *site.Service, base string, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	h := &siteHandler{service, base}
-	path, handler := sitev1connect.NewSiteServiceHandler(h, resourceOptions(logger)...)
+	path, handler := sitev1connect.NewSiteServiceHandler(h, resourceOptions(logger, metrics)...)
 	mountedPublic(mux, path, handler)
-	path, handler = sitev1connect.NewSiteAdminServiceHandler(h, adminOptions(logger, sessions)...)
+	path, handler = sitev1connect.NewSiteAdminServiceHandler(h, adminOptions(logger, metrics, sessions)...)
 	mux.Handle(path, cacheControl(handler, "no-store"))
 }
 

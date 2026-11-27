@@ -11,17 +11,18 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/activity/v1/activityv1connect"
 	"github.com/frozenf1sh/closure-desk/server/internal/activity"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type activityHandler struct{ store activity.Store }
 
 // MountActivity 注册只读贡献快照和受保护的刷新管理入口。
-func MountActivity(mux *http.ServeMux, store activity.Store, sessions *auth.Service, logger *slog.Logger) {
+func MountActivity(mux *http.ServeMux, store activity.Store, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	h := &activityHandler{store}
-	path, handler := activityv1connect.NewActivityServiceHandler(h, resourceOptions(logger)...)
+	path, handler := activityv1connect.NewActivityServiceHandler(h, resourceOptions(logger, metrics)...)
 	mountedPublic(mux, path, handler)
-	path, handler = activityv1connect.NewActivityAdminServiceHandler(h, adminOptions(logger, sessions,
+	path, handler = activityv1connect.NewActivityAdminServiceHandler(h, adminOptions(logger, metrics, sessions,
 		activityv1connect.ActivityAdminServiceGetGithubSyncStatusProcedure)...)
 	mux.Handle(path, cacheControl(handler, "no-store"))
 }

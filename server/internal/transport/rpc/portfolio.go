@@ -13,6 +13,7 @@ import (
 	postpb "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"github.com/frozenf1sh/closure-desk/server/internal/pagination"
 	"github.com/frozenf1sh/closure-desk/server/internal/portfolio"
 	"github.com/frozenf1sh/closure-desk/server/internal/settings"
@@ -35,11 +36,11 @@ type portfolioHandler struct {
 }
 
 // MountPortfolio 注册项目和履历的公开读取及管理写入。
-func MountPortfolio(mux *http.ServeMux, store projectStore, timeline settings.Store[portfolio.Timeline], base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger) {
+func MountPortfolio(mux *http.ServeMux, store projectStore, timeline settings.Store[portfolio.Timeline], base *url.URL, key []byte, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	h := &portfolioHandler{store, timeline, base, key}
-	path, handler := portfoliov1connect.NewPortfolioServiceHandler(h, resourceOptions(logger)...)
+	path, handler := portfoliov1connect.NewPortfolioServiceHandler(h, resourceOptions(logger, metrics)...)
 	mountedPublic(mux, path, handler)
-	path, handler = portfoliov1connect.NewPortfolioAdminServiceHandler(h, adminOptions(logger, sessions,
+	path, handler = portfoliov1connect.NewPortfolioAdminServiceHandler(h, adminOptions(logger, metrics, sessions,
 		portfoliov1connect.PortfolioAdminServiceGetManagedProjectProcedure)...)
 	mux.Handle(path, cacheControl(handler, "no-store"))
 }

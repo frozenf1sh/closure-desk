@@ -177,6 +177,7 @@ func (s *Service) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if idToken.Subject != s.subject {
+		s.logger.WarnContext(r.Context(), "非白名单 OIDC 主体尝试登录", "subject", idToken.Subject)
 		http.Error(w, "该账号没有管理员权限", http.StatusForbidden)
 		return
 	}
@@ -275,6 +276,12 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 
 type executor interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+// PruneExpiredSessions 清理已过期的服务端管理员会话记录。
+func PruneExpiredSessions(ctx context.Context, db executor) (int64, error) {
+	tag, err := db.Exec(ctx, `delete from admin_sessions where expires_at <= now()`)
+	return tag.RowsAffected(), err
 }
 
 // revoke 删除请求携带的旧会话摘要。

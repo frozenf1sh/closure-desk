@@ -32,8 +32,16 @@ type Client struct {
 
 // New 配置带超时的连接并禁止凭据跟随重定向。
 func New(token string) *Client {
-	return &Client{token, &http.Client{Timeout: 12 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return NewWithTransport(token, nil)
+}
+
+// NewWithTransport 允许测试替换底层传输，同时完整校验固定 GraphQL 端点与禁止重定向规则。
+func NewWithTransport(token string, transport http.RoundTripper) *Client {
+	return &Client{token, &http.Client{
+		Timeout:       12 * time.Second,
+		Transport:     transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
 // Fetch 查询并裁剪到上游日期的 168 天完整贡献窗口。
@@ -56,8 +64,7 @@ func (c *Client) Fetch(ctx context.Context, login string, now time.Time) ([]acti
 	response, err := c.http.Do(request)
 	if err != nil {
 		code := "network_error"
-		var timeout interface{ Timeout() bool }
-		if errors.As(err, &timeout) && timeout.Timeout() {
+		if isTimeout(err) {
 			code = "timeout"
 		}
 		return nil, &activity.Failure{Code: code, Err: err}
@@ -142,6 +149,19 @@ func parse(raw []byte, start, now, retry time.Time) ([]activity.Day, error) {
 		}
 	}
 	return result, nil
+}
+
+// isTimeout 遍历错误链识别上下文截止或返回 Timeout()==true 的底层网络超时。
+func isTimeout(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	for cur := err; cur != nil; cur = errors.Unwrap(cur) {
+		if t, ok := cur.(interface{ Timeout() bool }); ok && t.Timeout() {
+			return true
+		}
+	}
+	return false
 }
 
 // retryAfter 同时尊重 Retry-After 与 GitHub 剩余配额窗口。

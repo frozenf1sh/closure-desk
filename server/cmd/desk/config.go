@@ -18,9 +18,10 @@ import (
 )
 
 type config struct {
-	Listen string
-	Auth   auth.Config
-	Shell  *web.Shell
+	Listen        string
+	MetricsListen string
+	Auth          auth.Config
+	Shell         *web.Shell
 }
 
 var basePathPattern = regexp.MustCompile(`^(/[a-zA-Z0-9._~-]+)*/?$`)
@@ -59,7 +60,12 @@ func loadConfig() (config, error) {
 			return config{}, fmt.Errorf("解析 DESK_SHELL_HTML 失败：%w", err)
 		}
 	}
-	return config{Listen: setting("LISTEN_ADDR", "127.0.0.1:8081"), Auth: oidc, Shell: shell}, nil
+	return config{
+		Listen:        setting("LISTEN_ADDR", "127.0.0.1:8081"),
+		MetricsListen: os.Getenv("METRICS_LISTEN_ADDR"),
+		Auth:          oidc,
+		Shell:         shell,
+	}, nil
 }
 
 // publicSiteURL 校验并规范化用于 HTML 与媒体的公共基址。

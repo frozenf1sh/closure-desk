@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/mutation"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var ErrReused = errors.New("request_id 已用于不同参数")
@@ -82,4 +84,18 @@ func Transact[T any](ctx context.Context, db pgxBeginner, key mutation.Key, writ
 
 type pgxBeginner interface {
 	Begin(context.Context) (pgx.Tx, error)
+}
+
+type pgxExecutor interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+// Prune 清理超过保留窗口（默认 24 小时）的写入回执，防止回执表无限增长。
+func Prune(ctx context.Context, db pgxExecutor, retention time.Duration) (int64, error) {
+	if retention <= 0 {
+		retention = 24 * time.Hour
+	}
+	cutoff := time.Now().UTC().Add(-retention)
+	tag, err := db.Exec(ctx, `delete from mutation_receipts where created_at < $1`, cutoff)
+	return tag.RowsAffected(), err
 }

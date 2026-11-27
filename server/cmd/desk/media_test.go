@@ -56,7 +56,7 @@ func TestMediaPublishing(t *testing.T) {
 	requireOK(t, err)
 	assets := mediaService(pool, objects, site, key)
 	service := publishing.NewService(postgres.NewStore(pool), markdown.New(), key, assets.AssetURL)
-	app.Config.Handler = newHandler(pool, service, assets, sessions, site, key, nil, logger)
+	app.Config.Handler = newHandler(pool, service, assets, sessions, site, key, nil, nil, logger)
 	app.StartTLS()
 	t.Cleanup(app.Close)
 	browser, anonymous := testClient(t, app), testClient(t, app)

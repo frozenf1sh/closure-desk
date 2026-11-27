@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"connectrpc.com/connect"
 	commonv1 "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/common/v1"
@@ -17,6 +18,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	"github.com/frozenf1sh/closure-desk/server/internal/music"
+	"github.com/frozenf1sh/closure-desk/server/internal/observe"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
 	"github.com/frozenf1sh/closure-desk/server/internal/receipts"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -29,11 +31,11 @@ type publishingHandler struct {
 type principalKey struct{}
 
 // Mount 注册公开与管理服务。反代可直接使用 Connect 生成的服务路径。
-func Mount(mux *http.ServeMux, service *publishing.Service, sessions *auth.Service, logger *slog.Logger) {
+func Mount(mux *http.ServeMux, service *publishing.Service, sessions *auth.Service, logger *slog.Logger, metrics *observe.Metrics) {
 	handler := &publishingHandler{service: service}
 	options := []connect.HandlerOption{
 		connect.WithReadMaxBytes(4 << 20),
-		connect.WithInterceptors(translateErrors(logger)),
+		connect.WithInterceptors(translateErrors(logger, metrics)),
 	}
 	path, public := publishingv1connect.NewPublishingServiceHandler(handler, options...)
 	mux.Handle(path, cacheControl(public, "no-cache"))
@@ -206,12 +208,19 @@ func currentPrincipal(ctx context.Context) auth.Principal {
 	return principal
 }
 
-// translateErrors 将领域错误映射到稳定的 Connect Code。
-func translateErrors(logger *slog.Logger) connect.UnaryInterceptorFunc {
+// translateErrors 将领域错误映射到稳定的 Connect Code，并统一记录耗时、鉴权失败和结果指标。
+func translateErrors(logger *slog.Logger, metrics *observe.Metrics) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			started := time.Now()
+			procedure := req.Spec().Procedure
 			res, err := next(ctx, req)
+			elapsed := time.Since(started)
 			if err == nil {
+				metrics.RecordRPC(procedure, "ok", elapsed)
+				if procedure == publishingv1connect.EditorialAdminServicePublishPostProcedure {
+					metrics.RecordPublish(elapsed)
+				}
 				return res, nil
 			}
 			var code connect.Code
@@ -228,24 +237,29 @@ func translateErrors(logger *slog.Logger) connect.UnaryInterceptorFunc {
 				code = connect.CodeFailedPrecondition
 			case errors.Is(err, auth.ErrUnauthenticated):
 				code = connect.CodeUnauthenticated
+				metrics.RecordAuthFailure("unauthenticated")
+				logger.WarnContext(ctx, "管理接口未认证访问", "procedure", procedure, "code", code.String())
 			case errors.Is(err, auth.ErrPermission):
 				code = connect.CodePermissionDenied
+				metrics.RecordAuthFailure("permission_denied")
+				logger.WarnContext(ctx, "管理接口权限校验失败", "procedure", procedure, "code", code.String())
 			case errors.Is(err, music.ErrUnavailable):
-				logger.WarnContext(ctx, "塞壬解析失败", "error", err)
+				logger.WarnContext(ctx, "塞壬解析失败", "procedure", procedure, "error", err)
 				code, err = connect.CodeUnavailable, music.ErrUnavailable
 			case errors.Is(err, media.ErrUnavailable):
 				code = connect.CodeUnavailable
-				logger.WarnContext(ctx, "对象存储请求失败", "procedure", req.Spec().Procedure, "error", err)
+				logger.WarnContext(ctx, "对象存储请求失败", "procedure", procedure, "error", err)
 				err = media.ErrUnavailable
 			case errors.Is(err, context.Canceled):
 				code = connect.CodeCanceled
 			case errors.Is(err, context.DeadlineExceeded):
 				code = connect.CodeDeadlineExceeded
 			default:
-				logger.ErrorContext(ctx, "RPC 处理失败", "procedure", req.Spec().Procedure, "error", err)
+				logger.ErrorContext(ctx, "RPC 处理失败", "procedure", procedure, "error", err)
 				code = connect.CodeInternal
 				err = errors.New("服务暂时不可用")
 			}
+			metrics.RecordRPC(procedure, code.String(), elapsed)
 			return nil, connect.NewError(code, err)
 		}
 	}
