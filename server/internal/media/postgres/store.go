@@ -146,7 +146,7 @@ func (s *Store) Get(ctx context.Context, id string) (media.Asset, error) {
 	return scanAsset(s.pool.QueryRow(ctx, `select `+columns+` from media_assets a where a.id = $1`, id))
 }
 
-// Public 允许当前公开文章、项目、作品或本地曲目关联的就绪文件。
+// Public 允许当前公开文章、项目、作品、友链通行证或本地曲目关联的就绪文件。
 func (s *Store) Public(ctx context.Context, id string) (media.Asset, error) {
 	return scanAsset(s.pool.QueryRow(ctx, `select `+columns+` from media_assets a
 		where a.id = $1 and a.state = 2 and (exists (
@@ -155,6 +155,8 @@ func (s *Store) Public(ctx context.Context, id string) (media.Asset, error) {
 			where x.asset_id = a.id)
 			or exists (select 1 from artworks x where x.image_asset_id=a.id)
 			or exists (select 1 from projects x where x.cover_asset_id=a.id)
+			or exists (select 1 from friends x where x.avatar_asset_id=a.id)
+			or exists (select 1 from owner_pass x where x.avatar_asset_id=a.id)
 			or exists (select 1 from tracks x where x.audio_asset_id=a.id))`, id))
 }
 

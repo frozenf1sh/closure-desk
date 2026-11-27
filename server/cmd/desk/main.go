@@ -18,6 +18,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/activity/github"
 	activitypg "github.com/frozenf1sh/closure-desk/server/internal/activity/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	friendspg "github.com/frozenf1sh/closure-desk/server/internal/friends/postgres"
 	gallerypg "github.com/frozenf1sh/closure-desk/server/internal/gallery/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	musicpg "github.com/frozenf1sh/closure-desk/server/internal/music/postgres"
@@ -189,16 +190,18 @@ func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.S
 	sites := siteService(pool)
 	projects := projectpg.New(pool)
 	timeline := timelineStore(pool)
+	friendsStore := friendspg.New(pool)
 	rpc.Mount(api, service, sessions, logger, metrics)
 	rpc.MountSite(api, sites, site.String(), sessions, logger, metrics)
 	rpc.MountPortfolio(api, projects, timeline, site, key, sessions, logger, metrics)
 	rpc.MountGallery(api, gallerypg.New(pool), site, key, sessions, logger, metrics)
+	rpc.MountFriends(api, friendsStore, site, key, sessions, logger, metrics)
 	rpc.MountMusic(api, musicpg.New(pool), siren.NewWithOptions(nil, metrics.RecordSiren), site, key, sessions, logger, metrics)
 	rpc.MountActivity(api, activitypg.New(pool), sessions, logger, metrics)
 	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
 	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
 	web.Mount(app, web.Dependencies{
-		Posts: service, Site: sites, Projects: projects, Timeline: timeline,
+		Posts: service, Site: sites, Projects: projects, Timeline: timeline, Friends: friendsStore,
 		SiteURL: site, Shell: shell, CodeCSS: markdown.HighlightCSS(), Logger: logger,
 	})
 	if assets != nil {

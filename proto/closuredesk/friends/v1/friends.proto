@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package closuredesk.friends.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/media/v1/media.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/friends/v1;friendsv1";
+
+message FriendDetails {
+  string name = 1;
+  string url = 2;
+  string domain = 3;
+  string tone = 4;
+  string role = 5;
+  string avatar_url = 6;
+  int32 sort_order = 7;
+}
+
+message Friend {
+  string id = 1;
+  FriendDetails details = 2;
+  closuredesk.media.v1.FileRef avatar = 3;
+  string etag = 4;
+}
+
+message OwnerPassDetails {
+  string name = 1;
+  string en_name = 2;
+  string tone = 3;
+  repeated string hobbies = 4;
+  string avatar_url = 5;
+}
+
+message OwnerPass {
+  OwnerPassDetails details = 1;
+  closuredesk.media.v1.FileRef avatar = 2;
+  string etag = 3;
+}
+
+service FriendsService {
+  rpc ListFriends(ListFriendsRequest) returns (ListFriendsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetFriend(GetFriendRequest) returns (GetFriendResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetOwnerPass(GetOwnerPassRequest) returns (GetOwnerPassResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListFriendsRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+}
+
+message ListFriendsResponse {
+  repeated Friend friends = 1;
+  string next_page_token = 2;
+}
+
+message GetFriendRequest {
+  string id = 1;
+}
+
+message GetFriendResponse {
+  Friend friend = 1;
+}
+
+message GetOwnerPassRequest {}
+
+message GetOwnerPassResponse {
+  OwnerPass owner_pass = 1;
+}

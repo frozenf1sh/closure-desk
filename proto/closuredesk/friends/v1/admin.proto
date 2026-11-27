@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package closuredesk.friends.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/friends/v1/friends.proto";
+import "google/protobuf/field_mask.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/friends/v1;friendsv1";
+
+message FriendSpec {
+  FriendDetails details = 1;
+  string avatar_asset_id = 2;
+}
+
+message OwnerPassSpec {
+  OwnerPassDetails details = 1;
+  string avatar_asset_id = 2;
+}
+
+service FriendsAdminService {
+  rpc CreateFriend(CreateFriendRequest) returns (CreateFriendResponse);
+  rpc UpdateFriend(UpdateFriendRequest) returns (UpdateFriendResponse);
+  rpc DeleteFriend(DeleteFriendRequest) returns (DeleteFriendResponse);
+  rpc UpdateOwnerPass(UpdateOwnerPassRequest) returns (UpdateOwnerPassResponse);
+}
+
+message CreateFriendRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  FriendSpec spec = 2;
+}
+
+message CreateFriendResponse {
+  Friend friend = 1;
+}
+
+message UpdateFriendRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  FriendSpec spec = 3;
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateFriendResponse {
+  Friend friend = 1;
+}
+
+message DeleteFriendRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeleteFriendResponse {}
+
+message UpdateOwnerPassRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  OwnerPassSpec spec = 2;
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateOwnerPassResponse {
+  OwnerPass owner_pass = 1;
+}

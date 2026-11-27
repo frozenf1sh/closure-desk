@@ -29,6 +29,7 @@
 </head>
 <body>
   <nav aria-label="站点">
+    <a href="{{.FriendsURL}}"{{if eq .Space "friends"}} aria-current="page"{{end}}>友链</a> ·
     <a href="{{.Home}}"{{if eq .Space "desk"}} aria-current="page"{{end}}>{{.SiteName}}</a> ·
     <a href="{{.Archive}}"{{if eq .Space "articles"}} aria-current="page"{{end}}>文章归档</a> ·
     <a href="{{.ProjectsURL}}"{{if eq .Space "projects"}} aria-current="page"{{end}}>项目</a> ·
@@ -148,7 +149,35 @@
 </html>
 {{end}}
 
-{{define "static-nav"}}<nav class="static-nav" aria-label="页面"><a href="{{.Home}}"{{if eq .Space "desk"}} aria-current="page"{{end}}>书桌</a><a href="{{.Archive}}"{{if eq .Space "articles"}} aria-current="page"{{end}}>文章</a><a href="{{.ProjectsURL}}"{{if eq .Space "projects"}} aria-current="page"{{end}}>项目</a></nav>{{end}}
+{{define "friends"}}
+{{template "head" .}}
+<main>
+  <h1>罗德岛通行证 · 友链</h1>
+  {{if .Friends}}
+  <ol class="project-list">
+    {{range .Friends}}
+    <li>
+      <a href="{{.Spec.Details.URL}}" rel="noopener noreferrer"><strong>{{.Spec.Details.Name}}</strong></a>
+      {{if .Spec.Details.Domain}} · {{.Spec.Details.Domain}}{{end}}
+    </li>
+    {{end}}
+  </ol>
+  {{else}}<p>暂无收录友链。</p>{{end}}
+  {{if or .OwnerPass.Spec.Details.Name .OwnerPass.Spec.Details.EnName}}
+  <section aria-label="本站名片">
+    <h2>本站名片</h2>
+    <p><strong>{{.OwnerPass.Spec.Details.Name}}</strong>{{if .OwnerPass.Spec.Details.EnName}} ({{.OwnerPass.Spec.Details.EnName}}){{end}}</p>
+    {{if .OwnerPass.Spec.Details.Hobbies}}<p>{{range .OwnerPass.Spec.Details.Hobbies}}<code>{{.}}</code> {{end}}</p>{{end}}
+  </section>
+  {{end}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "static-nav"}}<nav class="static-nav" aria-label="页面"><a href="{{.FriendsURL}}"{{if eq .Space "friends"}} aria-current="page"{{end}}>友链</a><a href="{{.Home}}"{{if eq .Space "desk"}} aria-current="page"{{end}}>书桌</a><a href="{{.Archive}}"{{if eq .Space "articles"}} aria-current="page"{{end}}>文章</a><a href="{{.ProjectsURL}}"{{if eq .Space "projects"}} aria-current="page"{{end}}>项目</a></nav>{{end}}
+
+{{define "static-friends"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<div class="static-index"><h1>罗德岛通行证</h1>{{if .Friends}}<ul>{{range .Friends}}<li><a href="{{.Spec.Details.URL}}" rel="noopener noreferrer">{{.Spec.Details.Name}}</a>{{if .Spec.Details.Domain}} · {{.Spec.Details.Domain}}{{end}}</li>{{end}}</ul>{{else}}<p>暂无收录友链。</p>{{end}}</div></div></main>{{end}}
 
 {{define "static-home"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<div class="static-index"><h1>{{.SiteName}}</h1>{{if .Description}}<p>{{.Description}}</p>{{end}}{{if .Posts}}<ul>{{range .Posts}}<li><a href="{{$.Archive}}{{.Slug}}/">{{.Title}}</a> <time datetime="{{.Date}}">{{.Date}}</time></li>{{end}}</ul>{{end}}</div></div></main>{{end}}
 

@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/frozenf1sh/closure-desk/server/internal/friends"
 	"github.com/frozenf1sh/closure-desk/server/internal/pagination"
 	"github.com/frozenf1sh/closure-desk/server/internal/portfolio"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
@@ -45,12 +46,19 @@ type TimelineReader interface {
 	Get(context.Context) (settings.Value[portfolio.Timeline], error)
 }
 
+// FriendsReader 读取公开友链通行证与站主名片，供无脚本友链直达页使用。
+type FriendsReader interface {
+	List(context.Context, pagination.Key, int) ([]friends.Friend, error)
+	GetOwnerPass(context.Context) (friends.OwnerPass, error)
+}
+
 // Dependencies 聚合页面交付所需的公开查询和可选前端页面壳。
 type Dependencies struct {
 	Posts    *publishing.Service
 	Site     SiteReader
 	Projects ProjectReader
 	Timeline TimelineReader
+	Friends  FriendsReader
 	SiteURL  *url.URL
 	Shell    *Shell
 	CodeCSS  string
@@ -62,6 +70,7 @@ type pages struct {
 	site     SiteReader
 	projects ProjectReader
 	timeline TimelineReader
+	friends  FriendsReader
 	base     *url.URL
 	shell    *Shell
 	codeCSS  template.CSS
@@ -69,32 +78,37 @@ type pages struct {
 }
 
 type pageData struct {
-	Space                         string
-	SiteName, PageTitle           string
-	Title, Description, Canonical string
-	Home, Archive, ProjectsURL    string
-	RSS, NextPage                 string
-	CodeCSS                       template.CSS
-	Posts                         []publishing.Summary
-	Post                          publishing.Post
-	Body                          template.HTML
-	Projects                      []portfolio.Project
-	Timeline                      []portfolio.TimelineEntry
+	Space                                  string
+	SiteName, PageTitle                    string
+	Title, Description, Canonical          string
+	FriendsURL, Home, Archive, ProjectsURL string
+	RSS, NextPage                          string
+	CodeCSS                                template.CSS
+	Posts                                  []publishing.Summary
+	Post                                   publishing.Post
+	Body                                   template.HTML
+	Projects                               []portfolio.Project
+	Timeline                               []portfolio.TimelineEntry
+	Friends                                []friends.Friend
+	OwnerPass                              friends.OwnerPass
 }
 
-// Mount 注册首页、文章归档、单篇直达、项目展板、RSS 及 /interests.json 入口。
+// Mount 注册首页、友链、文章归档、单篇直达、项目展板、RSS 及 /interests.json 入口。
 func Mount(mux *http.ServeMux, deps Dependencies) {
 	p := &pages{
 		posts:    deps.Posts,
 		site:     deps.Site,
 		projects: deps.Projects,
 		timeline: deps.Timeline,
+		friends:  deps.Friends,
 		base:     deps.SiteURL,
 		shell:    deps.Shell,
 		codeCSS:  template.CSS(deps.CodeCSS),
 		logger:   deps.Logger,
 	}
 	mux.HandleFunc("GET /{$}", p.home)
+	mux.HandleFunc("GET /friends", p.friendsPage)
+	mux.HandleFunc("GET /friends/{$}", p.friendsPage)
 	mux.HandleFunc("GET /articles", p.archive)
 	mux.HandleFunc("GET /articles/{$}", p.archive)
 	mux.HandleFunc("GET /articles/{slug}", p.post)
@@ -211,6 +225,39 @@ func (p *pages) projectsPage(w http.ResponseWriter, r *http.Request) {
 	data.Projects = items
 	data.Timeline = entries
 	p.render(w, r, "projects", "static-projects", data)
+}
+
+// friendsPage 交付罗德岛通行证友链列表与站主名片的无脚本视图。
+func (p *pages) friendsPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-cache")
+	if r.URL.Path == "/friends" {
+		redirectSlash(w, r, p.base.JoinPath("friends/").Path)
+		return
+	}
+	profile, err := p.loadProfile(r.Context())
+	if err != nil {
+		p.fail(w, r, err)
+		return
+	}
+	var items []friends.Friend
+	var owner friends.OwnerPass
+	if p.friends != nil {
+		items, err = p.friends.List(r.Context(), pagination.Key{}, 100)
+		if err != nil {
+			p.fail(w, r, err)
+			return
+		}
+		owner, err = p.friends.GetOwnerPass(r.Context())
+		if err != nil {
+			p.fail(w, r, err)
+			return
+		}
+	}
+	brand := siteBrand(profile)
+	data := p.data("friends", brand, "友链 · "+brand, "罗德岛通行证", profile.About, p.base.JoinPath("friends/"))
+	data.Friends = items
+	data.OwnerPass = owner
+	p.render(w, r, "friends", "static-friends", data)
 }
 
 // interests 将 Profile 中的兴趣列表投影为 JSON 数组，兼容旧版 /interests.json 直链。
@@ -345,6 +392,7 @@ func (p *pages) data(space, brand, pageTitle, title, description string, canonic
 		Title:       title,
 		Description: description,
 		Canonical:   canonical.String(),
+		FriendsURL:  p.base.JoinPath("friends/").Path,
 		Home:        p.base.Path,
 		Archive:     p.base.JoinPath("articles/").Path,
 		ProjectsURL: p.base.JoinPath("projects/").Path,

@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	friendspb "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/friends/v1"
+	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/friends/v1/friendsv1connect"
 	gallerypb "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/gallery/v1"
 	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/gallery/v1/galleryv1connect"
 	musicpb "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/music/v1"
@@ -92,8 +94,26 @@ func TestImportSiteEndToEnd(t *testing.T) {
 		specs[item.Key] = spec
 	}
 
+	friendRoot, err := os.OpenRoot(filepath.Join(webDir, "src", "assets", "friends"))
+	requireOK(t, err)
+	defer friendRoot.Close()
+	friendSpecs := make(map[string]media.Spec, len(legacy.Friends)+1)
+	if legacy.OwnerPass != nil && legacy.OwnerPass.File != "" {
+		spec, err := inspectAttachment(friendRoot, legacy.OwnerPass.File)
+		requireOK(t, err)
+		friendSpecs["owner_pass"] = spec
+	}
+	for _, item := range legacy.Friends {
+		if item.File == "" {
+			continue
+		}
+		spec, err := inspectAttachment(friendRoot, item.File)
+		requireOK(t, err)
+		friendSpecs[item.Key] = spec
+	}
+
 	writer := newSeedWriter(pool, assets, siteURL)
-	prefs, err := writer.importAll(ctx, legacy, photoRoot, specs, webDir, true)
+	prefs, err := writer.importAll(ctx, legacy, photoRoot, specs, friendRoot, friendSpecs, webDir, true)
 	requireOK(t, err)
 
 	// 验证偏好映射文件写出与内容完整。
@@ -121,6 +141,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	postClient := publishingv1connect.NewPublishingServiceClient(anonymous, rpcBase, connect.WithHTTPGet())
 	portfolioClient := portfoliov1connect.NewPortfolioServiceClient(anonymous, rpcBase, connect.WithHTTPGet())
 	galleryClient := galleryv1connect.NewGalleryServiceClient(anonymous, rpcBase, connect.WithHTTPGet())
+	friendsClient := friendsv1connect.NewFriendsServiceClient(anonymous, rpcBase, connect.WithHTTPGet())
 	musicClient := musicv1connect.NewMusicServiceClient(anonymous, rpcBase, connect.WithHTTPGet())
 	musicAdmin := musicv1connect.NewMusicAdminServiceClient(browser, rpcBase)
 	siteAdmin := sitev1connect.NewSiteAdminServiceClient(browser, rpcBase)
@@ -183,6 +204,19 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	}
 	assertMediaStatus(t, anonymous, origin+firstArt.Image.Url, nil, http.StatusOK)
 
+	friendList, err := friendsClient.ListFriends(ctx, connect.NewRequest(&friendspb.ListFriendsRequest{}))
+	requireOK(t, err)
+	if len(friendList.Msg.Friends) != 1 || friendList.Msg.Friends[0].Details.Name != "m1inato's Blog" {
+		t.Fatalf("友链导入错误：%+v", friendList.Msg.Friends)
+	}
+	assertMediaStatus(t, anonymous, origin+friendList.Msg.Friends[0].Avatar.Url, nil, http.StatusOK)
+	ownerRes, err := friendsClient.GetOwnerPass(ctx, connect.NewRequest(&friendspb.GetOwnerPassRequest{}))
+	requireOK(t, err)
+	if ownerRes.Msg.OwnerPass.Details.Name != "冻鱼" || len(ownerRes.Msg.OwnerPass.Details.Hobbies) != 4 {
+		t.Fatalf("站主名片通行证导入错误：%+v", ownerRes.Msg.OwnerPass)
+	}
+	assertMediaStatus(t, anonymous, origin+ownerRes.Msg.OwnerPass.Avatar.Url, nil, http.StatusOK)
+
 	trackList, err := musicClient.ListTracks(ctx, connect.NewRequest(&musicpb.ListTracksRequest{}))
 	requireOK(t, err)
 	if len(trackList.Msg.Tracks) != 16 {
@@ -202,7 +236,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	}
 
 	// 验证幂等重跑：不重复创建记录，且偏好映射 UUID 完全一致。
-	rerunPrefs, err := writer.importAll(ctx, legacy, photoRoot, specs, webDir, true)
+	rerunPrefs, err := writer.importAll(ctx, legacy, photoRoot, specs, friendRoot, friendSpecs, webDir, true)
 	requireOK(t, err)
 	if rerunPrefs.TopPhoto["amiya-starlight"] != prefs.TopPhoto["amiya-starlight"] ||
 		rerunPrefs.MusicPlaylist["塞壬唱片"] != prefs.MusicPlaylist["塞壬唱片"] {
@@ -212,7 +246,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	// 验证断点恢复：模拟某条资源写入后、登记 desk_imports 前进程中断，重跑应借由回执恢复原 UUID。
 	_, err = pool.Exec(ctx, `delete from desk_imports where kind='playlist' and source_key='塞壬唱片'`)
 	requireOK(t, err)
-	resumedPrefs, err := writer.importAll(ctx, legacy, photoRoot, specs, webDir, true)
+	resumedPrefs, err := writer.importAll(ctx, legacy, photoRoot, specs, friendRoot, friendSpecs, webDir, true)
 	requireOK(t, err)
 	if resumedPrefs.MusicPlaylist["塞壬唱片"] != prefs.MusicPlaylist["塞壬唱片"] {
 		t.Fatal("断点恢复未能取回原歌单 UUID")
@@ -225,7 +259,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"site_name"}},
 	}, origin, csrf))
 	requireOK(t, err)
-	if _, err := writer.importAll(ctx, legacy, photoRoot, specs, webDir, true); !errors.Is(err, edit.ErrConflict) {
+	if _, err := writer.importAll(ctx, legacy, photoRoot, specs, friendRoot, friendSpecs, webDir, true); !errors.Is(err, edit.ErrConflict) {
 		t.Fatalf("人工修改后重跑导入期望 ErrConflict，实际得到：%v", err)
 	}
 }

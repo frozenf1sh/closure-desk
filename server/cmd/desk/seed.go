@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
+	"github.com/frozenf1sh/closure-desk/server/internal/friends"
 	"github.com/frozenf1sh/closure-desk/server/internal/gallery"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	"github.com/frozenf1sh/closure-desk/server/internal/music"
@@ -47,6 +48,15 @@ type legacySite struct {
 		Spec      music.PlaylistSpec
 		TrackKeys []string `json:"track_keys"`
 	}
+	OwnerPass *struct {
+		File    string                   `json:"file"`
+		Details friends.OwnerPassDetails `json:"details"`
+	} `json:"owner_pass"`
+	Friends []struct {
+		Key     string          `json:"key"`
+		File    string          `json:"file"`
+		Details friends.Details `json:"details"`
+	} `json:"friends"`
 }
 
 // preferenceMap 保存旧版浏览器偏好（顶部相片 ID 与上次歌单名）到持久 UUID 的一次性映射。
@@ -94,6 +104,32 @@ func importSite(ctx context.Context, args []string) error {
 		}
 		specs[item.Key] = spec
 	}
+	var friendFiles *os.Root
+	friendSpecs := make(map[string]media.Spec, len(legacy.Friends)+1)
+	if len(legacy.Friends) > 0 || (legacy.OwnerPass != nil && legacy.OwnerPass.File != "") {
+		friendFiles, err = os.OpenRoot(filepath.Join(*web, "src", "assets", "friends"))
+		if err != nil {
+			return err
+		}
+		defer friendFiles.Close()
+		if legacy.OwnerPass != nil && legacy.OwnerPass.File != "" {
+			spec, err := inspectAttachment(friendFiles, legacy.OwnerPass.File)
+			if err != nil {
+				return fmt.Errorf("站主名片头像 %s：%w", legacy.OwnerPass.File, err)
+			}
+			friendSpecs["owner_pass"] = spec
+		}
+		for _, item := range legacy.Friends {
+			if item.File == "" {
+				continue
+			}
+			spec, err := inspectAttachment(friendFiles, item.File)
+			if err != nil {
+				return fmt.Errorf("友链 %s 头像：%w", item.Key, err)
+			}
+			friendSpecs[item.Key] = spec
+		}
+	}
 	postsDir := filepath.Join(*web, "content", "posts")
 	assetsDir := filepath.Join(*web, "public", "post-assets")
 	// 预先核对项目声明的关联文章在原稿目录中均真实存在。
@@ -108,8 +144,8 @@ func importSite(ctx context.Context, args []string) error {
 	if err := importContent(ctx, []string{"-dir", postsDir, "-assets-dir", assetsDir, "-dry-run"}); err != nil {
 		return err
 	}
-	fmt.Printf("站点资料校验通过，%d 假期、%d 项目、%d 履历、%d 作品、%d 曲目、%d 歌单\n",
-		len(legacy.Calendar.Holidays), len(legacy.Projects), len(legacy.Timeline.Entries), len(legacy.Artworks), len(legacy.Tracks), len(legacy.Playlists))
+	fmt.Printf("站点资料校验通过，%d 假期、%d 项目、%d 履历、%d 作品、%d 友链、%d 曲目、%d 歌单\n",
+		len(legacy.Calendar.Holidays), len(legacy.Projects), len(legacy.Timeline.Entries), len(legacy.Artworks), len(legacy.Friends), len(legacy.Tracks), len(legacy.Playlists))
 	if *dry {
 		return nil
 	}
@@ -133,7 +169,7 @@ func importSite(ctx context.Context, args []string) error {
 		return err
 	}
 	writer := newSeedWriter(pool, mediaService(pool, objects, base, nil), base)
-	prefs, err := writer.importAll(ctx, legacy, files, specs, *web, *publish)
+	prefs, err := writer.importAll(ctx, legacy, files, specs, friendFiles, friendSpecs, *web, *publish)
 	if err != nil {
 		return err
 	}
@@ -254,6 +290,24 @@ func (b legacySite) validate() error {
 				return edit.ErrReference
 			}
 			membership[key] = true
+		}
+	}
+	if b.OwnerPass != nil {
+		if b.OwnerPass.File != "" && !publishing.ValidAttachmentPath(b.OwnerPass.File) {
+			return edit.ErrInvalid
+		}
+		if _, err := (friends.OwnerPassSpec{Details: b.OwnerPass.Details}).Normalize(); err != nil {
+			return err
+		}
+	}
+	friendKeys := map[string]bool{}
+	for _, f := range b.Friends {
+		if !edit.ValidSlug(f.Key) || friendKeys[f.Key] || (f.File != "" && !publishing.ValidAttachmentPath(f.File)) {
+			return edit.ErrInvalid
+		}
+		friendKeys[f.Key] = true
+		if _, err := (friends.Spec{Details: f.Details}).Normalize(); err != nil {
+			return err
 		}
 	}
 	return nil

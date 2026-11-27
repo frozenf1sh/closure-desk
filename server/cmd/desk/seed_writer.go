@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
+	"github.com/frozenf1sh/closure-desk/server/internal/friends"
+	friendspg "github.com/frozenf1sh/closure-desk/server/internal/friends/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/gallery"
 	gallerypg "github.com/frozenf1sh/closure-desk/server/internal/gallery/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
@@ -36,6 +38,7 @@ type seedWriter struct {
 	posts    *publishing.Service
 	projects *projectpg.Store
 	gallery  *gallerypg.Store
+	friends  *friendspg.Store
 	music    *musicpg.Store
 }
 
@@ -44,11 +47,11 @@ func newSeedWriter(db *pgxpool.Pool, assets *media.Service, base *url.URL) *seed
 	renderer := markdown.New()
 	return &seedWriter{db, assets, renderer, publishing.NewService(publishingpg.NewStore(db), renderer, nil,
 		func(id string, private bool) string { return media.URL(base, id, private) }),
-		projectpg.New(db), gallerypg.New(db), musicpg.New(db)}
+		projectpg.New(db), gallerypg.New(db), friendspg.New(db), musicpg.New(db)}
 }
 
-// importAll 按依赖顺序导入站点设置、文章、展陈与曲库，并返回旧版偏好映射表。
-func (w *seedWriter) importAll(ctx context.Context, b legacySite, files *os.Root, specs map[string]media.Spec, web string, publish bool) (preferenceMap, error) {
+// importAll 按依赖顺序导入站点设置、文章、展陈、友链与曲库，并返回旧版偏好映射表。
+func (w *seedWriter) importAll(ctx context.Context, b legacySite, files *os.Root, specs map[string]media.Spec, friendFiles *os.Root, friendSpecs map[string]media.Spec, web string, publish bool) (preferenceMap, error) {
 	prefs := preferenceMap{
 		TopPhoto:      make(map[string]string, len(b.Artworks)),
 		MusicPlaylist: make(map[string]string, len(b.Playlists)),
@@ -69,6 +72,9 @@ func (w *seedWriter) importAll(ctx context.Context, b legacySite, files *os.Root
 		return prefs, err
 	}
 	if err := w.importExhibits(ctx, b, files, specs, prefs.TopPhoto); err != nil {
+		return prefs, err
+	}
+	if err := w.importFriends(ctx, b, friendFiles, friendSpecs); err != nil {
 		return prefs, err
 	}
 	if err := w.importMusic(ctx, b, prefs.MusicPlaylist); err != nil {
@@ -159,6 +165,70 @@ func (w *seedWriter) importExhibits(ctx context.Context, b legacySite, files *os
 			return err
 		}
 		photoIDs[item.Key] = id
+	}
+	return nil
+}
+
+// importFriends 导入站主名片通行证与友链通行证，按需上传本地头像资产。
+func (w *seedWriter) importFriends(ctx context.Context, b legacySite, files *os.Root, specs map[string]media.Spec) error {
+	if b.OwnerPass != nil {
+		file := specs["owner_pass"]
+		input := struct {
+			File    media.Spec
+			Details friends.OwnerPassDetails
+		}{file, b.OwnerPass.Details}
+		_, err := ensureSeed(ctx, w.db, "owner_pass", "singleton", input, true, func(cmd edit.Command) (string, int64, error) {
+			var avatarID string
+			if b.OwnerPass.File != "" && files != nil {
+				asset, err := importAttachment(ctx, w.assets, files, "friends", b.OwnerPass.File, file)
+				if err != nil {
+					return "", 0, err
+				}
+				avatarID = asset.ID
+			}
+			spec := friends.OwnerPassSpec{Details: b.OwnerPass.Details, AvatarID: avatarID}
+			patch, err := edit.Select(spec, []string{"details", "avatar_asset_id"})
+			if err != nil {
+				return "", 0, err
+			}
+			updated, err := w.friends.UpdateOwnerPass(ctx, cmd, patch)
+			return "singleton", updated.Version, err
+		}, func(string) (int64, error) {
+			value, err := w.friends.GetOwnerPass(ctx)
+			return value.Version, err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	for _, item := range b.Friends {
+		file := specs[item.Key]
+		input := struct {
+			File    media.Spec
+			Details friends.Details
+		}{file, item.Details}
+		_, err := ensureSeed(ctx, w.db, "friend", item.Key, input, false, func(cmd edit.Command) (string, int64, error) {
+			var avatarID string
+			if item.File != "" && files != nil {
+				asset, err := importAttachment(ctx, w.assets, files, "friends", item.File, file)
+				if err != nil {
+					return "", 0, err
+				}
+				avatarID = asset.ID
+			}
+			spec, err := (friends.Spec{Details: item.Details, AvatarID: avatarID}).Normalize()
+			if err != nil {
+				return "", 0, err
+			}
+			value, err := w.friends.Create(ctx, cmd, spec)
+			return value.ID, value.Version, err
+		}, func(id string) (int64, error) {
+			value, err := w.friends.Get(ctx, id)
+			return value.Version, err
+		})
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

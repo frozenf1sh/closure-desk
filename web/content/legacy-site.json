@@ -673,5 +673,33 @@
         "夜航纯音/880333.json"
       ]
     }
+  ],
+  "owner_pass": {
+    "file": "felix-rosmontis.jpg",
+    "details": {
+      "name": "冻鱼",
+      "en_name": "felix",
+      "tone": "cyan",
+      "hobbies": [
+        "架构设计",
+        "关注AI资讯",
+        "把所有东西改成Vim键位",
+        "Cosplay"
+      ]
+    }
+  },
+  "friends": [
+    {
+      "key": "m1inato",
+      "file": "m1inato.webp",
+      "details": {
+        "name": "m1inato's Blog",
+        "url": "https://www.m1inato.studio/",
+        "domain": "m1inato.studio",
+        "tone": "indigo",
+        "role": "FRIEND PASS",
+        "sort_order": 0
+      }
+    }
   ]
 }
