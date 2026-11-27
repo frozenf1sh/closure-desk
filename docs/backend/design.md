@@ -6,17 +6,17 @@
 
 | 页面或入口 | 当前来源和行为 | 接入后的读取与管理 |
 | --- | --- | --- |
-| 首页文章叠、阅览室、搜索、标签、上下篇 | [文章装载](../../src/blog/content.ts) 一次载入所有源码和 HTML。[阅读器](../../src/blog/reader.js) 对全站排序后编号，再过滤、按年分组 | `publishing` 提供摘要列表、标签、详情和相邻链接。首页取前 4 篇及总数。管理员保存草稿、预览、发布、撤回和删除 |
-| 无 JS 直达、标题、描述、RSS | [Vite 插件](../../src/blog/vite-blog.js) 为三个空间及每篇文章输出 HTML。[链接板](../../src/profile.js) 给出 `rss.xml`，当前仓库没有对应产物 | HTML、RSS、RPC 读取同一发布快照。改简介或发布文章后，直达页也随之更新 |
-| 终端和欢迎命令 | [终端](../../src/terminal/view.js) 把文章源码和项目介绍投影为 `文章/<slug>.md`、`项目/<slug>.md`，还会读 [interests.json](../../public/interests.json) 和模拟 Pod 简介 | `ls`、补全、`search` 使用公开索引，`cat` 按需取已发布源码，项目 Markdown 由项目字段格式化，兴趣来自 Profile。命令、当前目录和历史在浏览器执行 |
-| 站名、社交板、近况 | [个人资料](../../src/profile.js) 包含终端用户名、联系方式、链接/复制动作及 Now 便签。[首页](../../index.html) 和 [浮窗](../../src/main.js) 也写死了站名或终端标题 | `site` 管 Profile 与有序链接、兴趣，DeskNote 单独保存。两个标题栏、页面元数据和终端都使用同一份资料 |
-| 顶栏月历、桌历和倒计时 | [月历](../../src/desk/calendar.js) 需要 42 个格子范围内的全部文章日期与标题。[桌历](../../src/desk/desk-widgets.js) 内置跨年的假期区间，浏览器计算农历、周数、倒数 | 当月用 `ListPosts` 的闭区间过滤；假期区间由管理员维护。浏览器继续负责时钟、农历、倒计时和面板交互 |
-| 项目展板与履历 | [项目数据](../../src/projects/data.js) 有 4 个项目、4 段履历。[展板](../../src/projects/view.js) 展示规格、状态、封面或内置示意画、仓库、演示与关联文章 | `portfolio` 管项目和独立的有序履历，按状态查项目，关联文章只投影公开的标题与 slug |
-| 相片叠和灯箱 | [图库](../../src/desk/photos.js) 有 9 张 WebP，已有署名、出处、角色和百分比焦点字段 | `gallery` 管作品和展陈顺序，引用 `media` 管的图片。首页卡片与灯箱共享同一条作品记录 |
-| CD 播放器 | [曲库](../../src/music/library.js) 以文件夹组歌单，包含 2 个精选歌单、16 个来源描述，也支持本地音频；[适配器](../../src/music/adapters/monster-siren.js) 按需获取播放地址、专辑、封面和 LRC | `music` 管曲目来源与歌单成员，`ResolveTrack` 单独解析选中的曲目。模式、队列历史、歌词时间匹配、拖动与音量在浏览器 |
-| GitHub 热力图 | [卡片](../../src/desk/github-card.js) 目前生成确定性模拟数据，[入口](../../src/main.js) 实际传入 24 周 | `activity` 定时同步真实贡献，访客读最近一次完整快照，管理员可查看同步状态、触发刷新 |
+| 首页文章叠、阅览室、搜索、标签、上下篇 | [文章装载](../../web/src/blog/content.ts) 一次载入所有源码和 HTML。[阅读器](../../web/src/blog/reader.js) 对全站排序后编号，再过滤、按年分组 | `publishing` 提供摘要列表、标签、详情和相邻链接。首页取前 4 篇及总数。管理员保存草稿、预览、发布、撤回和删除 |
+| 无 JS 直达、标题、描述、RSS | [Vite 插件](../../web/src/blog/vite-blog.js) 为三个空间及每篇文章输出 HTML。[链接板](../../web/src/profile.js) 给出 `rss.xml`，当前仓库没有对应产物 | HTML、RSS、RPC 读取同一发布快照。改简介或发布文章后，直达页也随之更新 |
+| 终端和欢迎命令 | [终端](../../web/src/terminal/view.js) 把文章源码和项目介绍投影为 `文章/<slug>.md`、`项目/<slug>.md`，还会读 [interests.json](../../web/public/interests.json) 和模拟 Pod 简介 | `ls`、补全、`search` 使用公开索引，`cat` 按需取已发布源码，项目 Markdown 由项目字段格式化，兴趣来自 Profile。命令、当前目录和历史在浏览器执行 |
+| 站名、社交板、近况 | [个人资料](../../web/src/profile.js) 包含终端用户名、联系方式、链接/复制动作及 Now 便签。[首页](../../web/index.html) 和 [浮窗](../../web/src/main.js) 也写死了站名或终端标题 | `site` 管 Profile 与有序链接、兴趣，DeskNote 单独保存。两个标题栏、页面元数据和终端都使用同一份资料 |
+| 顶栏月历、桌历和倒计时 | [月历](../../web/src/desk/calendar.js) 需要 42 个格子范围内的全部文章日期与标题。[桌历](../../web/src/desk/desk-widgets.js) 内置跨年的假期区间，浏览器计算农历、周数、倒数 | 当月用 `ListPosts` 的闭区间过滤；假期区间由管理员维护。浏览器继续负责时钟、农历、倒计时和面板交互 |
+| 项目展板与履历 | [项目数据](../../web/src/projects/data.js) 有 4 个项目、4 段履历。[展板](../../web/src/projects/view.js) 展示规格、状态、封面或内置示意画、仓库、演示与关联文章 | `portfolio` 管项目和独立的有序履历，按状态查项目，关联文章只投影公开的标题与 slug |
+| 相片叠和灯箱 | [图库](../../web/src/desk/photos.js) 有 9 张 WebP，已有署名、出处、角色和百分比焦点字段 | `gallery` 管作品和展陈顺序，引用 `media` 管的图片。首页卡片与灯箱共享同一条作品记录 |
+| CD 播放器 | [曲库](../../web/src/music/library.js) 以文件夹组歌单，包含 2 个精选歌单、16 个来源描述，也支持本地音频；[适配器](../../web/src/music/adapters/monster-siren.js) 按需获取播放地址、专辑、封面和 LRC | `music` 管曲目来源与歌单成员，`ResolveTrack` 单独解析选中的曲目。模式、队列历史、歌词时间匹配、拖动与音量在浏览器 |
+| GitHub 热力图 | [卡片](../../web/src/desk/github-card.js) 目前生成确定性模拟数据，[入口](../../web/src/main.js) 实际传入 24 周 | `activity` 定时同步真实贡献，访客读最近一次完整快照，管理员可查看同步状态、触发刷新 |
 
-角色动画、图标、示意画 SVG、线索墙、静态装饰和 CSS 随前端发版。主题、顶部相片、上次歌单、音量、专注模式和目录钉住状态沿用 [浏览器设置](../../src/shared/settings.js)。终端中的 `whoami` 是站主展示资料，后台管理员身份另由登录系统提供。
+角色动画、图标、示意画 SVG、线索墙、静态装饰和 CSS 随前端发版。主题、顶部相片、上次歌单、音量、专注模式和目录钉住状态沿用 [浏览器设置](../../web/src/shared/settings.js)。终端中的 `whoami` 是站主展示资料，后台管理员身份另由登录系统提供。
 
 ## 领域、聚合与不变量
 

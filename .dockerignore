@@ -2,8 +2,12 @@
 .env
 .env.*
 node_modules
+web/node_modules
 dist
+web/dist
 playwright-report
+web/playwright-report
 test-results
+web/test-results
 **/.DS_Store
 *.log

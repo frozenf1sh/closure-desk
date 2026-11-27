@@ -13,11 +13,13 @@
 ## 本地开发
 
 ```sh
-pnpm install
-pnpm dev      # 默认 http://127.0.0.1:4401/
-pnpm check    # 类型检查 + 语法校验 + 单元测试
-pnpm test:e2e # 生产构建 + Playwright 端到端测试
+pnpm -C web install --frozen-lockfile
+pnpm -C web dev      # 默认 http://127.0.0.1:4401/
+pnpm -C web check    # 类型检查 + 语法校验 + 单元测试
+pnpm -C web test:e2e # 生产构建 + Playwright 端到端测试
 ```
+
+静态站镜像从仓库根目录运行 `docker build -t closure-desk .`，容器监听 8080。
 
 ## 后端设计
 

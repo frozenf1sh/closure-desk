@@ -96,7 +96,7 @@ closure-desk/
 
 ## 渲染、身份与外部依赖
 
-**文章渲染。** 建议 Go 运行时使用 goldmark 解析 AST、Chroma 生成双主题高亮的 token class。按当前页面 DOM 输出 `.post-code`、复制按钮、表格包装及四种 callout；保留合法 `details/summary`，按允许列表过滤用户原始 HTML、属性与 URL。保留 [现有锚点生成](../../src/blog/markdown.js) 的 Unicode 规则、重复标题后缀和相对图片解析，导入时禁止路径越出文章目录。相对图片从绑定映射到基址正确的媒体 URL，公开 HTML 不依赖构建占位符。阅读器继续计算滚动进度并处理灯箱；字数排除代码块，中文及英文阅读速度沿用 [现有算法](../../src/blog/markup.js)。在两种主题检查 token 颜色；切换高亮引擎可能有视觉差异，使用现有三篇文章做渲染对照再切流。[goldmark 扩展机制](https://github.com/yuin/goldmark) · [Chroma HTML formatter](https://github.com/alecthomas/chroma)
+**文章渲染。** 建议 Go 运行时使用 goldmark 解析 AST、Chroma 生成双主题高亮的 token class。按当前页面 DOM 输出 `.post-code`、复制按钮、表格包装及四种 callout；保留合法 `details/summary`，按允许列表过滤用户原始 HTML、属性与 URL。保留 [现有锚点生成](../../web/src/blog/markdown.js) 的 Unicode 规则、重复标题后缀和相对图片解析，导入时禁止路径越出文章目录。相对图片从绑定映射到基址正确的媒体 URL，公开 HTML 不依赖构建占位符。阅读器继续计算滚动进度并处理灯箱；字数排除代码块，中文及英文阅读速度沿用 [现有算法](../../web/src/blog/markup.js)。在两种主题检查 token 颜色；切换高亮引擎可能有视觉差异，使用现有三篇文章做渲染对照再切流。[goldmark 扩展机制](https://github.com/yuin/goldmark) · [Chroma HTML formatter](https://github.com/alecthomas/chroma)
 
 **页面交付。** Vite 构建一份含哈希资源引用的页面壳，发布镜像时把同次构建的壳交给 Go 模板，静态文件交给反代。Go 用 `html/template` 输出标题、描述、真实链接与可无 JS 阅读的正文；只将经过策略清洗的渲染产物当作可信 HTML。浏览器接管对应路由成功后再移除静态内容；API 报错仍可阅读首屏。首页/归档/项目及每个已发布 slug 均处理 GET/HEAD、末尾斜杠和查询参数，未知页 404。`/rss.xml` 从当前发布列表生成绝对 URL 和稳定条目 GUID，`/interests.json` 可投影 Profile 以兼容旧直链。旧 `/post-assets/<slug>/<path>` 按当前快照中的绑定跳转到媒体入口，避免旧构建静态文件绕过撤回规则。
 
