@@ -1,0 +1,724 @@
+{
+  "profile": {
+    "site_name": "冻鱼的小站",
+    "display_name": "Felix",
+    "username": "felix",
+    "about": "后端开发，喜欢 Linux、容器和终端",
+    "email": "frozenfish233@outlook.com",
+    "github_login": "frozenf1sh",
+    "interests": [
+      "Golang",
+      "云原生",
+      "深度学习",
+      "图形学",
+      "Rust"
+    ],
+    "pod_role": "backend",
+    "pod_status": "Running",
+    "social_links": [
+      {
+        "key": "github",
+        "label": "GitHub",
+        "handle": "@frozenf1sh",
+        "icon": "github",
+        "tone": "indigo",
+        "contact": 1
+      },
+      {
+        "key": "douyin",
+        "label": "抖音",
+        "handle": "Douyin",
+        "icon": "douyin",
+        "tone": "cyan",
+        "link_url": "https://v.douyin.com/BdPK1zZecMg"
+      },
+      {
+        "key": "xiaohongshu",
+        "label": "小红书",
+        "handle": "REDnote",
+        "icon": "xiaohongshu",
+        "tone": "pink",
+        "link_url": "https://xhslink.cn/o/4Dj6V4mo4F8"
+      },
+      {
+        "key": "email",
+        "label": "Email",
+        "handle": "frozenfish233@outlook.com",
+        "icon": "mail",
+        "tone": "amber",
+        "contact": 2
+      },
+      {
+        "key": "rss",
+        "label": "RSS 订阅",
+        "handle": "feed.xml",
+        "icon": "rss",
+        "tone": "violet",
+        "contact": 3
+      }
+    ]
+  },
+  "note": {
+    "label": "NOW // 近况",
+    "items": [
+      "打磨个人书桌与后端 Go 契约",
+      "折腾 PostgreSQL + Cloudflare R2",
+      "卫戍协议可露希尔太可爱了"
+    ],
+    "footer": "ON-AIR · 摸鱼施工中",
+    "month_day": "11-26"
+  },
+  "calendar": {
+    "holidays": [
+      {
+        "name": "元旦",
+        "start_date": "2026-01-01",
+        "end_date": "2026-01-03"
+      },
+      {
+        "name": "春节",
+        "start_date": "2026-02-17",
+        "end_date": "2026-02-23"
+      },
+      {
+        "name": "清明",
+        "start_date": "2026-04-05",
+        "end_date": "2026-04-07"
+      },
+      {
+        "name": "五一",
+        "start_date": "2026-05-01",
+        "end_date": "2026-05-05"
+      },
+      {
+        "name": "端午",
+        "start_date": "2026-06-19",
+        "end_date": "2026-06-21"
+      },
+      {
+        "name": "中秋",
+        "start_date": "2026-09-25",
+        "end_date": "2026-09-27"
+      },
+      {
+        "name": "国庆",
+        "start_date": "2026-10-01",
+        "end_date": "2026-10-07"
+      },
+      {
+        "name": "元旦",
+        "start_date": "2027-01-01",
+        "end_date": "2027-01-03"
+      },
+      {
+        "name": "春节",
+        "start_date": "2027-02-06",
+        "end_date": "2027-02-12"
+      },
+      {
+        "name": "清明",
+        "start_date": "2027-04-05",
+        "end_date": "2027-04-07"
+      },
+      {
+        "name": "五一",
+        "start_date": "2027-05-01",
+        "end_date": "2027-05-05"
+      },
+      {
+        "name": "端午",
+        "start_date": "2027-06-09",
+        "end_date": "2027-06-11"
+      },
+      {
+        "name": "中秋",
+        "start_date": "2027-09-15",
+        "end_date": "2027-09-17"
+      },
+      {
+        "name": "国庆",
+        "start_date": "2027-10-01",
+        "end_date": "2027-10-07"
+      },
+      {
+        "name": "元旦",
+        "start_date": "2028-01-01",
+        "end_date": "2028-01-03"
+      },
+      {
+        "name": "春节",
+        "start_date": "2028-01-26",
+        "end_date": "2028-02-01"
+      }
+    ]
+  },
+  "timeline": {
+    "entries": [
+      {
+        "key": "tl-now",
+        "organization": "独立项目 · Closure Desk",
+        "period": "2026 — NOW",
+        "tag": "现阶段",
+        "title": "全栈研发与个人开源",
+        "summary": "持续打磨交互书桌、Go 服务与云原生工具",
+        "tone": "current"
+      },
+      {
+        "key": "tl-intern-2",
+        "organization": "云原生基础架构方向",
+        "period": "2025.06 — 2025.12",
+        "tag": "实习",
+        "title": "后端研发实习生",
+        "summary": "参与 Go 微服务、容器调度与可观测性建设",
+        "tone": "pink"
+      },
+      {
+        "key": "tl-intern-1",
+        "organization": "平台工程与研发效能",
+        "period": "2024.07 — 2024.10",
+        "tag": "实习",
+        "title": "软件工程实习生",
+        "summary": "负责核心接口重构、存储优化与自动化测试",
+        "tone": "cyan"
+      },
+      {
+        "key": "tl-edu",
+        "organization": "系统架构 / 图形学方向",
+        "period": "2022.09 — 2026.06",
+        "tag": "教育",
+        "title": "计算机科学与技术 · 本科",
+        "summary": "主修操作系统、计算机网络与渲染管线底层",
+        "tone": "indigo"
+      }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "closure-desk",
+      "related_slug": "blog-as-desktop",
+      "spec": {
+        "details": {
+          "name": "Closure Desk",
+          "code": "PRJ // 01",
+          "badge": "★ PICK",
+          "tagline": "清透纸感书桌 × 可露希尔卫戍协议风个人博客",
+          "description": "放弃千篇一律的列表博客与拟真 OS 外壳，用拍立得藏图叠、拟物 CD 盒、3D 微倾交互终端、后景线索网、活页阅览室与可露希尔小跑拉幕转场重构个人数字书桌。",
+          "status": 1,
+          "year": 2026,
+          "tech_stack": [
+            "Vite",
+            "Vanilla JS",
+            "Shiki",
+            "Playwright"
+          ],
+          "specs": [
+            {
+              "label": "BUILD",
+              "value": "~140ms"
+            },
+            {
+              "label": "SPACES",
+              "value": "3 维空间"
+            },
+            {
+              "label": "RUNTIME",
+              "value": "零框架直出"
+            }
+          ],
+          "repo_url": "https://github.com/frozenf1sh/closure-desk",
+          "demo_url": "https://frozenf1sh.top",
+          "schematic": "desk",
+          "featured": true,
+          "sort_order": 0
+        }
+      }
+    },
+    {
+      "slug": "desk-blog-backend",
+      "related_slug": "browser-terminal",
+      "spec": {
+        "details": {
+          "name": "Desk Blog · Go Service",
+          "code": "PRJ // 02",
+          "badge": "NEW",
+          "tagline": "Go 模块化单体博客后端：Connect RPC + PostgreSQL + R2",
+          "description": "基于 Protobuf / Connect RPC 构建的单作者博客服务。文章采用草稿与发布快照双态乐观锁，媒体层支持 Cloudflare R2 私有暂存桶校验转存与 GitHub 贡献定时快照缓存。",
+          "status": 2,
+          "year": 2026,
+          "tech_stack": [
+            "Golang",
+            "Connect RPC",
+            "PostgreSQL",
+            "Cloudflare R2"
+          ],
+          "specs": [
+            {
+              "label": "PROTOCOL",
+              "value": "Connect RPC"
+            },
+            {
+              "label": "STORAGE",
+              "value": "PG + R2"
+            },
+            {
+              "label": "SYNC",
+              "value": "定时热力缓存"
+            }
+          ],
+          "repo_url": "https://github.com/frozenf1sh",
+          "demo_url": "",
+          "schematic": "backend",
+          "featured": true,
+          "sort_order": 1
+        }
+      }
+    },
+    {
+      "slug": "pod-lens",
+      "related_slug": "",
+      "spec": {
+        "details": {
+          "name": "PodLens CLI",
+          "code": "PRJ // 03",
+          "badge": "",
+          "tagline": "面向云原生排障的轻量级 Kubernetes 终端观测面板",
+          "description": "聚焦 Pod 事件流、容器日志联动检索与快速资源画像，单二进制零外部依赖，适合在 SSH 会话里秒级定位线上异常。",
+          "status": 1,
+          "year": 2025,
+          "tech_stack": [
+            "Golang",
+            "Kubernetes",
+            "Cloud Native",
+            "TUI"
+          ],
+          "specs": [
+            {
+              "label": "BINARY",
+              "value": "单文件零依赖"
+            },
+            {
+              "label": "STREAM",
+              "value": "Watch 增量流"
+            },
+            {
+              "label": "TARGET",
+              "value": "SSH 排障"
+            }
+          ],
+          "repo_url": "https://github.com/frozenf1sh",
+          "demo_url": "",
+          "schematic": "k8s",
+          "featured": false,
+          "sort_order": 2
+        }
+      }
+    },
+    {
+      "slug": "tiny-raster",
+      "related_slug": "markdown-showcase",
+      "spec": {
+        "details": {
+          "name": "TinyRaster",
+          "code": "PRJ // 04",
+          "badge": "",
+          "tagline": "用 Rust 从零实现的软件光栅化与 PBR 着色实验器",
+          "description": "完整实现透视矫正插值、切线空间法线贴图、Shadow Mapping 与简易延迟渲染管线，作为图形学与渲染管线底层原理的实战手记。",
+          "status": 3,
+          "year": 2025,
+          "tech_stack": [
+            "Rust",
+            "Graphics",
+            "Linear Algebra",
+            "Shaders"
+          ],
+          "specs": [
+            {
+              "label": "PIPELINE",
+              "value": "纯 CPU 软光栅"
+            },
+            {
+              "label": "SHADING",
+              "value": "PBR + 阴影"
+            },
+            {
+              "label": "LANG",
+              "value": "Safe Rust"
+            }
+          ],
+          "repo_url": "https://github.com/frozenf1sh",
+          "demo_url": "",
+          "schematic": "graphics",
+          "featured": false,
+          "sort_order": 3
+        }
+      }
+    }
+  ],
+  "artworks": [
+    {
+      "key": "amiya-starlight",
+      "file": "amiya-starlight.webp",
+      "details": {
+        "title": "星海苍焰 · 阿米娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "阿米娅"
+        ],
+        "tone": "amiya",
+        "focal_x": 50,
+        "focal_y": 30,
+        "sort_order": 0
+      }
+    },
+    {
+      "key": "theresa-starlight",
+      "file": "theresa-starlight.webp",
+      "details": {
+        "title": "双翼星穹 · 特蕾西娅 & 阿米娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "特蕾西娅",
+          "阿米娅"
+        ],
+        "tone": "theresa",
+        "focal_x": 50,
+        "focal_y": 24,
+        "sort_order": 1
+      }
+    },
+    {
+      "key": "amiya-crown",
+      "file": "amiya-crown.webp",
+      "details": {
+        "title": "花海冠冕 · 医疗阿米娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "阿米娅"
+        ],
+        "tone": "amiya",
+        "focal_x": 50,
+        "focal_y": 22,
+        "sort_order": 2
+      }
+    },
+    {
+      "key": "theresa-babel",
+      "file": "theresa-babel.webp",
+      "details": {
+        "title": "巴别塔残响 · 特蕾西娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "特蕾西娅"
+        ],
+        "tone": "theresa",
+        "focal_x": 50,
+        "focal_y": 20,
+        "sort_order": 3
+      }
+    },
+    {
+      "key": "amiya-greenhouse",
+      "file": "amiya-greenhouse.webp",
+      "details": {
+        "title": "温室雏菊 · 阿米娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "阿米娅"
+        ],
+        "tone": "amiya",
+        "focal_x": 50,
+        "focal_y": 24,
+        "sort_order": 4
+      }
+    },
+    {
+      "key": "theresa-bouquet",
+      "file": "theresa-bouquet.webp",
+      "details": {
+        "title": "夜鸽蓝束 · 特蕾西娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "特蕾西娅"
+        ],
+        "tone": "theresa",
+        "focal_x": 50,
+        "focal_y": 28,
+        "sort_order": 5
+      }
+    },
+    {
+      "key": "theresa-ink",
+      "file": "theresa-ink.webp",
+      "details": {
+        "title": "文明的存续 · 特蕾西娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "特蕾西娅"
+        ],
+        "tone": "theresa",
+        "focal_x": 50,
+        "focal_y": 28,
+        "sort_order": 6
+      }
+    },
+    {
+      "key": "theresa-salon",
+      "file": "theresa-salon.webp",
+      "details": {
+        "title": "光影回廊 · 特蕾西娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "特蕾西娅"
+        ],
+        "tone": "theresa",
+        "focal_x": 50,
+        "focal_y": 24,
+        "sort_order": 7
+      }
+    },
+    {
+      "key": "amiya-garden",
+      "file": "amiya-garden.webp",
+      "details": {
+        "title": "晨光花束 · 阿米娅",
+        "artist_name": "",
+        "artist_url": "",
+        "source_platform": "",
+        "source_url": "",
+        "characters": [
+          "阿米娅"
+        ],
+        "tone": "amiya",
+        "focal_x": 50,
+        "focal_y": 20,
+        "sort_order": 8
+      }
+    }
+  ],
+  "tracks": [
+    {
+      "key": "塞壬唱片/048708.json",
+      "spec": {
+        "title": "Misty Memory (Day Version)",
+        "source": {
+          "monster_siren_cid": "048708"
+        },
+        "sort_order": 0
+      }
+    },
+    {
+      "key": "塞壬唱片/048738.json",
+      "spec": {
+        "title": "Radiant",
+        "source": {
+          "monster_siren_cid": "048738"
+        },
+        "sort_order": 1
+      }
+    },
+    {
+      "key": "塞壬唱片/125014.json",
+      "spec": {
+        "title": "Lullabye",
+        "source": {
+          "monster_siren_cid": "125014"
+        },
+        "sort_order": 2
+      }
+    },
+    {
+      "key": "塞壬唱片/232276.json",
+      "spec": {
+        "title": "Morning Dew",
+        "source": {
+          "monster_siren_cid": "232276"
+        },
+        "sort_order": 3
+      }
+    },
+    {
+      "key": "塞壬唱片/306816.json",
+      "spec": {
+        "title": "Misty Memory (Night Version)",
+        "source": {
+          "monster_siren_cid": "306816"
+        },
+        "sort_order": 4
+      }
+    },
+    {
+      "key": "塞壬唱片/461182.json",
+      "spec": {
+        "title": "Awaken",
+        "source": {
+          "monster_siren_cid": "461182"
+        },
+        "sort_order": 5
+      }
+    },
+    {
+      "key": "塞壬唱片/779450.json",
+      "spec": {
+        "title": "夏日远去之后",
+        "source": {
+          "monster_siren_cid": "779450"
+        },
+        "sort_order": 6
+      }
+    },
+    {
+      "key": "塞壬唱片/880337.json",
+      "spec": {
+        "title": "Control's Wishes",
+        "source": {
+          "monster_siren_cid": "880337"
+        },
+        "sort_order": 7
+      }
+    },
+    {
+      "key": "塞壬唱片/880368.json",
+      "spec": {
+        "title": "Magic Theorem",
+        "source": {
+          "monster_siren_cid": "880368"
+        },
+        "sort_order": 8
+      }
+    },
+    {
+      "key": "塞壬唱片/953937.json",
+      "spec": {
+        "title": "路标晃悠悠",
+        "source": {
+          "monster_siren_cid": "953937"
+        },
+        "sort_order": 9
+      }
+    },
+    {
+      "key": "夜航纯音/125012.json",
+      "spec": {
+        "title": "Speed of Light (Instrumental)",
+        "source": {
+          "monster_siren_cid": "125012"
+        },
+        "sort_order": 10
+      }
+    },
+    {
+      "key": "夜航纯音/125039.json",
+      "spec": {
+        "title": "夏日远去之后 (Instrumental)",
+        "source": {
+          "monster_siren_cid": "125039"
+        },
+        "sort_order": 11
+      }
+    },
+    {
+      "key": "夜航纯音/232299.json",
+      "spec": {
+        "title": "Awaken (Instrumental)",
+        "source": {
+          "monster_siren_cid": "232299"
+        },
+        "sort_order": 12
+      }
+    },
+    {
+      "key": "夜航纯音/514588.json",
+      "spec": {
+        "title": "Lullabye (Instrumental)",
+        "source": {
+          "monster_siren_cid": "514588"
+        },
+        "sort_order": 13
+      }
+    },
+    {
+      "key": "夜航纯音/779493.json",
+      "spec": {
+        "title": "Morning Dew (Instrumental)",
+        "source": {
+          "monster_siren_cid": "779493"
+        },
+        "sort_order": 14
+      }
+    },
+    {
+      "key": "夜航纯音/880333.json",
+      "spec": {
+        "title": "Misty Memory (Acoustic)",
+        "source": {
+          "monster_siren_cid": "880333"
+        },
+        "sort_order": 15
+      }
+    }
+  ],
+  "playlists": [
+    {
+      "key": "塞壬唱片",
+      "spec": {
+        "name": "塞壬唱片",
+        "subtitle": "Monster Siren · 精选人声",
+        "badge": "MSR",
+        "sort_order": 0
+      },
+      "track_keys": [
+        "塞壬唱片/048708.json",
+        "塞壬唱片/048738.json",
+        "塞壬唱片/125014.json",
+        "塞壬唱片/232276.json",
+        "塞壬唱片/306816.json",
+        "塞壬唱片/461182.json",
+        "塞壬唱片/779450.json",
+        "塞壬唱片/880337.json",
+        "塞壬唱片/880368.json",
+        "塞壬唱片/953937.json"
+      ]
+    },
+    {
+      "key": "夜航纯音",
+      "spec": {
+        "name": "夜航纯音",
+        "subtitle": "Instrumental · 专注氛围",
+        "badge": "INST",
+        "sort_order": 1
+      },
+      "track_keys": [
+        "夜航纯音/125012.json",
+        "夜航纯音/125039.json",
+        "夜航纯音/232299.json",
+        "夜航纯音/514588.json",
+        "夜航纯音/779493.json",
+        "夜航纯音/880333.json"
+      ]
+    }
+  ]
+}

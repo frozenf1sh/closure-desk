@@ -25,22 +25,10 @@ var basePathPattern = regexp.MustCompile(`^(/[a-zA-Z0-9._~-]+)*/?$`)
 
 // loadConfig 校验站点公共地址、签名密钥和完整的 OIDC 配置。
 func loadConfig() (config, error) {
-	site, err := url.Parse(setting("SITE_URL", "http://127.0.0.1:8081/"))
-	if err != nil || site.Hostname() == "" || (site.Scheme != "http" && site.Scheme != "https") ||
-		site.User != nil || site.RawQuery != "" || site.ForceQuery || site.Fragment != "" || site.RawPath != "" ||
-		!basePathPattern.MatchString(site.Path) || strings.Contains(site.Path, "//") {
-		return config{}, errors.New("SITE_URL 需要 HTTP 或 HTTPS 公共基址，可带子目录")
+	site, err := publicSiteURL()
+	if err != nil {
+		return config{}, err
 	}
-	for _, segment := range strings.Split(site.Path, "/") {
-		if segment == "." || segment == ".." {
-			return config{}, errors.New("SITE_URL 子目录需要规范路径")
-		}
-	}
-	site.Path = strings.TrimSuffix(site.Path, "/") + "/"
-	if (site.Scheme == "https" && site.Port() == "443") || (site.Scheme == "http" && site.Port() == "80") {
-		site.Host = strings.TrimSuffix(site.Host, ":"+site.Port())
-	}
-	site.Host = strings.ToLower(site.Host)
 
 	key, err := hex.DecodeString(os.Getenv("DESK_SECRET_KEY"))
 	if err != nil || len(key) != 32 {
@@ -59,6 +47,28 @@ func loadConfig() (config, error) {
 		}
 	}
 	return config{Listen: setting("LISTEN_ADDR", "127.0.0.1:8081"), Auth: oidc}, nil
+}
+
+// publicSiteURL 校验并规范化用于 HTML 与媒体的公共基址。
+func publicSiteURL() (*url.URL, error) {
+	site, err := url.Parse(setting("SITE_URL", "http://127.0.0.1:8081/"))
+	if err != nil || site.Hostname() == "" || (site.Scheme != "http" && site.Scheme != "https") ||
+		site.User != nil || site.RawQuery != "" || site.ForceQuery || site.Fragment != "" || site.RawPath != "" ||
+		!basePathPattern.MatchString(site.Path) || strings.Contains(site.Path, "//") {
+		return nil, errors.New("SITE_URL 需要 HTTP 或 HTTPS 公共基址，可带子目录")
+	}
+	for _, segment := range strings.Split(site.Path, "/") {
+		if segment == "." || segment == ".." {
+			return nil, errors.New("SITE_URL 子目录需要规范路径")
+		}
+	}
+	site.Path = strings.TrimSuffix(site.Path, "/") + "/"
+	if (site.Scheme == "https" && site.Port() == "443") || (site.Scheme == "http" && site.Port() == "80") {
+		site.Host = strings.TrimSuffix(site.Host, ":"+site.Port())
+	}
+	site.Host = strings.ToLower(site.Host)
+
+	return site, nil
 }
 
 // connectDatabase 建立受限连接池，并在依赖装配前验证连接。

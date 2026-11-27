@@ -47,11 +47,13 @@ func main() {
 // run 根据子命令装配实际需要的数据库和外部依赖。
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if len(args) == 0 {
-		return errors.New("用法：desk serve | migrate | import-content")
+		return errors.New("用法：desk serve | migrate | import-content | import-site")
 	}
 	switch args[0] {
 	case "import-content":
 		return importContent(ctx, args[1:])
+	case "import-site":
+		return importSite(ctx, args[1:])
 	case "serve", "migrate":
 		if len(args) != 1 {
 			return fmt.Errorf("%s 不接受位置参数", args[0])
