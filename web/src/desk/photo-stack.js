@@ -273,7 +273,7 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       figure.className = "photo-card";
       figure.dataset.id = photo.id;
       figure.innerHTML = `<div class="photo-frame">
-          <img data-src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.title || captionText)}" draggable="false" decoding="async" style="object-position:${artworkPosition(photo)}">
+          <img data-src="${escapeHtml(photo.url)}" alt="${escapeHtml(captionText)}" draggable="false" decoding="async" style="object-position:${artworkPosition(photo)}">
         </div>
         <figcaption class="photo-caption">
           ${creditNode}
@@ -318,7 +318,7 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       </div>
       <div class="lightbox-strip">${photos.map((p, idx) => `
         <button class="lb-thumb" type="button" data-lb-pick="${idx}" title="${escapeHtml(artworkCaption(p))}">
-          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.title || artworkCaption(p))}" decoding="async" style="object-position:${artworkPosition(p)}">
+          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(artworkCaption(p))}" decoding="async" style="object-position:${artworkPosition(p)}">
         </button>`).join("")}
       </div>
     </div>`;
@@ -351,8 +351,10 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       creditParts.push(...current.characters.map((ch) => `<span class="lb-meta-chip"># ${escapeHtml(ch)}</span>`));
     }
 
-    const alt = current.title || artworkCaption(current);
-    shell.titleEl.textContent = alt;
+    const caption = artworkCaption(current);
+    const numLabel = `藏图 ${String(lightboxIndex + 1).padStart(2, "0")} / ${String(photos.length).padStart(2, "0")}`;
+    const heading = current.artistName ? caption : numLabel;
+    shell.titleEl.textContent = heading;
     shell.creditsEl.innerHTML = creditParts.join("");
     shell.creditsEl.hidden = creditParts.length === 0;
     shell.pinBtn.dataset.pin = current.id;
@@ -361,7 +363,7 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
     if (shell.mainImg.getAttribute("src") !== current.url) {
       shell.mainImg.src = current.url;
     }
-    shell.mainImg.alt = alt;
+    shell.mainImg.alt = heading;
     shell.thumbs.forEach((btn, idx) => btn.classList.toggle("is-current", idx === lightboxIndex));
   }
 

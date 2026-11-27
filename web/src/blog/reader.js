@@ -7,6 +7,24 @@ import { articleMarkup, escapeHtml, postStats } from "./markup.js";
 import { mountReaderOutline } from "./reader-outline.js";
 
 const SIDEBAR_ICON = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>`;
+const SEARCH_ICON = `<svg class="archive-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg>`;
+const CHEVRON_DOWN_ICON = `<svg class="tag-toggle-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 5.75 8 10.25l4.5-4.5"/></svg>`;
+const TAG_FILTER_THRESHOLD = 10;
+
+/** 归一化标签响应，兼容 `{ tag, count }[]` 与旧版 `string[]`。 */
+function normalizeTags(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const list = [];
+  for (const item of raw) {
+    const tag = typeof item === "string" ? item : String(item?.tag ?? "");
+    const count = typeof item === "string" ? 0 : Math.max(0, Number(item?.count) || 0);
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    list.push({ tag, count });
+  }
+  return list;
+}
 
 /**
  * 挂载拟物金属环活页册阅览室：
@@ -24,19 +42,49 @@ export function mountReadingRoom({
   getPost,
 }) {
   const roomEl = archiveRoot.closest(".reading-room");
+  archiveRoot.tabIndex = -1;
 
   archiveRoot.innerHTML = `<div class="notebook-spine" aria-hidden="true"></div>
     <div class="archive-head">
       <div class="archive-top-row">
-        <button class="back-desk-btn" type="button" id="back-desk-btn">← 返回书桌</button>
+        <button class="back-desk-btn" type="button" id="back-desk-btn"><span class="back-desk-arrow" aria-hidden="true">←</span><span>返回书桌</span></button>
         <div class="archive-top-actions">
           <span class="archive-count" id="archive-count">0 篇</span>
           <button class="zen-toggle-btn" type="button" id="toggle-zen-btn" title="专注阅读（收起侧栏）" aria-label="专注阅读模式">${SIDEBAR_ICON}</button>
         </div>
       </div>
-      <input class="archive-search" id="archive-search" name="q" type="search" aria-label="搜索文章" placeholder="筛选标题或标签…" autocomplete="off">
-      <div class="archive-tags-bar" id="archive-tags-bar" role="group" aria-label="按标签筛选" hidden></div>
+      <div class="archive-search-box" id="archive-search-box">
+        ${SEARCH_ICON}
+        <input class="archive-search" id="archive-search" name="q" type="search" aria-label="搜索文章" aria-keyshortcuts="/" placeholder="搜索标题、正文或标签…" autocomplete="off">
+        <kbd class="archive-search-kbd" id="archive-search-kbd" aria-hidden="true" title="按 / 快速搜索">/</kbd>
+        <button class="archive-search-clear" id="archive-search-clear" type="button" hidden aria-label="清空搜索" title="清空搜索">×</button>
+      </div>
     </div>
+    <section class="archive-tag-deck" id="archive-tag-deck" aria-label="标签索引" hidden>
+      <div class="tag-deck-head">
+        <span class="tag-deck-kicker"><i aria-hidden="true"></i><span id="tag-deck-kicker-text">TAG // INDEX</span></span>
+        <span class="tag-deck-meta" id="tag-deck-meta">00 TAGS</span>
+        <button class="tag-active-pill" id="tag-active-pill" type="button" hidden title="点击清除标签筛选">
+          <span class="tag-active-hash" aria-hidden="true">#</span>
+          <span class="tag-active-name" id="tag-active-name"></span>
+          <span class="tag-active-x" aria-hidden="true">×</span>
+        </button>
+      </div>
+      <div class="tag-deck-filter-wrap" id="tag-deck-filter-wrap" hidden>
+        <input class="tag-deck-filter" id="tag-deck-filter" type="search" aria-label="快速检索标签" placeholder="快速检索标签…" autocomplete="off">
+      </div>
+      <div class="tag-deck-viewport" id="tag-deck-viewport">
+        <div class="archive-tags-bar" id="archive-tags-bar" role="group" aria-label="按标签筛选"></div>
+      </div>
+      <div class="tag-deck-divider">
+        <span class="tag-divider-line" aria-hidden="true"></span>
+        <button class="tag-deck-toggle" id="tag-deck-toggle" type="button" aria-expanded="false" aria-controls="tag-deck-viewport" title="展开全部标签">
+          <span class="tag-toggle-label" id="tag-toggle-label">展开更多</span>
+          ${CHEVRON_DOWN_ICON}
+        </button>
+        <span class="tag-divider-line" aria-hidden="true"></span>
+      </div>
+    </section>
     <div class="archive-list" data-scroll></div>
     <div class="archive-footer" id="archive-footer" aria-live="polite">
       <div class="archive-foot-top">
@@ -47,10 +95,23 @@ export function mountReadingRoom({
       <div class="archive-foot-meta" id="archive-foot-meta">共 0 篇手账</div>
     </div>`;
 
+  const searchBox = archiveRoot.querySelector("#archive-search-box");
   const searchInput = archiveRoot.querySelector(".archive-search");
+  const searchKbd = archiveRoot.querySelector("#archive-search-kbd");
+  const searchClearBtn = archiveRoot.querySelector("#archive-search-clear");
   const listEl = archiveRoot.querySelector(".archive-list");
   const countEl = archiveRoot.querySelector("#archive-count");
+  const tagDeck = archiveRoot.querySelector("#archive-tag-deck");
+  const tagKickerText = archiveRoot.querySelector("#tag-deck-kicker-text");
+  const tagDeckMeta = archiveRoot.querySelector("#tag-deck-meta");
+  const tagActivePill = archiveRoot.querySelector("#tag-active-pill");
+  const tagActiveName = archiveRoot.querySelector("#tag-active-name");
+  const tagFilterWrap = archiveRoot.querySelector("#tag-deck-filter-wrap");
+  const tagFilterInput = archiveRoot.querySelector("#tag-deck-filter");
+  const tagViewport = archiveRoot.querySelector("#tag-deck-viewport");
   const tagsBar = archiveRoot.querySelector("#archive-tags-bar");
+  const tagToggleBtn = archiveRoot.querySelector("#tag-deck-toggle");
+  const tagToggleLabel = archiveRoot.querySelector("#tag-toggle-label");
   const footDoc = archiveRoot.querySelector("#archive-foot-doc");
   const footPct = archiveRoot.querySelector("#archive-foot-pct");
   const footFill = archiveRoot.querySelector("#archive-foot-fill");
@@ -90,6 +151,9 @@ export function mountReadingRoom({
   let selectedSlug = "";
   let currentPost = null;
   let allTags = [];
+  let tagDeckExpanded = false;
+  let tagDeckHasOverflow = false;
+  let tagLayoutFrame = 0;
   let archiveItems = [];
   let nextPageToken = "";
   let totalMatches = 0;
@@ -98,10 +162,13 @@ export function mountReadingRoom({
   let tagsLoaded = false;
   let listController = null;
   let listSeq = 0;
+  let pendingLoadPromise = null;
+  let kbdIndex = -1;
   let postController = null;
   let postSeq = 0;
   let searchTimer = null;
   let zenMode = readSetting("reader-zen", "0") === "1";
+  const compactMedia = matchMedia("(max-width: 980px)");
 
   function applyZen(next, persist = true) {
     zenMode = Boolean(next);
@@ -130,20 +197,117 @@ export function mountReadingRoom({
     }
   }
 
+  function syncTagDeckHeader() {
+    if (!tagDeck) return;
+    const hasFilter = Boolean(activeTag);
+    tagDeck.classList.toggle("has-filter", hasFilter);
+    if (tagKickerText) tagKickerText.textContent = hasFilter ? "TAG // FILTER" : "TAG // INDEX";
+    if (tagDeckMeta) {
+      tagDeckMeta.textContent = `${String(allTags.length).padStart(2, "0")} TAGS`;
+      tagDeckMeta.hidden = hasFilter;
+    }
+    if (tagActivePill) {
+      tagActivePill.hidden = !hasFilter;
+      if (tagActiveName) tagActiveName.textContent = activeTag;
+    }
+  }
+
+  function syncArticleTagPills() {
+    for (const btn of scrollEl.querySelectorAll("[data-filter-tag]")) {
+      btn.classList.toggle("is-active", Boolean(activeTag) && btn.dataset.filterTag === activeTag);
+    }
+  }
+
+  function syncTagDeckLayout() {
+    if (!tagDeck || !tagViewport || !tagsBar || tagDeck.hidden) return;
+    const compact = compactMedia.matches;
+    const previewH = compact ? 30 : 62;
+    const filterQ = (tagFilterInput?.value ?? "").trim();
+    const totalH = tagsBar.scrollHeight;
+
+    // 仅在未输入标签内滤词时统计真实折叠隐藏数，避免搜索中误判无溢出。
+    let hiddenCount = 0;
+    if (!filterQ) {
+      for (const chip of tagsBar.querySelectorAll("[data-tag]")) {
+        if (!chip.dataset.tag) continue;
+        if (chip.offsetTop + chip.offsetHeight > previewH + 3) {
+          hiddenCount += 1;
+        }
+      }
+      tagDeckHasOverflow = hiddenCount > 0;
+    }
+
+    const hasOverflow = tagDeckHasOverflow;
+    tagDeck.classList.toggle("has-overflow", hasOverflow);
+
+    if (hasOverflow) {
+      if (tagToggleBtn) tagToggleBtn.hidden = false;
+      const isExpanded = tagDeckExpanded;
+      if (tagFilterWrap) tagFilterWrap.hidden = !(isExpanded && allTags.length > TAG_FILTER_THRESHOLD);
+      tagDeck.classList.toggle("is-expanded", isExpanded);
+      if (isExpanded) {
+        const maxAllowed = compact
+          ? 124
+          : Math.max(196, Math.floor((archiveRoot.clientHeight || 680) * 0.56));
+        const targetH = Math.min(Math.max(totalH + 6, previewH), maxAllowed);
+        tagViewport.style.maxHeight = `${targetH}px`;
+        tagToggleBtn?.setAttribute("aria-expanded", "true");
+        if (tagToggleBtn) tagToggleBtn.title = "收起多余标签";
+        if (tagToggleLabel) tagToggleLabel.textContent = "收起";
+      } else {
+        tagViewport.style.maxHeight = `${previewH}px`;
+        tagViewport.scrollTop = 0;
+        tagToggleBtn?.setAttribute("aria-expanded", "false");
+        if (tagToggleBtn) tagToggleBtn.title = `展开全部 ${allTags.length} 个标签`;
+        if (tagToggleLabel) tagToggleLabel.textContent = `更多 +${hiddenCount}`;
+      }
+    } else {
+      tagDeckExpanded = false;
+      if (tagFilterWrap) tagFilterWrap.hidden = true;
+      if (tagToggleBtn) tagToggleBtn.hidden = true;
+      tagDeck.classList.remove("is-expanded");
+      tagViewport.style.maxHeight = `${Math.max(totalH + 6, previewH)}px`;
+    }
+  }
+
+  function scheduleTagDeckLayout() {
+    if (tagLayoutFrame) return;
+    tagLayoutFrame = requestAnimationFrame(() => {
+      tagLayoutFrame = 0;
+      syncTagDeckLayout();
+    });
+  }
+
   function renderTagsBar() {
-    if (!tagsBar) return;
+    if (!tagsBar || !tagDeck) return;
     if (!allTags.length) {
-      tagsBar.hidden = true;
+      tagDeck.hidden = true;
       tagsBar.innerHTML = "";
       return;
     }
-    tagsBar.hidden = false;
-    tagsBar.innerHTML = `
-      <button class="tag-chip${activeTag === "" ? " is-active" : ""}" type="button" data-tag="">全部</button>
-      ${allTags.map((t) => `<button class="tag-chip${activeTag === t ? " is-active" : ""}" type="button" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("")}`;
+    tagDeck.hidden = false;
+    syncTagDeckHeader();
+
+    const filterQ = tagDeckExpanded ? (tagFilterInput?.value ?? "").trim().toLocaleLowerCase() : "";
+    const visible = filterQ
+      ? allTags.filter((item) => item.tag.toLocaleLowerCase().includes(filterQ))
+      : allTags;
+
+    const tagChips = visible.map(({ tag, count }) => (
+      `<button class="tag-chip${activeTag === tag ? " is-active" : ""}" type="button" data-tag="${escapeHtml(tag)}" title="${escapeHtml(count > 0 ? `${tag} · ${count} 篇` : tag)}">`
+      + `<span class="tag-chip-hash" aria-hidden="true">#</span>`
+      + `<span class="tag-chip-name">${escapeHtml(tag)}</span>`
+      + (count > 0 ? `<span class="tag-chip-count">${count}</span>` : "")
+      + `</button>`
+    )).join("");
+
+    tagsBar.innerHTML = tagChips || `<span class="tag-deck-empty">没有匹配的标签</span>`;
+    syncTagDeckLayout();
   }
 
   function syncTagChips() {
+    syncTagDeckHeader();
+    syncArticleTagPills();
     if (!tagsBar) return;
     for (const btn of tagsBar.querySelectorAll("[data-tag]")) {
       btn.classList.toggle("is-active", btn.dataset.tag === activeTag);
@@ -180,7 +344,7 @@ export function mountReadingRoom({
               <time datetime="${escapeHtml(post.date)}">${escapeHtml((post.date || "").slice(5))}</time>
             </div>
             <span class="archive-title">${escapeHtml(post.title)}</span>
-            ${post.tags?.length ? `<span class="archive-tags">${post.tags.map((t) => `<i>${escapeHtml(t)}</i>`).join("")}</span>` : ""}
+            ${post.tags?.length ? `<span class="archive-tags">${post.tags.map((t) => `<i${activeTag && t === activeTag ? ' class="is-matched"' : ""}>${escapeHtml(t)}</i>`).join("")}</span>` : ""}
           </a>
         </li>`;
       }).join("")}</ul>
@@ -191,12 +355,13 @@ export function mountReadingRoom({
       : "";
 
     listEl.innerHTML = sections ? `${sections}${moreBtn}` : '<p class="archive-empty">没有匹配的文章</p>';
+    kbdIndex = -1;
     highlightCurrent();
   }
 
   /** 向后端请求文章列表（支持游标追加或重新筛选，自动取消过期请求）。 */
-  async function loadArchive({ append = false } = {}) {
-    if (!listPosts) return archiveItems;
+  function loadArchive({ append = false } = {}) {
+    if (!listPosts) return Promise.resolve(archiveItems);
     listController?.abort();
     const controller = new AbortController();
     listController = controller;
@@ -204,27 +369,33 @@ export function mountReadingRoom({
     const query = searchInput.value.trim();
     const pageToken = append ? nextPageToken : "";
 
-    try {
-      const page = await listPosts({
-        pageSize: 30,
-        pageToken,
-        query,
-        tag: activeTag,
-        signal: controller.signal,
-      });
-      if (reqId !== listSeq) return archiveItems;
-      archiveItems = append ? [...archiveItems, ...page.posts] : page.posts;
-      nextPageToken = page.nextPageToken;
-      totalMatches = page.totalMatches;
-      if (!query && !activeTag) globalTotal = page.totalMatches;
-      archiveLoaded = true;
-      renderArchiveDOM();
-      return archiveItems;
-    } catch (err) {
-      if (isAbortError(err) || reqId !== listSeq) return archiveItems;
-      if (!append) listEl.innerHTML = '<p class="archive-empty">归档加载失败，请稍后重试</p>';
-      return archiveItems;
-    }
+    const reqPromise = (async () => {
+      try {
+        const page = await listPosts({
+          pageSize: 30,
+          pageToken,
+          query,
+          tag: activeTag,
+          signal: controller.signal,
+        });
+        if (reqId !== listSeq) return archiveItems;
+        archiveItems = append ? [...archiveItems, ...page.posts] : page.posts;
+        nextPageToken = page.nextPageToken;
+        totalMatches = page.totalMatches;
+        if (!query && !activeTag) globalTotal = page.totalMatches;
+        archiveLoaded = true;
+        renderArchiveDOM();
+        return archiveItems;
+      } catch (err) {
+        if (isAbortError(err) || reqId !== listSeq) return archiveItems;
+        if (!append) listEl.innerHTML = '<p class="archive-empty">归档加载失败，请稍后重试</p>';
+        return archiveItems;
+      } finally {
+        if (pendingLoadPromise === reqPromise) pendingLoadPromise = null;
+      }
+    })();
+    pendingLoadPromise = reqPromise;
+    return reqPromise;
   }
 
   /** 按需拉取公开标签清单，避免首页首屏发出多余请求。 */
@@ -232,7 +403,7 @@ export function mountReadingRoom({
     if (tagsLoaded || !listTags) return;
     tagsLoaded = true;
     try {
-      allTags = await listTags();
+      allTags = normalizeTags(await listTags());
       renderTagsBar();
     } catch {
       tagsLoaded = false;
@@ -246,14 +417,36 @@ export function mountReadingRoom({
     loadArchive({ append: false });
   }
 
+  function clearTagFilter() {
+    if (!activeTag) return;
+    activeTag = "";
+    syncTagChips();
+    listEl.scrollTop = 0;
+    loadArchive({ append: false });
+  }
+
+  tagActivePill?.addEventListener("click", clearTagFilter);
+
+  tagToggleBtn?.addEventListener("click", () => {
+    if (!tagDeckHasOverflow) return;
+    tagDeckExpanded = !tagDeckExpanded;
+    if (!tagDeckExpanded && tagFilterInput) tagFilterInput.value = "";
+    renderTagsBar();
+  });
+
+  tagFilterInput?.addEventListener("input", () => {
+    renderTagsBar();
+  });
+
+  const tagDeckResizeObserver = new ResizeObserver(() => scheduleTagDeckLayout());
+  tagDeckResizeObserver.observe(archiveRoot);
+  compactMedia.addEventListener("change", () => scheduleTagDeckLayout());
+
   tagsBar?.addEventListener("click", (event) => {
     const chip = event.target.closest("[data-tag]");
     if (!chip) return;
     if (chip.dataset.tag === "") {
-      activeTag = "";
-      syncTagChips();
-      listEl.scrollTop = 0;
-      loadArchive({ append: false });
+      clearTagFilter();
     } else {
       setTagFilter(chip.dataset.tag);
     }
@@ -267,12 +460,164 @@ export function mountReadingRoom({
     loadArchive({ append: true });
   });
 
+  function getArchiveEntries() {
+    return [...listEl.querySelectorAll(".archive-entry[data-post]")];
+  }
+
+  function setKeyboardSelection(nextIndex, { focusEntry = false, scroll = true } = {}) {
+    const entries = getArchiveEntries();
+    if (!entries.length || nextIndex < 0) {
+      kbdIndex = -1;
+      for (const el of entries) el.classList.remove("is-kbd-selected");
+      return null;
+    }
+    const clamped = Math.max(0, Math.min(entries.length - 1, nextIndex));
+    kbdIndex = clamped;
+    entries.forEach((el, idx) => el.classList.toggle("is-kbd-selected", idx === clamped));
+    const target = entries[clamped];
+    if (scroll) target.scrollIntoView({ block: "nearest" });
+    if (focusEntry) target.focus({ preventScroll: true });
+    return target;
+  }
+
+  async function flushPendingSearch() {
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      listEl.scrollTop = 0;
+      await loadArchive({ append: false });
+    } else if (pendingLoadPromise) {
+      await pendingLoadPromise;
+    }
+  }
+
+  async function openSelectedOrFirst() {
+    await flushPendingSearch();
+    const entries = getArchiveEntries();
+    if (!entries.length) return;
+    const idx = kbdIndex >= 0 && kbdIndex < entries.length ? kbdIndex : 0;
+    const target = entries[idx];
+    setKeyboardSelection(-1);
+    if (document.activeElement instanceof HTMLElement && archiveRoot.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    target.click();
+  }
+
+  function syncSearchChrome() {
+    const hasValue = searchInput.value.length > 0;
+    searchBox?.classList.toggle("has-value", hasValue);
+    if (searchClearBtn) searchClearBtn.hidden = !hasValue;
+    if (searchKbd) searchKbd.hidden = hasValue;
+  }
+
+  function clearSearch({ refocus = false } = {}) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    if (!searchInput.value) return;
+    searchInput.value = "";
+    syncSearchChrome();
+    listEl.scrollTop = 0;
+    loadArchive({ append: false });
+    if (refocus) searchInput.focus();
+  }
+
+  function focusSearch() {
+    if (zenMode) applyZen(false);
+    setKeyboardSelection(-1);
+    searchInput.focus({ preventScroll: true });
+    searchInput.select();
+  }
+
+  searchBox?.addEventListener("click", (event) => {
+    if (event.target.closest("#archive-search-clear")) return;
+    searchInput.focus();
+  });
+
+  searchClearBtn?.addEventListener("click", () => clearSearch({ refocus: true }));
+
   searchInput.addEventListener("input", () => {
+    syncSearchChrome();
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
+      searchTimer = null;
       listEl.scrollTop = 0;
       loadArchive({ append: false });
     }, 160);
+  });
+
+  archiveRoot.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    const inSearch = event.target === searchInput;
+    const inTagFilter = event.target === tagFilterInput;
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setKeyboardSelection(-1);
+      if (document.activeElement instanceof HTMLElement && archiveRoot.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+      return;
+    }
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (inTagFilter) return;
+      const entries = getArchiveEntries();
+      if (!entries.length) return;
+      event.preventDefault();
+
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const focusedEntryIdx = event.target instanceof Element
+        ? entries.indexOf(event.target.closest(".archive-entry[data-post]"))
+        : -1;
+      const baseIdx = kbdIndex >= 0 ? kbdIndex : focusedEntryIdx;
+
+      if (inSearch) {
+        if (step > 0) {
+          setKeyboardSelection(baseIdx < 0 ? 0 : baseIdx + 1, { focusEntry: false });
+        } else if (baseIdx <= 0) {
+          setKeyboardSelection(-1);
+        } else {
+          setKeyboardSelection(baseIdx - 1, { focusEntry: false });
+        }
+        return;
+      }
+
+      let nextIdx;
+      if (baseIdx >= 0) {
+        nextIdx = baseIdx + step;
+      } else {
+        const currentIdx = entries.findIndex((el) => el.getAttribute("aria-current") === "page");
+        if (currentIdx >= 0) nextIdx = currentIdx + step;
+        else nextIdx = step > 0 ? 0 : entries.length - 1;
+      }
+      setKeyboardSelection(nextIdx, { focusEntry: true });
+      return;
+    }
+
+    if (event.key === "Enter") {
+      if (inSearch) {
+        event.preventDefault();
+        openSelectedOrFirst();
+      } else if (event.target === archiveRoot && kbdIndex >= 0) {
+        event.preventDefault();
+        openSelectedOrFirst();
+      }
+    }
+  });
+
+  archiveRoot.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && archiveRoot.contains(next)) return;
+    setKeyboardSelection(-1);
+  });
+
+  listEl.addEventListener("pointermove", () => {
+    if (kbdIndex >= 0 && document.activeElement === searchInput) {
+      setKeyboardSelection(-1);
+    }
   });
 
   // 正文插图灯箱关闭
@@ -392,6 +737,7 @@ export function mountReadingRoom({
         postHref,
         interactive: true,
       });
+      syncArticleTagPills();
       if (switchingArticle) {
         scrollEl.querySelector(".post")?.classList.add("is-turning");
       }
@@ -422,6 +768,7 @@ export function mountReadingRoom({
   return {
     show,
     jumpToFragment,
+    focusSearch,
     get currentSlug() { return selectedSlug; },
     get currentPost() { return currentPost; },
     get firstSlug() { return archiveItems[0]?.slug || ""; },
@@ -429,7 +776,7 @@ export function mountReadingRoom({
     restore(snap) {
       if (!snap) return;
       let dirty = false;
-      if (searchInput.value !== snap.query) { searchInput.value = snap.query ?? ""; dirty = true; }
+      if (searchInput.value !== snap.query) { searchInput.value = snap.query ?? ""; syncSearchChrome(); dirty = true; }
       if (activeTag !== (snap.tag ?? "")) { activeTag = snap.tag ?? ""; syncTagChips(); dirty = true; }
       if (dirty) loadArchive({ append: false });
       scrollEl.scrollTop = snap.scrollTop ?? 0;

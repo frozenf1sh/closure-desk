@@ -79,7 +79,7 @@ export interface SiteSocialItem {
   copyValue: string;
   icon: string;
   tone: string;
-  action: "link" | "copy";
+  action: "link" | "copy" | "route";
 }
 
 export interface SiteProfileData {
@@ -128,11 +128,12 @@ export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData>
       const siteName = p?.siteName || p?.displayName || "Closure Desk";
 
       const socialLinks: SiteSocialItem[] = [];
-      for (const link of p?.socialLinks ?? []) {
+      for (const [idx, link] of (p?.socialLinks ?? []).entries()) {
+        const id = `social-${idx}`;
         if (link.target.case === "contact") {
           if (link.target.value === ContactTarget.GITHUB_PROFILE && githubUrl) {
             socialLinks.push({
-              id: link.key,
+              id,
               label: link.label,
               handle: link.handle || `@${github}`,
               href: githubUrl,
@@ -143,7 +144,7 @@ export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData>
             });
           } else if (link.target.value === ContactTarget.COPY_EMAIL && email) {
             socialLinks.push({
-              id: link.key,
+              id,
               label: link.label,
               handle: link.handle || email,
               href: `mailto:${email}`,
@@ -154,7 +155,7 @@ export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData>
             });
           } else if (link.target.value === ContactTarget.COPY_FEED_URL) {
             socialLinks.push({
-              id: link.key,
+              id,
               label: link.label,
               handle: link.handle || "rss.xml",
               href: rssUrl,
@@ -166,7 +167,7 @@ export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData>
           }
         } else if (link.target.case === "linkUrl" && link.target.value) {
           socialLinks.push({
-            id: link.key,
+            id,
             label: link.label,
             handle: link.handle || link.target.value,
             href: link.target.value,
@@ -177,7 +178,7 @@ export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData>
           });
         } else if (link.target.case === "copyText" && link.target.value) {
           socialLinks.push({
-            id: link.key,
+            id,
             label: link.label,
             handle: link.handle || link.target.value,
             href: "",
@@ -398,13 +399,21 @@ export function fetchAllPosts(options: {
   );
 }
 
-/** 获取按归档首次出现顺序去重后的全部公开标签。 */
-export function fetchTags(signal?: AbortSignal): Promise<string[]> {
+export interface TagStatItem {
+  tag: string;
+  count: number;
+}
+
+/** 获取按文章数量降序排列的公开标签及计数；兼容仅返回 tags 数组的旧响应。 */
+export function fetchTags(signal?: AbortSignal): Promise<TagStatItem[]> {
   return apiCache.getOrFetch(
-    "posts:tags",
+    "posts:tags:v2",
     async (reqSignal) => {
       const res = await publishingClient.listTags({}, { signal: reqSignal });
-      return [...res.tags];
+      if (res.tagStats.length > 0) {
+        return res.tagStats.map((item) => ({ tag: item.tag, count: item.count }));
+      }
+      return res.tags.map((tag) => ({ tag, count: 0 }));
     },
     { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
   );
@@ -493,7 +502,6 @@ export interface ProjectItem {
   demoUrl: string;
   coverUrl: string;
   schematic: string;
-  featured: boolean;
   relatedPost: { slug: string; title: string } | null;
 }
 
@@ -532,7 +540,6 @@ export function fetchProjects(status: string = "", signal?: AbortSignal): Promis
             demoUrl: d?.demoUrl || "",
             coverUrl: p.cover?.url ? resolveAssetUrl(p.cover.url) : "",
             schematic: d?.schematic || "",
-            featured: Boolean(d?.featured),
             relatedPost: p.relatedPost?.slug ? { slug: p.relatedPost.slug, title: p.relatedPost.title } : null,
           };
         }),
@@ -559,8 +566,8 @@ export function fetchTimeline(signal?: AbortSignal): Promise<TimelineItem[]> {
     "portfolio:timeline",
     async (reqSignal) => {
       const res = await portfolioClient.getTimeline({}, { signal: reqSignal });
-      return (res.timeline?.entries ?? []).map((e) => ({
-        id: e.key,
+      return (res.timeline?.entries ?? []).map((e, idx) => ({
+        id: `tl-${idx}`,
         period: e.period,
         tag: e.tag,
         title: e.title,
@@ -575,13 +582,11 @@ export function fetchTimeline(signal?: AbortSignal): Promise<TimelineItem[]> {
 
 export interface ArtworkItem {
   id: string;
-  title: string;
   artistName: string;
   artistUrl: string;
   sourcePlatform: string;
   sourceUrl: string;
   characters: string[];
-  tone: string;
   focalX?: number;
   focalY?: number;
   url: string;
@@ -596,13 +601,11 @@ export function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
       return {
         items: res.artworks.map((a) => ({
           id: a.id,
-          title: a.details?.title || "",
           artistName: a.details?.artistName || "",
           artistUrl: a.details?.artistUrl || "",
           sourcePlatform: a.details?.sourcePlatform || "",
           sourceUrl: a.details?.sourceUrl || "",
           characters: [...(a.details?.characters ?? [])],
-          tone: a.details?.tone || "",
           focalX: a.details?.focalX,
           focalY: a.details?.focalY,
           url: a.image?.url ? resolveAssetUrl(a.image.url) : "",
@@ -617,6 +620,9 @@ export function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
 export interface MusicTrackItem {
   id: string;
   title: string;
+  artist: string;
+  album: string;
+  coverUrl: string;
   folder: string;
 }
 
@@ -659,7 +665,14 @@ export function fetchMusicLibrary(signal?: AbortSignal): Promise<{
 
       const trackById = new Map<string, MusicTrackItem>();
       const allTracks: MusicTrackItem[] = rawTracks.map((t) => {
-        const item = { id: t.id, title: t.title, folder: "" };
+        const item = {
+          id: t.id,
+          title: t.title,
+          artist: t.artist || "",
+          album: t.album || "",
+          coverUrl: t.coverUrl || "",
+          folder: "",
+        };
         trackById.set(t.id, item);
         return item;
       });
