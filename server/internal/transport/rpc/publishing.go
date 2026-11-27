@@ -14,8 +14,10 @@ import (
 	publishingv1 "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1"
 	"github.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1/publishingv1connect"
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
+	"github.com/frozenf1sh/closure-desk/server/internal/receipts"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -213,15 +215,15 @@ func translateErrors(logger *slog.Logger) connect.UnaryInterceptorFunc {
 			}
 			var code connect.Code
 			switch {
-			case errors.Is(err, publishing.ErrInvalid), errors.Is(err, media.ErrInvalid):
+			case errors.Is(err, edit.ErrInvalid), errors.Is(err, receipts.ErrReused), errors.Is(err, publishing.ErrInvalid), errors.Is(err, media.ErrInvalid):
 				code = connect.CodeInvalidArgument
-			case errors.Is(err, publishing.ErrNotFound), errors.Is(err, media.ErrNotFound):
+			case errors.Is(err, edit.ErrNotFound), errors.Is(err, publishing.ErrNotFound), errors.Is(err, media.ErrNotFound):
 				code = connect.CodeNotFound
-			case errors.Is(err, publishing.ErrExists):
+			case errors.Is(err, edit.ErrExists), errors.Is(err, publishing.ErrExists):
 				code = connect.CodeAlreadyExists
-			case errors.Is(err, publishing.ErrConflict), errors.Is(err, media.ErrConflict):
+			case errors.Is(err, edit.ErrConflict), errors.Is(err, publishing.ErrConflict), errors.Is(err, media.ErrConflict):
 				code = connect.CodeAborted
-			case errors.Is(err, publishing.ErrPrecondition), errors.Is(err, media.ErrPrecondition):
+			case errors.Is(err, edit.ErrReference), errors.Is(err, publishing.ErrPrecondition), errors.Is(err, media.ErrPrecondition):
 				code = connect.CodeFailedPrecondition
 			case errors.Is(err, auth.ErrUnauthenticated):
 				code = connect.CodeUnauthenticated

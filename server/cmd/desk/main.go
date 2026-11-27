@@ -133,6 +133,7 @@ func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.S
 	app := http.NewServeMux()
 	api := http.NewServeMux()
 	rpc.Mount(api, service, sessions, logger)
+	rpc.MountSite(api, siteService(pool), site.String(), sessions, logger)
 	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
 	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
 	web.Mount(app, service, site, logger)

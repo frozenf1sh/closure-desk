@@ -54,3 +54,32 @@ func Save(ctx context.Context, tx pgx.Tx, key mutation.Key, result any) error {
 	}
 	return err
 }
+
+// Transact 把回执、业务 SQL 和审计写入同一个短事务。
+func Transact[T any](ctx context.Context, db pgxBeginner, key mutation.Key, write func(pgx.Tx) (T, error)) (T, error) {
+	var result T
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		claimed, err := Claim(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		if !claimed {
+			var found bool
+			result, found, err = Lookup[T](ctx, tx, key)
+			if err == nil && !found {
+				return errors.New("事务期间丢失写入回执")
+			}
+			return err
+		}
+		result, err = write(tx)
+		if err != nil {
+			return err
+		}
+		return Save(ctx, tx, key, result)
+	})
+	return result, err
+}
+
+type pgxBeginner interface {
+	Begin(context.Context) (pgx.Tx, error)
+}
