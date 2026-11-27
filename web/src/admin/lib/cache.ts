@@ -64,6 +64,8 @@ export type PublicCacheDomain =
   | "portfolio:projects:"
   | "portfolio:timeline"
   | "gallery:artworks"
+  | "friends:list"
+  | "friends:owner-pass"
   | "music:library"
   | "activity:github";
 

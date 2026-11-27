@@ -3,9 +3,11 @@ import {
   fetchAllPosts,
   fetchArtworks,
   fetchDeskNote,
+  fetchFriends,
   fetchGithubActivity,
   fetchHolidayCalendar,
   fetchMusicLibrary,
+  fetchOwnerPass,
   fetchPost,
   fetchPostsPage,
   fetchPostSource,
@@ -318,6 +320,8 @@ const projectsSpace = mountProjectsSpace(spaceEls.projects, {
 
 const friendsSpace = mountFriendsSpace(spaceEls.friends, {
   getProfile: () => liveProfile,
+  loadFriends: (signal) => fetchFriends(signal),
+  loadOwnerPass: (signal) => fetchOwnerPass(signal),
   onBackToDesk() {
     navigate({ space: "desk" });
   },
@@ -523,6 +527,9 @@ async function commitSpace(spaceId, route, { snapshot, fragment = "", animateSec
   if (activeSpace === "desk") {
     ensureDeskHydrated();
     cdPlayer.ensurePreview?.();
+  } else if (activeSpace === "friends") {
+    await friendsSpace.ensureLoaded();
+    if (reqId !== activeRouteSeq) return false;
   } else if (activeSpace === "articles") {
     post = await reader.show(route.slug);
     if (reqId !== activeRouteSeq) return false;

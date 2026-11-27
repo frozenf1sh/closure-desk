@@ -7,6 +7,7 @@ export type AdminIconName =
   | "desk"
   | "posts"
   | "gallery"
+  | "friends"
   | "music"
   | "portfolio"
   | "settings"
@@ -76,6 +77,8 @@ export function AdminIcon({
       return <svg {...props}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>;
     case "gallery":
       return <svg {...props}><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m21 15-4.5-4.5a1.4 1.4 0 0 0-2 0L6 19" /></svg>;
+    case "friends":
+      return <svg {...props}><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M9.5 6.8h5" /><circle cx="12" cy="11.6" r="2.1" /><path d="M8.5 17.2c.7-1.6 2-2.4 3.5-2.4s2.8.8 3.5 2.4" /></svg>;
     case "music":
       return <svg {...props}><path d="M9 17V6l11-2.5V15" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="17.5" cy="15.5" r="2.5" /></svg>;
     case "disc":

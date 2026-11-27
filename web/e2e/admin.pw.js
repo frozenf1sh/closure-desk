@@ -322,6 +322,43 @@ async function installAdminMock(page) {
         return ok({ timeline: { entries: [] }, etag: "1" });
       case "closuredesk.gallery.v1.GalleryService/ListArtworks":
         return ok({ artworks, nextPageToken: "" });
+      case "closuredesk.friends.v1.FriendsService/ListFriends":
+        return ok({
+          friends: [
+            {
+              id: "fr-1",
+              details: {
+                name: "m1inato's Blog",
+                url: "https://www.m1inato.studio/",
+                domain: "m1inato.studio",
+                tone: "indigo",
+                role: "FRIEND PASS",
+                sortOrder: 0,
+              },
+              etag: "1",
+            },
+          ],
+          nextPageToken: "",
+        });
+      case "closuredesk.friends.v1.FriendsService/GetOwnerPass":
+        return ok({
+          ownerPass: {
+            details: {
+              name: "冻鱼",
+              enName: "felix",
+              tone: "cyan",
+              hobbies: ["架构设计", "Cosplay"],
+            },
+            etag: "1",
+          },
+        });
+      case "closuredesk.friends.v1.FriendsAdminService/UpdateOwnerPass":
+        return ok({
+          ownerPass: {
+            details: payload.spec?.details ?? {},
+            etag: "2",
+          },
+        });
       case "closuredesk.gallery.v1.GalleryAdminService/UpdateArtwork": {
         const art = artworks.find((a) => a.id === payload.id);
         art.etag = String(Number(art.etag) + 1);
@@ -437,8 +474,8 @@ test("默认直达书桌所见即所得画布、单飞鉴权、全工作区切�
   const updateNoteCall = calls.find((c) => c.procedure?.endsWith("/UpdateDeskNote"));
   expect(updateNoteCall?.payload?.updateMask).toBe("label");
 
-  // 跨全部 6 个导航切换，不重复请求 /auth/session
-  for (const nav of ["posts", "gallery", "music", "portfolio", "settings", "desk"]) {
+  // 跨全部 7 个导航切换，不重复请求 /auth/session
+  for (const nav of ["friends", "posts", "gallery", "music", "portfolio", "settings", "desk"]) {
     await page.locator(`[data-admin-nav="${nav}"]`).click();
   }
   const sessionCalls = calls.filter((c) => c.kind === "auth" && c.path === "/auth/session");

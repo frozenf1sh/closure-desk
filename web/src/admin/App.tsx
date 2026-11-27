@@ -13,6 +13,7 @@ import { getAuthState, loadSession, subscribeAuth, type AuthState } from "./lib/
 import { resetEditorialStore } from "./lib/editorial-store.ts";
 import { useAdminRoute } from "./lib/router.ts";
 import { DeskSettingsPage } from "./pages/DeskSettingsPage.tsx";
+import { FriendsPage } from "./pages/FriendsPage.tsx";
 import { GalleryPage } from "./pages/GalleryPage.tsx";
 import { MusicPage } from "./pages/MusicPage.tsx";
 import { PortfolioPage } from "./pages/PortfolioPage.tsx";
@@ -47,6 +48,7 @@ export function AdminApp() {
     <>
       <AdminLayout session={auth.session} route={route}>
         {route.page === "desk" && <DeskSettingsPage />}
+        {route.page === "friends" && <FriendsPage />}
         {route.page === "posts" && <PostsPage />}
         {route.page === "post-edit" && <PostEditorPage id={route.id} />}
         {route.page === "gallery" && <GalleryPage />}

@@ -6,6 +6,7 @@ import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ActivityService } from "../gen/closuredesk/activity/v1/activity_pb.ts";
+import { FriendsService } from "../gen/closuredesk/friends/v1/friends_pb.ts";
 import { GalleryService } from "../gen/closuredesk/gallery/v1/gallery_pb.ts";
 import { MusicService } from "../gen/closuredesk/music/v1/music_pb.ts";
 import { PortfolioService, ProjectStatus } from "../gen/closuredesk/portfolio/v1/portfolio_pb.ts";
@@ -33,6 +34,7 @@ export const publishingClient = createClient(PublishingService, transport);
 export const siteClient = createClient(SiteService, transport);
 export const portfolioClient = createClient(PortfolioService, transport);
 export const galleryClient = createClient(GalleryService, transport);
+export const friendsClient = createClient(FriendsService, transport);
 export const musicClient = createClient(MusicService, transport);
 export const activityClient = createClient(ActivityService, transport);
 
@@ -613,6 +615,68 @@ export function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
         nextPageToken: res.nextPageToken,
       };
     }),
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
+}
+
+export interface FriendPassItem {
+  id: string;
+  name: string;
+  url: string;
+  domain: string;
+  tone: string;
+  role: string;
+  avatarUrl: string;
+  sortOrder: number;
+}
+
+export interface OwnerPassData {
+  name: string;
+  enName: string;
+  tone: string;
+  hobbies: string[];
+  avatarUrl: string;
+}
+
+/** 按展示顺序分页拉取全部友链罗德岛通行证（优先托管头像，其次外链头像）。 */
+export function fetchFriends(signal?: AbortSignal): Promise<FriendPassItem[]> {
+  return apiCache.getOrFetch(
+    "friends:list",
+    async (reqSignal) => collectAllPages(async (pageToken) => {
+      const res = await friendsClient.listFriends({ page: { pageSize: 100, pageToken } }, { signal: reqSignal });
+      return {
+        items: res.friends.map((f) => ({
+          id: f.id,
+          name: f.details?.name || "",
+          url: f.details?.url || "",
+          domain: f.details?.domain || "",
+          tone: f.details?.tone || "indigo",
+          role: f.details?.role || "FRIEND PASS",
+          avatarUrl: f.avatar?.url ? resolveAssetUrl(f.avatar.url) : (f.details?.avatarUrl || ""),
+          sortOrder: f.details?.sortOrder ?? 0,
+        })),
+        nextPageToken: res.nextPageToken,
+      };
+    }),
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
+}
+
+/** 读取站主名片通行证单例资料。 */
+export function fetchOwnerPass(signal?: AbortSignal): Promise<OwnerPassData> {
+  return apiCache.getOrFetch(
+    "friends:owner-pass",
+    async (reqSignal) => {
+      const res = await friendsClient.getOwnerPass({}, { signal: reqSignal });
+      const p = res.ownerPass;
+      return {
+        name: p?.details?.name || "",
+        enName: p?.details?.enName || "",
+        tone: p?.details?.tone || "cyan",
+        hobbies: [...(p?.details?.hobbies ?? [])],
+        avatarUrl: p?.avatar?.url ? resolveAssetUrl(p.avatar.url) : (p?.details?.avatarUrl || ""),
+      };
+    },
     { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
   );
 }

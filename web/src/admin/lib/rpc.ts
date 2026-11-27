@@ -9,6 +9,8 @@ import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { ActivityAdminService } from "../../gen/closuredesk/activity/v1/admin_pb.ts";
 import { ActivityService } from "../../gen/closuredesk/activity/v1/activity_pb.ts";
+import { FriendsAdminService } from "../../gen/closuredesk/friends/v1/admin_pb.ts";
+import { FriendsService } from "../../gen/closuredesk/friends/v1/friends_pb.ts";
 import { GalleryAdminService } from "../../gen/closuredesk/gallery/v1/admin_pb.ts";
 import { GalleryService } from "../../gen/closuredesk/gallery/v1/gallery_pb.ts";
 import { MediaAdminService } from "../../gen/closuredesk/media/v1/admin_pb.ts";
@@ -56,13 +58,15 @@ export const mediaAdminClient = createClient(MediaAdminService, adminTransport);
 export const siteAdminClient = createClient(SiteAdminService, adminTransport);
 export const portfolioAdminClient = createClient(PortfolioAdminService, adminTransport);
 export const galleryAdminClient = createClient(GalleryAdminService, adminTransport);
+export const friendsAdminClient = createClient(FriendsAdminService, adminTransport);
 export const musicAdminClient = createClient(MusicAdminService, adminTransport);
 export const activityAdminClient = createClient(ActivityAdminService, adminTransport);
 
-// 配套的权威只读客户端（用于读取单态设置、项目/图库/歌单列表与试听解析）
+// 配套的权威只读客户端（用于读取单态设置、项目/图库/友链/歌单列表与试听解析）
 export const siteReadClient = createClient(SiteService, adminTransport);
 export const portfolioReadClient = createClient(PortfolioService, adminTransport);
 export const galleryReadClient = createClient(GalleryService, adminTransport);
+export const friendsReadClient = createClient(FriendsService, adminTransport);
 export const musicReadClient = createClient(MusicService, adminTransport);
 export const activityReadClient = createClient(ActivityService, adminTransport);
 

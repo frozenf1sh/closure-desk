@@ -407,6 +407,38 @@ async function installRpcMock(page, overrides = {}) {
         return ok({ timeline: { entries: timeline }, etag: "etag-timeline" });
       case "closuredesk.gallery.v1.GalleryService/ListArtworks":
         return ok({ artworks, nextPageToken: "" });
+      case "closuredesk.friends.v1.FriendsService/ListFriends":
+        return ok({
+          friends: overrides.friends ?? [
+            {
+              id: "fr-1",
+              details: {
+                name: "m1inato's Blog",
+                url: "https://www.m1inato.studio/",
+                domain: "m1inato.studio",
+                tone: "indigo",
+                role: "FRIEND PASS",
+                sortOrder: 0,
+              },
+              avatar: { id: "asset-fr-1", url: "/media/asset-fr-1", contentType: "image/webp" },
+              etag: "1",
+            },
+          ],
+          nextPageToken: "",
+        });
+      case "closuredesk.friends.v1.FriendsService/GetOwnerPass":
+        return ok({
+          ownerPass: overrides.ownerPass ?? {
+            details: {
+              name: "冻鱼",
+              enName: "felix",
+              tone: "cyan",
+              hobbies: ["架构设计", "关注AI资讯", "把所有东西改成Vim键位", "Cosplay"],
+            },
+            avatar: { id: "asset-owner-1", url: "/media/asset-owner-1", contentType: "image/jpeg" },
+            etag: "1",
+          },
+        });
       case "closuredesk.music.v1.MusicService/ListTracks":
         return ok({ tracks, nextPageToken: "" });
       case "closuredesk.music.v1.MusicService/ListPlaylists":

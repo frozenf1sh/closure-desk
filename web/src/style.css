@@ -5281,6 +5281,21 @@ a.pager-card:hover {
   --pass-c2: #4b68f0;
   --pass-c3: #37c7d6;
 }
+.ri-pass.is-tone-pink {
+  --pass-c1: #e54292;
+  --pass-c2: #9855f0;
+  --pass-c3: #ff69ad;
+}
+.ri-pass.is-tone-amber {
+  --pass-c1: #df8a14;
+  --pass-c2: #e5624c;
+  --pass-c3: #f0ab24;
+}
+.ri-pass.is-tone-violet {
+  --pass-c1: #7b4df2;
+  --pass-c2: #5460ef;
+  --pass-c3: #b05ef7;
+}
 :root[data-mode="dark"] .ri-pass {
   --pass-acrylic: rgba(24, 30, 58, 0.80);
   --pass-acrylic-edge: rgba(164, 178, 255, 0.34);
@@ -5481,6 +5496,14 @@ a.pager-card:hover {
   box-shadow: 0 8px 20px rgba(24, 30, 88, 0.16);
   display: block;
   transition: transform 280ms var(--spring);
+}
+.ri-pass-avatar.is-monogram {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--pass-c1) 24%, var(--paper-soft)), color-mix(in srgb, var(--pass-c2) 18%, var(--paper)));
+  color: var(--pass-c1);
+  font: 900 44px/1 "SFMono-Regular", Consolas, monospace;
+  letter-spacing: .04em;
 }
 :root[data-mode="dark"] .ri-pass-avatar {
   border-color: rgba(168, 180, 255, 0.28);

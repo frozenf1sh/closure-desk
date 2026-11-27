@@ -1708,3 +1708,54 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .adm-focal-layout { grid-template-columns: 1fr; }
   .adm-schematic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 友链通行证管理卡片与头像预览条 */
+.adm-friends-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.adm-friend-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: 12px;
+  background: var(--adm-paper-soft);
+}
+.adm-friend-thumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--adm-paper);
+  border: 1px solid var(--adm-line-strong);
+  font-weight: 800;
+  color: var(--adm-accent);
+}
+.adm-friend-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-friend-thumb .adm-pill { position: absolute; right: 2px; bottom: 2px; font-size: 9px; padding: 1px 4px; }
+.adm-friend-body { min-width: 0; flex: 1 1 auto; display: grid; gap: 3px; }
+.adm-friend-body strong { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-friend-body small { font-size: 11px; color: var(--adm-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-friend-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; }
+.adm-friend-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.adm-avatar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.adm-avatar-preview {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--adm-line-strong);
+  background: var(--adm-paper-soft);
+  font-size: 11px;
+  color: var(--adm-muted);
+}
+.adm-avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }

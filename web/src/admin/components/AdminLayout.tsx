@@ -22,6 +22,7 @@ interface NavItem {
 
 const STUDIO_NAV: NavItem[] = [
   { id: "desk", label: "书桌布置", desc: "便利贴 · 社媒 · 日历", icon: "desk", route: { page: "desk" } },
+  { id: "friends", label: "友链通行证", desc: "好友与本站名片", icon: "friends", route: { page: "friends" } },
   { id: "posts", label: "文章写作", desc: "草稿与发布", icon: "posts", route: { page: "posts" } },
   { id: "gallery", label: "画廊展陈", desc: "拍立得相片叠", icon: "gallery", route: { page: "gallery" } },
   { id: "music", label: "音乐歌单", desc: "塞壬唱片与曲目", icon: "music", route: { page: "music" } },
@@ -30,6 +31,7 @@ const STUDIO_NAV: NavItem[] = [
 
 const ROUTE_TITLE: Record<AdminRoute["page"], { title: string; kicker: string }> = {
   desk: { title: "书桌布置", kicker: "DESK // STUDIO" },
+  friends: { title: "友链通行证", kicker: "RHODES // PASSES" },
   posts: { title: "文章写作", kicker: "READING // ROOM" },
   "post-edit": { title: "文章编辑器", kicker: "EDITOR // LIVE" },
   gallery: { title: "画廊展陈", kicker: "POLAROID // DECK" },

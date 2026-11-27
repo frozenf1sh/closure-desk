@@ -14,6 +14,7 @@ export type AdminRoute =
   | { page: "posts" }
   | { page: "post-edit"; id: string }
   | { page: "gallery" }
+  | { page: "friends" }
   | { page: "music" }
   | { page: "portfolio" }
   | { page: "settings"; tab?: SettingsTab };
@@ -33,6 +34,8 @@ export function parseAdminRoute(pathname: string = globalThis.location?.pathname
       return { page: "posts" };
     case "gallery":
       return { page: "gallery" };
+    case "friends":
+      return { page: "friends" };
     case "music":
       return { page: "music" };
     case "portfolio":
@@ -59,6 +62,8 @@ export function adminRouteHref(route: AdminRoute): string {
       return `${basePath}posts/${encodeURIComponent(route.id)}`;
     case "gallery":
       return `${basePath}gallery`;
+    case "friends":
+      return `${basePath}friends`;
     case "music":
       return `${basePath}music`;
     case "portfolio":
