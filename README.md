@@ -19,6 +19,12 @@ pnpm check    # 类型检查 + 语法校验 + 单元测试
 pnpm test:e2e # 生产构建 + Playwright 端到端测试
 ```
 
+## 后端设计
+
+- [领域模型与 Connect RPC 契约](docs/backend/design.md) 从页面数据追溯到资源、公开查询与管理命令。
+- [Go 服务架构与仓库迁移](docs/backend/architecture.md) 说明包边界、事务、存储和前端接入顺序。
+- [Protobuf 源文件](proto/closuredesk) 可在仓库根目录通过 `buf lint` 和 `buf build` 检查。
+
 ## 版权说明
 
 站内使用的《明日方舟》相关角色立绘、像素小人与塞壬唱片音频/封面版权均归上海鹰角网络科技有限公司及对应画师所有，本项目仅作个人非商业展示与技术学习使用。

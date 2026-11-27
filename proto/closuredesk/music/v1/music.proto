@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package closuredesk.music.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/music/v1;musicv1";
+
+message Track {
+  string id = 1;
+  string title = 2;
+}
+
+message PlaylistSpec {
+  string name = 1;
+  string subtitle = 2;
+  string badge = 3;
+  int32 sort_order = 4;
+  repeated string track_ids = 5; // Ordered and unique within the playlist.
+}
+
+message Playlist {
+  string id = 1;
+  PlaylistSpec spec = 2;
+  string etag = 3;
+}
+
+message Playback {
+  string title = 1;
+  string artist = 2;
+  string album = 3;
+  string audio_url = 4;
+  string cover_url = 5;
+  string lyrics_lrc = 6;
+  // Resolve again beyond this deadline. A stable local asset may omit it.
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+service MusicService {
+  rpc ListTracks(ListTracksRequest) returns (ListTracksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListPlaylists(ListPlaylistsRequest) returns (ListPlaylistsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetPlaylist(GetPlaylistRequest) returns (GetPlaylistResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ResolveTrack(ResolveTrackRequest) returns (ResolveTrackResponse);
+}
+
+message ListTracksRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+}
+
+message ListTracksResponse {
+  repeated Track tracks = 1;
+  string next_page_token = 2;
+}
+
+message ListPlaylistsRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+}
+
+message ListPlaylistsResponse {
+  repeated Playlist playlists = 1;
+  string next_page_token = 2;
+}
+
+message GetPlaylistRequest {
+  string id = 1;
+}
+
+message GetPlaylistResponse {
+  Playlist playlist = 1;
+}
+
+message ResolveTrackRequest {
+  string id = 1;
+}
+
+message ResolveTrackResponse {
+  Playback playback = 1;
+}

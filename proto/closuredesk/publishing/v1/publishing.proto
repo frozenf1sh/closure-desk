@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package closuredesk.publishing.v1;
+
+import "closuredesk/common/v1/common.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1;publishingv1";
+
+message PostLink {
+  string slug = 1;
+  string title = 2;
+}
+
+message PostSummary {
+  string id = 1;
+  PostLink link = 2;
+  string date = 3; // Site-local Gregorian date, YYYY-MM-DD.
+  string description = 4;
+  repeated string tags = 5;
+  uint32 word_count = 6;
+  uint32 reading_minutes = 7;
+  // One-based position in the unfiltered archive.
+  uint32 archive_position = 8;
+}
+
+message Heading {
+  string id = 1;
+  string label = 2;
+  uint32 level = 3;
+}
+
+message PublishedPost {
+  PostSummary summary = 1;
+  string html = 2;
+  repeated Heading headings = 3;
+  PostLink previous = 4;
+  PostLink next = 5;
+  string snapshot_id = 6;
+}
+
+service PublishingService {
+  rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetPost(GetPostRequest) returns (GetPostResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetPostSource(GetPostSourceRequest) returns (GetPostSourceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListPostsRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+  string query = 2;
+  string tag = 3;
+  string date_from = 4; // Inclusive, YYYY-MM-DD. Empty leaves the start open.
+  string date_through = 5; // Inclusive, YYYY-MM-DD. Empty leaves the end open.
+}
+
+message ListPostsResponse {
+  repeated PostSummary posts = 1;
+  string next_page_token = 2;
+  uint32 total_matches = 3;
+}
+
+message GetPostRequest {
+  string slug = 1;
+}
+
+message GetPostResponse {
+  PublishedPost post = 1;
+}
+
+message GetPostSourceRequest {
+  string slug = 1;
+}
+
+message GetPostSourceResponse {
+  string source_markdown = 1;
+  string snapshot_id = 2;
+}
+
+message ListTagsRequest {}
+
+message ListTagsResponse {
+  repeated string tags = 1;
+}

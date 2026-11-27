@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package closuredesk.activity.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/activity/v1;activityv1";
+
+message SyncStatus {
+  string login = 1;
+  google.protobuf.Timestamp last_attempt_at = 2;
+  google.protobuf.Timestamp last_success_at = 3;
+  google.protobuf.Timestamp next_attempt_at = 4;
+  bool running = 5;
+  string last_error_code = 6; // Sanitized machine-readable category.
+}
+
+service ActivityAdminService {
+  rpc GetGithubSyncStatus(GetGithubSyncStatusRequest) returns (GetGithubSyncStatusResponse);
+  rpc RefreshGithubActivity(RefreshGithubActivityRequest) returns (RefreshGithubActivityResponse);
+}
+
+message GetGithubSyncStatusRequest {}
+
+message GetGithubSyncStatusResponse {
+  SyncStatus status = 1;
+}
+
+message RefreshGithubActivityRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+}
+
+message RefreshGithubActivityResponse {
+  SyncStatus status = 1;
+}

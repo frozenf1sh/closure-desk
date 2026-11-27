@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package closuredesk.site.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/site/v1/site.proto";
+import "google/protobuf/field_mask.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1";
+
+service SiteAdminService {
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  rpc UpdateDeskNote(UpdateDeskNoteRequest) returns (UpdateDeskNoteResponse);
+  rpc UpdateHolidayCalendar(UpdateHolidayCalendarRequest) returns (UpdateHolidayCalendarResponse);
+}
+
+message UpdateProfileRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  Profile profile = 2;
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateProfileResponse {
+  Profile profile = 1;
+  string etag = 2;
+}
+
+message UpdateDeskNoteRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  DeskNote note = 2;
+  google.protobuf.FieldMask update_mask = 3;
+}
+
+message UpdateDeskNoteResponse {
+  DeskNote note = 1;
+  string etag = 2;
+}
+
+message UpdateHolidayCalendarRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  HolidayCalendar calendar = 2;
+}
+
+message UpdateHolidayCalendarResponse {
+  HolidayCalendar calendar = 1;
+  string etag = 2;
+}

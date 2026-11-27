@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package closuredesk.media.v1;
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/media/v1;mediav1";
+
+// A parent resource exposes this reference only while it is publicly visible.
+message FileRef {
+  string id = 1;
+  string url = 2;
+  string content_type = 3;
+}

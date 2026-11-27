@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package closuredesk.publishing.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/publishing/v1/publishing.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/publishing/v1;publishingv1";
+
+// A path relative to this post's asset directory, e.g. illustration.svg.
+message Attachment {
+  string path = 1;
+  string asset_id = 2;
+}
+
+// The complete UTF-8 document including YAML front matter is the source of truth.
+message PostDraft {
+  string source_markdown = 1;
+  repeated Attachment attachments = 2;
+}
+
+message EditorialSummary {
+  string id = 1;
+  PostLink draft_link = 2;
+  string etag = 3;
+  // Empty when unpublished. draft_revision also changes when bindings change.
+  string live_revision = 4;
+  string draft_revision = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message EditorialPost {
+  EditorialSummary summary = 1;
+  PostDraft draft = 2;
+}
+
+service EditorialAdminService {
+  rpc ListEditorialPosts(ListEditorialPostsRequest) returns (ListEditorialPostsResponse);
+  rpc GetEditorialPost(GetEditorialPostRequest) returns (GetEditorialPostResponse);
+  rpc CreatePost(CreatePostRequest) returns (CreatePostResponse);
+  rpc UpdatePostDraft(UpdatePostDraftRequest) returns (UpdatePostDraftResponse);
+  rpc PreviewPostDraft(PreviewPostDraftRequest) returns (PreviewPostDraftResponse);
+  rpc PublishPost(PublishPostRequest) returns (PublishPostResponse);
+  rpc UnpublishPost(UnpublishPostRequest) returns (UnpublishPostResponse);
+  rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
+}
+
+message ListEditorialPostsRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+}
+
+message ListEditorialPostsResponse {
+  repeated EditorialSummary posts = 1;
+  string next_page_token = 2;
+}
+
+message GetEditorialPostRequest {
+  string id = 1;
+}
+
+message GetEditorialPostResponse {
+  EditorialPost post = 1;
+}
+
+message CreatePostRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string slug = 2;
+  PostDraft draft = 3;
+}
+
+message CreatePostResponse {
+  EditorialPost post = 1;
+}
+
+message UpdatePostDraftRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  PostDraft draft = 3;
+}
+
+message UpdatePostDraftResponse {
+  EditorialPost post = 1;
+}
+
+// Render exactly the saved revision the editor has on screen.
+message PreviewPostDraftRequest {
+  string id = 1;
+  string expected_etag = 2;
+}
+
+message PreviewPostDraftResponse {
+  string html = 1;
+  repeated Heading headings = 2;
+  string draft_revision = 3;
+}
+
+message PublishPostRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message PublishPostResponse {
+  EditorialSummary post = 1;
+}
+
+message UnpublishPostRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message UnpublishPostResponse {
+  EditorialSummary post = 1;
+}
+
+message DeletePostRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeletePostResponse {}

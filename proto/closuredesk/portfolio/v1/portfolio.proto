@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package closuredesk.portfolio.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/media/v1/media.proto";
+import "closuredesk/publishing/v1/publishing.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/portfolio/v1;portfoliov1";
+
+enum ProjectStatus {
+  PROJECT_STATUS_UNSPECIFIED = 0;
+  PROJECT_STATUS_ACTIVE = 1;
+  PROJECT_STATUS_WIP = 2;
+  PROJECT_STATUS_ARCHIVED = 3;
+}
+
+message ProjectFact {
+  string label = 1;
+  string value = 2;
+}
+
+message ProjectDetails {
+  string name = 1;
+  string code = 2;
+  string badge = 3;
+  string tagline = 4;
+  string description = 5;
+  ProjectStatus status = 6;
+  uint32 year = 7;
+  repeated string tech_stack = 8;
+  repeated ProjectFact specs = 9;
+  string repo_url = 10;
+  string demo_url = 11;
+  string schematic = 12;
+  bool featured = 13;
+  int32 sort_order = 14;
+}
+
+message Project {
+  string id = 1;
+  string slug = 2;
+  ProjectDetails details = 3;
+  closuredesk.media.v1.FileRef cover = 4;
+  // Omitted when the referenced post has no live snapshot.
+  closuredesk.publishing.v1.PostLink related_post = 5;
+}
+
+message TimelineEntry {
+  string key = 1;
+  string period = 2;
+  string tag = 3;
+  string title = 4;
+  string organization = 5;
+  string summary = 6;
+  string tone = 7;
+}
+
+message Timeline {
+  repeated TimelineEntry entries = 1;
+}
+
+service PortfolioService {
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetProject(GetProjectRequest) returns (GetProjectResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListProjectsRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+  ProjectStatus status = 2;
+}
+
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  string next_page_token = 2;
+}
+
+message GetProjectRequest {
+  string slug = 1;
+}
+
+message GetProjectResponse {
+  Project project = 1;
+}
+
+message GetTimelineRequest {}
+
+message GetTimelineResponse {
+  Timeline timeline = 1;
+  string etag = 2;
+}

@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package closuredesk.gallery.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/media/v1/media.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/gallery/v1;galleryv1";
+
+message ArtworkDetails {
+  string title = 1;
+  string artist_name = 2;
+  string artist_url = 3;
+  string source_platform = 4;
+  string source_url = 5;
+  repeated string characters = 6;
+  string tone = 7;
+  // Percentage in [0,100]. Absent means use the existing 50/25 defaults.
+  optional uint32 focal_x = 8;
+  optional uint32 focal_y = 9;
+  int32 sort_order = 10;
+}
+
+message Artwork {
+  string id = 1;
+  ArtworkDetails details = 2;
+  closuredesk.media.v1.FileRef image = 3;
+  string etag = 4;
+}
+
+service GalleryService {
+  rpc ListArtworks(ListArtworksRequest) returns (ListArtworksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetArtwork(GetArtworkRequest) returns (GetArtworkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListArtworksRequest {
+  closuredesk.common.v1.PageRequest page = 1;
+}
+
+message ListArtworksResponse {
+  repeated Artwork artworks = 1;
+  string next_page_token = 2;
+}
+
+message GetArtworkRequest {
+  string id = 1;
+}
+
+message GetArtworkResponse {
+  Artwork artwork = 1;
+}

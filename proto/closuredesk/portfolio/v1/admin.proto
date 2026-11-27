@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package closuredesk.portfolio.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/portfolio/v1/portfolio.proto";
+import "google/protobuf/field_mask.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/portfolio/v1;portfoliov1";
+
+message ProjectSpec {
+  ProjectDetails details = 1;
+  string cover_asset_id = 2;
+  string related_post_id = 3;
+}
+
+message ManagedProject {
+  string id = 1;
+  string slug = 2;
+  ProjectSpec spec = 3;
+  string etag = 4;
+}
+
+service PortfolioAdminService {
+  rpc GetManagedProject(GetManagedProjectRequest) returns (GetManagedProjectResponse);
+  rpc CreateProject(CreateProjectRequest) returns (CreateProjectResponse);
+  rpc UpdateProject(UpdateProjectRequest) returns (UpdateProjectResponse);
+  rpc DeleteProject(DeleteProjectRequest) returns (DeleteProjectResponse);
+  rpc UpdateTimeline(UpdateTimelineRequest) returns (UpdateTimelineResponse);
+}
+
+message GetManagedProjectRequest {
+  string id = 1;
+}
+
+message GetManagedProjectResponse {
+  ManagedProject project = 1;
+}
+
+message CreateProjectRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string slug = 2;
+  ProjectSpec spec = 3;
+}
+
+message CreateProjectResponse {
+  ManagedProject project = 1;
+}
+
+message UpdateProjectRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  ProjectSpec spec = 3;
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateProjectResponse {
+  ManagedProject project = 1;
+}
+
+message DeleteProjectRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeleteProjectResponse {}
+
+message UpdateTimelineRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  Timeline timeline = 2;
+}
+
+message UpdateTimelineResponse {
+  Timeline timeline = 1;
+  string etag = 2;
+}

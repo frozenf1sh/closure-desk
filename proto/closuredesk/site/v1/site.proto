@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package closuredesk.site.v1;
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1";
+
+enum ContactTarget {
+  CONTACT_TARGET_UNSPECIFIED = 0;
+  CONTACT_TARGET_GITHUB_PROFILE = 1;
+  CONTACT_TARGET_COPY_EMAIL = 2;
+  CONTACT_TARGET_COPY_FEED_URL = 3;
+}
+
+message SocialLink {
+  string key = 1;
+  string label = 2;
+  string handle = 3;
+  string icon = 4;
+  string tone = 5;
+  oneof target {
+    ContactTarget contact = 6;
+    string link_url = 7;
+    string copy_text = 8;
+  }
+}
+
+message Profile {
+  string site_name = 1;
+  string display_name = 2;
+  string username = 3;
+  string about = 4;
+  string email = 5;
+  string github_login = 6;
+  repeated string interests = 7;
+  repeated SocialLink social_links = 8;
+  string pod_role = 9;
+  string pod_status = 10;
+}
+
+message DeskNote {
+  string label = 1;
+  repeated string items = 2;
+  string footer = 3;
+  string display_date = 4; // YYYY-MM-DD, independent of the edit time.
+}
+
+message Holiday {
+  string name = 1;
+  string start_date = 2;
+  string end_date = 3; // Inclusive.
+}
+
+message HolidayCalendar {
+  repeated Holiday holidays = 1;
+}
+
+service SiteService {
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetDeskNote(GetDeskNoteRequest) returns (GetDeskNoteResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetHolidayCalendar(GetHolidayCalendarRequest) returns (GetHolidayCalendarResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetProfileRequest {}
+
+message GetProfileResponse {
+  Profile profile = 1;
+  string etag = 2;
+  string site_url = 3;
+}
+
+message GetDeskNoteRequest {}
+
+message GetDeskNoteResponse {
+  DeskNote note = 1;
+  string etag = 2;
+}
+
+message GetHolidayCalendarRequest {}
+
+message GetHolidayCalendarResponse {
+  HolidayCalendar calendar = 1;
+  string etag = 2;
+}

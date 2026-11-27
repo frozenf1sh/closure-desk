@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package closuredesk.gallery.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/gallery/v1/gallery.proto";
+import "google/protobuf/field_mask.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/gallery/v1;galleryv1";
+
+message ArtworkSpec {
+  ArtworkDetails details = 1;
+  string image_asset_id = 2;
+}
+
+service GalleryAdminService {
+  rpc CreateArtwork(CreateArtworkRequest) returns (CreateArtworkResponse);
+  rpc UpdateArtwork(UpdateArtworkRequest) returns (UpdateArtworkResponse);
+  rpc DeleteArtwork(DeleteArtworkRequest) returns (DeleteArtworkResponse);
+}
+
+message CreateArtworkRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  ArtworkSpec spec = 2;
+}
+
+message CreateArtworkResponse {
+  Artwork artwork = 1;
+}
+
+message UpdateArtworkRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  ArtworkSpec spec = 3;
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateArtworkResponse {
+  Artwork artwork = 1;
+}
+
+message DeleteArtworkRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeleteArtworkResponse {}

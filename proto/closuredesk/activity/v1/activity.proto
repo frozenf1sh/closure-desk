@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package closuredesk.activity.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/activity/v1;activityv1";
+
+message ContributionDay {
+  string date = 1;
+  uint32 count = 2;
+  uint32 level = 3; // GitHub contribution level mapped to 0..4.
+}
+
+message GithubSnapshot {
+  string login = 1;
+  string profile_url = 2;
+  google.protobuf.Timestamp fetched_at = 3;
+  bool stale = 4;
+  uint32 total_contributions = 5;
+  uint32 streak_days = 6;
+  repeated ContributionDay days = 7; // 168 consecutive dates, oldest first.
+}
+
+service ActivityService {
+  rpc GetGithubActivity(GetGithubActivityRequest) returns (GetGithubActivityResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetGithubActivityRequest {}
+
+message GetGithubActivityResponse {
+  GithubSnapshot snapshot = 1;
+}

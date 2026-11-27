@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package closuredesk.common.v1;
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/common/v1;commonv1";
+
+// Omit page to use the first 30 items. Size must be 0..100 (0 uses the default).
+message PageRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// All writes require a client-generated UUID. Supply the opaque aggregate etag
+// for edits, state transitions and deletes. See the design for replay semantics.
+message Mutation {
+  string request_id = 1;
+  string expected_etag = 2;
+}

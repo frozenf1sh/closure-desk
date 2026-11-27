@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package closuredesk.music.v1;
+
+import "closuredesk/common/v1/common.proto";
+import "closuredesk/music/v1/music.proto";
+import "google/protobuf/field_mask.proto";
+
+option go_package = "github.com/frozenf1sh/closure-desk/server/gen/closuredesk/music/v1;musicv1";
+
+message TrackSource {
+  oneof provider {
+    // Decimal string to preserve leading zeroes, e.g. 048738.
+    string monster_siren_cid = 1;
+    string audio_asset_id = 2;
+  }
+}
+
+message TrackSpec {
+  string title = 1;
+  TrackSource source = 2;
+  int32 sort_order = 3;
+}
+
+message ManagedTrack {
+  string id = 1;
+  TrackSpec spec = 2;
+  string etag = 3;
+}
+
+service MusicAdminService {
+  rpc GetManagedTrack(GetManagedTrackRequest) returns (GetManagedTrackResponse);
+  rpc CreateTrack(CreateTrackRequest) returns (CreateTrackResponse);
+  rpc UpdateTrack(UpdateTrackRequest) returns (UpdateTrackResponse);
+  rpc DeleteTrack(DeleteTrackRequest) returns (DeleteTrackResponse);
+  rpc CreatePlaylist(CreatePlaylistRequest) returns (CreatePlaylistResponse);
+  rpc UpdatePlaylist(UpdatePlaylistRequest) returns (UpdatePlaylistResponse);
+  rpc DeletePlaylist(DeletePlaylistRequest) returns (DeletePlaylistResponse);
+}
+
+message GetManagedTrackRequest {
+  string id = 1;
+}
+
+message GetManagedTrackResponse {
+  ManagedTrack track = 1;
+}
+
+message CreateTrackRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  TrackSpec spec = 2;
+}
+
+message CreateTrackResponse {
+  ManagedTrack track = 1;
+}
+
+message UpdateTrackRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  TrackSpec spec = 3;
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateTrackResponse {
+  ManagedTrack track = 1;
+}
+
+message DeleteTrackRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeleteTrackResponse {}
+
+message CreatePlaylistRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  PlaylistSpec spec = 2;
+}
+
+message CreatePlaylistResponse {
+  Playlist playlist = 1;
+}
+
+message UpdatePlaylistRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+  PlaylistSpec spec = 3;
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdatePlaylistResponse {
+  Playlist playlist = 1;
+}
+
+message DeletePlaylistRequest {
+  closuredesk.common.v1.Mutation mutation = 1;
+  string id = 2;
+}
+
+message DeletePlaylistResponse {}
