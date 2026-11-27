@@ -17,6 +17,8 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	gallerypg "github.com/frozenf1sh/closure-desk/server/internal/gallery/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	musicpg "github.com/frozenf1sh/closure-desk/server/internal/music/postgres"
+	"github.com/frozenf1sh/closure-desk/server/internal/music/siren"
 	projectpg "github.com/frozenf1sh/closure-desk/server/internal/portfolio/postgres"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing/markdown"
@@ -138,6 +140,7 @@ func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.S
 	rpc.MountSite(api, siteService(pool), site.String(), sessions, logger)
 	rpc.MountPortfolio(api, projectpg.New(pool), timelineStore(pool), site, key, sessions, logger)
 	rpc.MountGallery(api, gallerypg.New(pool), site, key, sessions, logger)
+	rpc.MountMusic(api, musicpg.New(pool), siren.New(), site, key, sessions, logger)
 	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
 	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
 	web.Mount(app, service, site, logger)

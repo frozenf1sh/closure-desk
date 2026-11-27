@@ -16,6 +16,7 @@ import (
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
 	"github.com/frozenf1sh/closure-desk/server/internal/edit"
 	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	"github.com/frozenf1sh/closure-desk/server/internal/music"
 	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
 	"github.com/frozenf1sh/closure-desk/server/internal/receipts"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -229,6 +230,9 @@ func translateErrors(logger *slog.Logger) connect.UnaryInterceptorFunc {
 				code = connect.CodeUnauthenticated
 			case errors.Is(err, auth.ErrPermission):
 				code = connect.CodePermissionDenied
+			case errors.Is(err, music.ErrUnavailable):
+				logger.WarnContext(ctx, "塞壬解析失败", "error", err)
+				code, err = connect.CodeUnavailable, music.ErrUnavailable
 			case errors.Is(err, media.ErrUnavailable):
 				code = connect.CodeUnavailable
 				logger.WarnContext(ctx, "对象存储请求失败", "procedure", req.Spec().Procedure, "error", err)
