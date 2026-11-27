@@ -28,7 +28,8 @@ export function createSpaceTransition(overlay, { onStart, onEnd } = {}) {
         <div class="run-speedlines"><i></i><i></i><i></i><i></i></div>
         <div class="run-dust"><i></i><i></i></div>
         <div class="run-bob">
-          <img class="run-sprite" id="run-sprite" src="${closureRunLeft}" alt="" draggable="false">
+          <img class="run-sprite is-left" id="run-sprite" src="${closureRunLeft}" alt="" draggable="false" decoding="async">
+          <img class="run-sprite is-right" src="${closureRunRight}" alt="" draggable="false" decoding="async">
         </div>
       </div>
     </div>
@@ -41,15 +42,8 @@ export function createSpaceTransition(overlay, { onStart, onEnd } = {}) {
     </div>`;
 
   const curtain = overlay.querySelector("#run-curtain");
-  const sprite = overlay.querySelector("#run-sprite");
   const trail = overlay.querySelector("#run-trail");
   const labelEl = overlay.querySelector("#shutter-label");
-
-  // 预热两张小跑动图，避免首次切页解码闪烁。
-  for (const src of [closureRunLeft, closureRunRight]) {
-    const img = new Image();
-    img.src = src;
-  }
 
   function spawnTrail(isForward) {
     trail.replaceChildren();
@@ -117,7 +111,6 @@ export function createSpaceTransition(overlay, { onStart, onEnd } = {}) {
     busy = true;
     const isForward = (SPACE_ORDER[targetSpace] ?? 1) >= (SPACE_ORDER[fromSpace] ?? 0);
     labelEl.textContent = SPACE_TITLE[targetSpace] ?? "FELIX · DESK";
-    sprite.src = isForward ? closureRunLeft : closureRunRight;
 
     onStart?.(targetSpace);
 

@@ -55,9 +55,9 @@ func resourceOptions(logger *slog.Logger, metrics *observe.Metrics) []connect.Ha
 	return []connect.HandlerOption{connect.WithReadMaxBytes(512 << 10), connect.WithInterceptors(translateErrors(logger, metrics))}
 }
 
-// mountedPublic 统一公开资源读取的响应缓存策略。
+// mountedPublic 统一公开资源读取的响应缓存与 ETag/304 协商策略。
 func mountedPublic(mux *http.ServeMux, path string, h http.Handler) {
-	mux.Handle(path, cacheControl(h, "no-cache"))
+	mux.Handle(path, publicCache(h))
 }
 
 // adminOptions 给新管理服务添加默认写校验。

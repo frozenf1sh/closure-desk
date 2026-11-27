@@ -48,6 +48,15 @@ const navButtons = [...document.querySelectorAll("[data-space-nav]")];
 const modeBtn = $("#mode-toggle");
 const termCard = $("#desk-terminal");
 
+// 固定 favicon 为绝对 URL，避免 SPA pushState 改变路径深度后浏览器按相对路径反复抓取错误图标。
+const faviconLink = document.querySelector('link[rel="icon"]');
+if (faviconLink) {
+  const rawHref = faviconLink.getAttribute("href") || "";
+  if (rawHref && !/^(?:[a-z]+:|\/)/i.test(rawHref)) {
+    faviconLink.setAttribute("href", new URL(rawHref, siteBase).href);
+  }
+}
+
 // 可露希尔终端标题栏小头像
 const winIcon = $("#closure-win-icon");
 if (winIcon) winIcon.src = closureIcon;
@@ -132,6 +141,24 @@ const calendar = mountClockCalendar($("#clock-trigger"), $("#calendar-modal"), {
   loadRange: ({ dateFrom, dateThrough, signal }) => fetchAllPosts({ dateFrom, dateThrough, signal }),
 });
 
+let musicLoadPromise = null;
+function ensureMusicLoaded({ autoplay = false, deferResolve = false } = {}) {
+  if (!musicLoadPromise) {
+    musicLoadPromise = fetchMusicLibrary()
+      .then((lib) => {
+        cdPlayer.setLibrary(lib, { autoplay, deferResolve: deferResolve && !autoplay });
+        return true;
+      })
+      .catch(() => {
+        cdPlayer.setLibrary({ playlists: [], tracks: [] });
+        return false;
+      });
+  } else if (autoplay) {
+    musicLoadPromise.then(() => cdPlayer.togglePlay());
+  }
+  return musicLoadPromise;
+}
+
 // 拟物塞壬唱片 CD 盒（曲库与歌单由后端下发，选曲时走 ResolveTrack 解析）
 const cdPlayer = mountCdPlayer({
   audio: $("#player-audio"),
@@ -140,6 +167,7 @@ const cdPlayer = mountCdPlayer({
   progressBar: $("#top-bar"),
   modal: $("#music-modal"),
   resolveTrack: (id, signal) => resolveTrackPlayback(id, signal),
+  ensureLibrary: (opts) => ensureMusicLoaded(opts),
 });
 
 // 零跳变方舟相片叠（常驻可露希尔蓝紫主题，由后端 GalleryService 注入）
@@ -379,6 +407,7 @@ function openTerminalModal(originEl = null) {
   if (!termModal || termModal.open || !termModalBody) return;
   calendar.close();
   cdPlayer.closeModal?.();
+  ensureTerminalPosts();
   if (termSleeping) setTerminalSleep(false);
   termModalBody.append(terminal.shell);
   termCard.classList.add("is-popped-out");
@@ -467,7 +496,10 @@ async function commitSpace(spaceId, route, { snapshot, fragment = "", animateSec
   closureGuide?.syncSpace(activeSpace);
 
   let post = null;
-  if (activeSpace === "articles") {
+  if (activeSpace === "desk") {
+    ensureDeskHydrated();
+    cdPlayer.ensurePreview?.();
+  } else if (activeSpace === "articles") {
     post = await reader.show(route.slug);
     if (reqId !== activeRouteSeq) return false;
     if (snapshot?.reader) reader.restore(snapshot.reader);
@@ -523,69 +555,92 @@ function goSpace(spaceId) {
 // 右下角放大版可露希尔向导与三空间切换按钮
 closureGuide = mountClosureGuide(closureGuideEl, { onNavigateSpace: goSpace });
 
-/** 首页并行加载全部书桌卡片数据，各域失败互相隔离，不阻断文章阅读与终端。 */
-async function hydrateDesk() {
-  const [profileRes, noteRes, holidayRes, postsRes, artworksRes, musicRes, githubRes] = await Promise.allSettled([
-    fetchSiteProfile(),
-    fetchDeskNote(),
-    fetchHolidayCalendar(),
-    fetchPostsPage({ pageSize: 30 }),
-    fetchArtworks(),
-    fetchMusicLibrary(),
-    fetchGithubActivity(),
-  ]);
+let corePromise = null;
+let deskHydratePromise = null;
+let postsHydrated = false;
 
-  if (profileRes.status === "fulfilled") {
-    applyLiveProfile(profileRes.value);
-  } else {
-    terminal.startWelcome();
+/** 加载全站公共资料（顶栏品牌、终端提示符与项目兜底链接），所有直达路由均需执行一次。 */
+function hydrateCore() {
+  if (!corePromise) {
+    corePromise = fetchSiteProfile().then(
+      (profile) => {
+        applyLiveProfile(profile);
+        return true;
+      },
+      () => {
+        terminal.startWelcome();
+        return false;
+      },
+    );
   }
+  return corePromise;
+}
 
-  if (noteRes.status === "fulfilled") {
-    mountStickyNote($("#desk-sticky-slot"), noteRes.value);
-  } else {
-    mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
-  }
+/** 同步文章摘要到书桌最新文章卡与终端索引（与阅览室共享同一份客户端分页缓存，避免重复请求）。 */
+function ensureTerminalPosts() {
+  if (postsHydrated) return Promise.resolve(true);
+  postsHydrated = true;
+  return fetchPostsPage({ pageSize: 30 }).then(
+    (firstPage) => {
+      latestPosts = firstPage.posts;
+      totalPostCount = firstPage.totalMatches;
+      renderNotesCard(latestPosts, totalPostCount);
+      terminal.setPosts(latestPosts);
+      // 若文章超过首页分页上限，仅从 nextPageToken 续拉后续页，避免重复请求第 1 页。
+      if (firstPage.nextPageToken) {
+        fetchAllPosts({ initialPage: firstPage }).then((all) => {
+          if (all.length) terminal.setPosts(all);
+        }).catch(() => {});
+      }
+      return true;
+    },
+    () => {
+      postsHydrated = false;
+      renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
+      return false;
+    },
+  );
+}
 
-  if (holidayRes.status === "fulfilled") {
-    deskCalCard.setHolidays(holidayRes.value);
-  }
+/** 按需并行加载全部书桌卡片数据：直达文章/项目页时不提前下载书桌图库与卡片接口，进入书桌再触发。 */
+function ensureDeskHydrated() {
+  if (deskHydratePromise) return deskHydratePromise;
+  deskHydratePromise = (async () => {
+    const [profileOk, noteRes, holidayRes, postsOk, artworksRes, _musicOk, githubRes] = await Promise.all([
+      hydrateCore(),
+      fetchDeskNote().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+      fetchHolidayCalendar().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+      ensureTerminalPosts(),
+      fetchArtworks().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+      ensureMusicLoaded(),
+      fetchGithubActivity().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+    ]);
 
-  if (postsRes.status === "fulfilled") {
-    const firstPage = postsRes.value;
-    latestPosts = firstPage.posts;
-    totalPostCount = firstPage.totalMatches;
-    renderNotesCard(latestPosts, totalPostCount);
-    terminal.setPosts(latestPosts);
-    // 若文章超过首页分页上限，后台按游标补全终端索引（ls/search/read）。
-    if (firstPage.nextPageToken) {
-      fetchAllPosts().then((all) => {
-        if (all.length) terminal.setPosts(all);
-      }).catch(() => {});
+    if (noteRes.status === "fulfilled") {
+      mountStickyNote($("#desk-sticky-slot"), noteRes.value);
+    } else {
+      mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
     }
-  } else {
-    renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
-  }
 
-  if (artworksRes.status === "fulfilled") {
-    photoStack.setPhotos(artworksRes.value, "暂无展示作品");
-  } else {
-    photoStack.setPhotos([], "图库暂时不可用");
-  }
+    if (holidayRes.status === "fulfilled") {
+      deskCalCard.setHolidays(holidayRes.value);
+    }
 
-  if (musicRes.status === "fulfilled") {
-    cdPlayer.setLibrary(musicRes.value);
-  } else {
-    cdPlayer.setLibrary({ playlists: [], tracks: [] });
-  }
+    if (artworksRes.status === "fulfilled") {
+      photoStack.setPhotos(artworksRes.value, "暂无展示作品");
+    } else {
+      photoStack.setPhotos([], "图库暂时不可用");
+    }
 
-  if (githubRes.status === "fulfilled") {
-    mountGithubCard($("#desk-github-slot"), githubRes.value, liveProfile);
-  } else {
-    mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "GitHub 贡献数据暂时不可用" });
-  }
+    if (githubRes.status === "fulfilled") {
+      mountGithubCard($("#desk-github-slot"), githubRes.value, liveProfile);
+    } else {
+      mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "GitHub 贡献数据暂时不可用" });
+    }
 
-  return profileRes.status === "fulfilled" || postsRes.status === "fulfilled";
+    return profileOk || postsOk;
+  })();
+  return deskHydratePromise;
 }
 
 function dismissStaticPage() {
@@ -595,10 +650,11 @@ function dismissStaticPage() {
 
 // 启动初始路由接管：仅在路由加载成功后才移除静态首屏，API 故障时保留无 JS 首屏可读。
 const initialRoute = readRoute(location.pathname, siteBase.pathname) ?? { space: "desk" };
-const deskReady = hydrateDesk();
+hydrateCore();
 (async () => {
   try {
     if (initialRoute.space === "desk") {
+      const deskReady = ensureDeskHydrated();
       await displayRoute(initialRoute, { fragment: location.hash, instant: true });
       const ok = await deskReady;
       if (ok || !$("#static-page")) dismissStaticPage();

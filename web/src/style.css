@@ -651,17 +651,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .space-transition[data-dir="back"] .run-actor { right: -116px; }
 
 .run-bob {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
   animation: run-stride-bob 240ms ease-in-out infinite;
+  animation-play-state: paused;
 }
+.space-transition.is-entering .run-bob,
+.space-transition.is-leaving .run-bob { animation-play-state: running; }
 .space-transition[data-dir="forward"] .run-sprite { transform: rotate(-6deg); }
 .space-transition[data-dir="back"] .run-sprite { transform: rotate(6deg); }
 .run-sprite {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 14px 24px rgba(45, 53, 173, 0.34));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.space-transition[data-dir="forward"] .run-sprite.is-left,
+.space-transition[data-dir="back"] .run-sprite.is-right {
+  opacity: 1;
+  visibility: inherit;
 }
 
 /* 小人身后拉出的霓虹速度线与鞋底微尘 */
@@ -681,7 +696,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   border-radius: 99px;
   background: linear-gradient(90deg, var(--closure-pink), transparent);
   animation: run-streak 260ms ease-out infinite;
+  animation-play-state: paused;
 }
+.space-transition.is-entering .run-speedlines i,
+.space-transition.is-leaving .run-speedlines i { animation-play-state: running; }
 .run-speedlines i:nth-child(2) { width: 84%; background: linear-gradient(90deg, var(--closure-cyan), transparent); animation-delay: -70ms; }
 .run-speedlines i:nth-child(3) { width: 62%; background: linear-gradient(90deg, #ffffff, transparent); animation-delay: -150ms; }
 .run-speedlines i:nth-child(4) { width: 92%; background: linear-gradient(90deg, var(--closure-pink), transparent); animation-delay: -190ms; }
@@ -701,7 +719,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background: rgba(30, 216, 204, 0.55);
   box-shadow: 0 0 10px rgba(30, 216, 204, 0.45);
   animation: run-puff 320ms ease-out infinite;
+  animation-play-state: paused;
 }
+.space-transition.is-entering .run-dust i,
+.space-transition.is-leaving .run-dust i { animation-play-state: running; }
 .run-dust i:nth-child(2) { width: 9px; height: 9px; background: rgba(255, 62, 157, 0.52); animation-delay: -150ms; }
 
 @keyframes run-stride-bob {
@@ -2879,10 +2900,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   100% { transform: translateY(0) scale(1); }
 }
 .closure-sprite {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 12px 22px rgba(45, 53, 173, 0.28));
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.closure-avatar-btn:not([data-pose]) .closure-sprite.is-idle,
+.closure-avatar-btn[data-pose="idle"] .closure-sprite.is-idle,
+.closure-avatar-btn[data-pose="hover"] .closure-sprite.is-hover,
+.closure-avatar-btn[data-pose="wave"] .closure-sprite.is-wave {
+  opacity: 1;
+  visibility: inherit;
 }
 
 .closure-menu {

@@ -38,6 +38,7 @@ export function mountClockCalendar(trigger, modal, { postHref = null, loadRange 
   let rangeSeq = 0;
   let postsByDate = new Map();
   let loadingRange = false;
+  const rangeCache = new Map();
 
   function updateClock() {
     const d = new Date();
@@ -61,15 +62,26 @@ export function mountClockCalendar(trigger, modal, { postHref = null, loadRange 
   async function refreshVisibleMonth() {
     if (!loadRange) return;
     rangeController?.abort();
+    const { dateFrom, dateThrough } = visibleRange(viewMonth);
+    const cacheKey = `${dateFrom}|${dateThrough}`;
+    const cached = rangeCache.get(cacheKey);
+    if (cached) {
+      postsByDate = cached;
+      loadingRange = false;
+      if (modal.open) renderCalendar();
+      return;
+    }
+
     const controller = new AbortController();
     rangeController = controller;
     const reqId = ++rangeSeq;
-    const { dateFrom, dateThrough } = visibleRange(viewMonth);
     loadingRange = true;
     try {
       const items = await loadRange({ dateFrom, dateThrough, signal: controller.signal });
       if (reqId !== rangeSeq) return;
-      postsByDate = indexPosts(items);
+      const indexed = indexPosts(items);
+      rangeCache.set(cacheKey, indexed);
+      postsByDate = indexed;
       loadingRange = false;
       if (modal.open) renderCalendar();
     } catch {
@@ -195,12 +207,13 @@ export function mountClockCalendar(trigger, modal, { postHref = null, loadRange 
     if (modal.open) return;
     const today = new Date();
     viewMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    postsByDate = new Map();
+    const { dateFrom, dateThrough } = visibleRange(viewMonth);
+    postsByDate = rangeCache.get(`${dateFrom}|${dateThrough}`) ?? new Map();
     renderCalendar();
     modal.showModal();
     trigger.setAttribute("aria-expanded", "true");
     animateOpen(originEl);
-    refreshVisibleMonth();
+    if (!rangeCache.has(`${dateFrom}|${dateThrough}`)) refreshVisibleMonth();
   }
 
   function closeModal() {

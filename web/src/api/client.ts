@@ -12,6 +12,7 @@ import { PortfolioService, ProjectStatus } from "../gen/closuredesk/portfolio/v1
 import { PublishingService } from "../gen/closuredesk/publishing/v1/publishing_pb.ts";
 import { ContactTarget, SiteService } from "../gen/closuredesk/site/v1/site_pb.ts";
 import { siteBase } from "../blog/content.ts";
+import { createApiCache } from "./cache.ts";
 
 /** 解析同源 RPC 基址，兼容站点根路径与任意子路径部署。 */
 export function resolveRpcBaseUrl(base: URL = siteBase): string {
@@ -22,6 +23,11 @@ const transport = createConnectTransport({
   baseUrl: resolveRpcBaseUrl(),
   useHttpGet: true,
 });
+
+const apiCache = createApiCache(siteBase.href);
+const SHORT_TTL = 2 * 60_000;
+const MEDIUM_TTL = 5 * 60_000;
+const LONG_TTL = 10 * 60_000;
 
 export const publishingClient = createClient(PublishingService, transport);
 export const siteClient = createClient(SiteService, transport);
@@ -41,10 +47,14 @@ export function isAbortError(err: unknown): boolean {
 /** 按服务端不透明游标 token 持续翻页，直到取完整份结果或请求被取消。 */
 async function collectAllPages<T>(
   loadPage: (pageToken: string) => Promise<{ items: T[]; nextPageToken: string }>,
-  maxPages = 50,
+  { maxPages = 50, initialItems = [], initialToken = "" }: {
+    maxPages?: number;
+    initialItems?: T[];
+    initialToken?: string;
+  } = {},
 ): Promise<T[]> {
-  const result: T[] = [];
-  let token = "";
+  const result: T[] = [...initialItems];
+  let token = initialToken;
   for (let i = 0; i < maxPages; i++) {
     const page = await loadPage(token);
     result.push(...page.items);
@@ -96,108 +106,114 @@ export interface SiteProfileData {
 }
 
 /** 读取站主公开资料，并按设计确定性地派生主机名、GitHub、RSS、终端路径与社交链接。 */
-export async function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData> {
-  const res = await siteClient.getProfile({}, { signal });
-  const p = res.profile;
-  const siteUrl = res.siteUrl || siteBase.href;
-  let hostname = siteBase.hostname || "localhost";
-  try {
-    hostname = new URL(siteUrl).hostname || hostname;
-  } catch {
-    // 兜底沿用浏览器当前主机名。
-  }
-  const username = p?.username || "felix";
-  const github = p?.githubLogin || "";
-  const githubUrl = github ? `https://github.com/${github}` : "";
-  const rssUrl = new URL("rss.xml", siteUrl).href;
-  const email = p?.email || "";
-  const about = p?.about || "";
-  const siteName = p?.siteName || p?.displayName || "Closure Desk";
-
-  const socialLinks: SiteSocialItem[] = [];
-  for (const link of p?.socialLinks ?? []) {
-    if (link.target.case === "contact") {
-      if (link.target.value === ContactTarget.GITHUB_PROFILE && githubUrl) {
-        socialLinks.push({
-          id: link.key,
-          label: link.label,
-          handle: link.handle || `@${github}`,
-          href: githubUrl,
-          copyValue: "",
-          icon: link.icon,
-          tone: link.tone,
-          action: "link",
-        });
-      } else if (link.target.value === ContactTarget.COPY_EMAIL && email) {
-        socialLinks.push({
-          id: link.key,
-          label: link.label,
-          handle: link.handle || email,
-          href: `mailto:${email}`,
-          copyValue: email,
-          icon: link.icon,
-          tone: link.tone,
-          action: "copy",
-        });
-      } else if (link.target.value === ContactTarget.COPY_FEED_URL) {
-        socialLinks.push({
-          id: link.key,
-          label: link.label,
-          handle: link.handle || "rss.xml",
-          href: rssUrl,
-          copyValue: rssUrl,
-          icon: link.icon,
-          tone: link.tone,
-          action: "copy",
-        });
+export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData> {
+  return apiCache.getOrFetch(
+    "site:profile",
+    async (reqSignal) => {
+      const res = await siteClient.getProfile({}, { signal: reqSignal });
+      const p = res.profile;
+      const siteUrl = res.siteUrl || siteBase.href;
+      let hostname = siteBase.hostname || "localhost";
+      try {
+        hostname = new URL(siteUrl).hostname || hostname;
+      } catch {
+        // 兜底沿用浏览器当前主机名。
       }
-    } else if (link.target.case === "linkUrl" && link.target.value) {
-      socialLinks.push({
-        id: link.key,
-        label: link.label,
-        handle: link.handle || link.target.value,
-        href: link.target.value,
-        copyValue: "",
-        icon: link.icon,
-        tone: link.tone,
-        action: "link",
-      });
-    } else if (link.target.case === "copyText" && link.target.value) {
-      socialLinks.push({
-        id: link.key,
-        label: link.label,
-        handle: link.handle || link.target.value,
-        href: "",
-        copyValue: link.target.value,
-        icon: link.icon,
-        tone: link.tone,
-        action: "copy",
-      });
-    }
-  }
+      const username = p?.username || "felix";
+      const github = p?.githubLogin || "";
+      const githubUrl = github ? `https://github.com/${github}` : "";
+      const rssUrl = new URL("rss.xml", siteUrl).href;
+      const email = p?.email || "";
+      const about = p?.about || "";
+      const siteName = p?.siteName || p?.displayName || "Closure Desk";
 
-  return {
-    siteName,
-    name: p?.displayName || siteName,
-    username,
-    hostname,
-    home: `/home/${username}`,
-    about,
-    email,
-    github,
-    githubUrl,
-    siteUrl,
-    rssUrl,
-    interests: [...(p?.interests ?? [])],
-    pod: {
-      namespace: hostname,
-      labels: { role: p?.podRole || "backend" },
-      annotations: { about },
-      status: p?.podStatus || "Running",
+      const socialLinks: SiteSocialItem[] = [];
+      for (const link of p?.socialLinks ?? []) {
+        if (link.target.case === "contact") {
+          if (link.target.value === ContactTarget.GITHUB_PROFILE && githubUrl) {
+            socialLinks.push({
+              id: link.key,
+              label: link.label,
+              handle: link.handle || `@${github}`,
+              href: githubUrl,
+              copyValue: "",
+              icon: link.icon,
+              tone: link.tone,
+              action: "link",
+            });
+          } else if (link.target.value === ContactTarget.COPY_EMAIL && email) {
+            socialLinks.push({
+              id: link.key,
+              label: link.label,
+              handle: link.handle || email,
+              href: `mailto:${email}`,
+              copyValue: email,
+              icon: link.icon,
+              tone: link.tone,
+              action: "copy",
+            });
+          } else if (link.target.value === ContactTarget.COPY_FEED_URL) {
+            socialLinks.push({
+              id: link.key,
+              label: link.label,
+              handle: link.handle || "rss.xml",
+              href: rssUrl,
+              copyValue: rssUrl,
+              icon: link.icon,
+              tone: link.tone,
+              action: "copy",
+            });
+          }
+        } else if (link.target.case === "linkUrl" && link.target.value) {
+          socialLinks.push({
+            id: link.key,
+            label: link.label,
+            handle: link.handle || link.target.value,
+            href: link.target.value,
+            copyValue: "",
+            icon: link.icon,
+            tone: link.tone,
+            action: "link",
+          });
+        } else if (link.target.case === "copyText" && link.target.value) {
+          socialLinks.push({
+            id: link.key,
+            label: link.label,
+            handle: link.handle || link.target.value,
+            href: "",
+            copyValue: link.target.value,
+            icon: link.icon,
+            tone: link.tone,
+            action: "copy",
+          });
+        }
+      }
+
+      return {
+        siteName,
+        name: p?.displayName || siteName,
+        username,
+        hostname,
+        home: `/home/${username}`,
+        about,
+        email,
+        github,
+        githubUrl,
+        siteUrl,
+        rssUrl,
+        interests: [...(p?.interests ?? [])],
+        pod: {
+          namespace: hostname,
+          labels: { role: p?.podRole || "backend" },
+          annotations: { about },
+          status: p?.podStatus || "Running",
+        },
+        socialLinks,
+        etag: res.etag,
+      };
     },
-    socialLinks,
-    etag: res.etag,
-  };
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 export interface DeskNoteData {
@@ -209,18 +225,24 @@ export interface DeskNoteData {
 }
 
 /** 读取站主近况便利贴，并将展示日期压缩为便签右上角常用的 MM-DD 形式。 */
-export async function fetchDeskNote(signal?: AbortSignal): Promise<DeskNoteData> {
-  const res = await siteClient.getDeskNote({}, { signal });
-  const n = res.note;
-  const displayDate = n?.displayDate || "";
-  const updatedAt = /^\d{4}-\d{2}-\d{2}$/.test(displayDate) ? displayDate.slice(5) : displayDate;
-  return {
-    label: n?.label || "NOW // 近况",
-    items: [...(n?.items ?? [])],
-    footer: n?.footer || "",
-    displayDate,
-    updatedAt,
-  };
+export function fetchDeskNote(signal?: AbortSignal): Promise<DeskNoteData> {
+  return apiCache.getOrFetch(
+    "site:desk-note",
+    async (reqSignal) => {
+      const res = await siteClient.getDeskNote({}, { signal: reqSignal });
+      const n = res.note;
+      const displayDate = n?.displayDate || "";
+      const updatedAt = /^\d{4}-\d{2}-\d{2}$/.test(displayDate) ? displayDate.slice(5) : displayDate;
+      return {
+        label: n?.label || "NOW // 近况",
+        items: [...(n?.items ?? [])],
+        footer: n?.footer || "",
+        displayDate,
+        updatedAt,
+      };
+    },
+    { memoryTtlMs: SHORT_TTL, persistTtlMs: SHORT_TTL, signal },
+  );
 }
 
 export interface HolidayRange {
@@ -230,13 +252,19 @@ export interface HolidayRange {
 }
 
 /** 读取管理员维护的假期区间列表，供桌面翻页日历卡计算倒计时。 */
-export async function fetchHolidayCalendar(signal?: AbortSignal): Promise<HolidayRange[]> {
-  const res = await siteClient.getHolidayCalendar({}, { signal });
-  return (res.calendar?.holidays ?? []).map((h) => ({
-    name: h.name,
-    start: h.startDate,
-    end: h.endDate,
-  }));
+export function fetchHolidayCalendar(signal?: AbortSignal): Promise<HolidayRange[]> {
+  return apiCache.getOrFetch(
+    "site:holidays",
+    async (reqSignal) => {
+      const res = await siteClient.getHolidayCalendar({}, { signal: reqSignal });
+      return (res.calendar?.holidays ?? []).map((h) => ({
+        name: h.name,
+        start: h.startDate,
+        end: h.endDate,
+      }));
+    },
+    { memoryTtlMs: LONG_TTL, persistTtlMs: LONG_TTL, signal },
+  );
 }
 
 export interface PostSummaryItem {
@@ -283,7 +311,7 @@ function mapPostSummary(item: {
 }
 
 /** 分页查询公开文章摘要，支持关键词、精确标签与闭区间日期过滤。 */
-export async function fetchPostsPage(options: {
+export function fetchPostsPage(options: {
   pageSize?: number;
   pageToken?: string;
   query?: string;
@@ -292,73 +320,148 @@ export async function fetchPostsPage(options: {
   dateThrough?: string;
   signal?: AbortSignal;
 } = {}): Promise<{ posts: PostSummaryItem[]; nextPageToken: string; totalMatches: number }> {
-  const res = await publishingClient.listPosts(
-    {
-      page: { pageSize: options.pageSize ?? 30, pageToken: options.pageToken ?? "" },
-      query: options.query ?? "",
-      tag: options.tag ?? "",
-      dateFrom: options.dateFrom ?? "",
-      dateThrough: options.dateThrough ?? "",
+  const pageSize = options.pageSize ?? 30;
+  const pageToken = options.pageToken ?? "";
+  const query = options.query ?? "";
+  const tag = options.tag ?? "";
+  const dateFrom = options.dateFrom ?? "";
+  const dateThrough = options.dateThrough ?? "";
+  const key = `posts:page:${JSON.stringify([pageSize, pageToken, query, tag, dateFrom, dateThrough])}`;
+  // 自由文本搜索仅保留短期内存缓存，避免无意义污染 localStorage。
+  const persistTtlMs = query ? 0 : SHORT_TTL;
+
+  return apiCache.getOrFetch(
+    key,
+    async (reqSignal) => {
+      const res = await publishingClient.listPosts(
+        {
+          page: { pageSize, pageToken },
+          query,
+          tag,
+          dateFrom,
+          dateThrough,
+        },
+        { signal: reqSignal },
+      );
+      return {
+        posts: res.posts.map(mapPostSummary),
+        nextPageToken: res.nextPageToken,
+        totalMatches: res.totalMatches,
+      };
     },
-    { signal: options.signal },
+    { memoryTtlMs: query ? 60_000 : SHORT_TTL, persistTtlMs, signal: options.signal },
   );
-  return {
-    posts: res.posts.map(mapPostSummary),
-    nextPageToken: res.nextPageToken,
-    totalMatches: res.totalMatches,
-  };
 }
 
 /** 通过游标翻页拼接指定筛选条件下的全部文章摘要（如月历可见 42 天窗口或终端索引）。 */
-export async function fetchAllPosts(options: {
+export function fetchAllPosts(options: {
   query?: string;
   tag?: string;
   dateFrom?: string;
   dateThrough?: string;
+  initialPage?: { posts: PostSummaryItem[]; nextPageToken: string };
   signal?: AbortSignal;
 } = {}): Promise<PostSummaryItem[]> {
-  return collectAllPages(async (pageToken) => {
-    const page = await fetchPostsPage({ ...options, pageSize: 100, pageToken });
-    return { items: page.posts, nextPageToken: page.nextPageToken };
-  });
+  const query = options.query ?? "";
+  const tag = options.tag ?? "";
+  const dateFrom = options.dateFrom ?? "";
+  const dateThrough = options.dateThrough ?? "";
+  const initialPage = options.initialPage;
+  const key = `posts:all:${JSON.stringify([query, tag, dateFrom, dateThrough])}`;
+
+  if (initialPage && !initialPage.nextPageToken) {
+    const items = [...initialPage.posts];
+    apiCache.set(key, items, { memoryTtlMs: SHORT_TTL, persistTtlMs: query ? 0 : SHORT_TTL });
+    return Promise.resolve(items);
+  }
+
+  return apiCache.getOrFetch(
+    key,
+    async (reqSignal) => collectAllPages(
+      async (pageToken) => {
+        const page = await fetchPostsPage({
+          query,
+          tag,
+          dateFrom,
+          dateThrough,
+          pageSize: 100,
+          pageToken,
+          signal: reqSignal,
+        });
+        return { items: page.posts, nextPageToken: page.nextPageToken };
+      },
+      initialPage
+        ? { initialItems: initialPage.posts, initialToken: initialPage.nextPageToken }
+        : undefined,
+    ),
+    { memoryTtlMs: query ? 60_000 : SHORT_TTL, persistTtlMs: query ? 0 : SHORT_TTL, signal: options.signal },
+  );
 }
 
 /** 获取按归档首次出现顺序去重后的全部公开标签。 */
-export async function fetchTags(signal?: AbortSignal): Promise<string[]> {
-  const res = await publishingClient.listTags({}, { signal });
-  return [...res.tags];
+export function fetchTags(signal?: AbortSignal): Promise<string[]> {
+  return apiCache.getOrFetch(
+    "posts:tags",
+    async (reqSignal) => {
+      const res = await publishingClient.listTags({}, { signal: reqSignal });
+      return [...res.tags];
+    },
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 /** 按 slug 读取当前发布快照的正文 HTML、目录锚点与上下篇链接。 */
-export async function fetchPost(slug: string, signal?: AbortSignal): Promise<PostDetailItem | null> {
-  try {
-    const res = await publishingClient.getPost({ slug }, { signal });
-    const post = res.post;
-    if (!post?.summary) return null;
-    const summary = mapPostSummary(post.summary);
-    return {
-      ...summary,
-      html: post.html,
-      headings: post.headings.map((h) => ({ id: h.id, label: h.label, level: h.level })),
-      previous: post.previous?.slug ? { slug: post.previous.slug, title: post.previous.title } : null,
-      next: post.next?.slug ? { slug: post.next.slug, title: post.next.title } : null,
-      snapshotId: post.snapshotId,
-    };
-  } catch (err) {
-    if (err instanceof ConnectError && err.code === Code.NotFound) return null;
-    throw err;
-  }
+export function fetchPost(slug: string, signal?: AbortSignal): Promise<PostDetailItem | null> {
+  return apiCache.getOrFetch(
+    `posts:detail:${slug}`,
+    async (reqSignal) => {
+      try {
+        const res = await publishingClient.getPost({ slug }, { signal: reqSignal });
+        const post = res.post;
+        if (!post?.summary) return null;
+        const summary = mapPostSummary(post.summary);
+        return {
+          ...summary,
+          html: post.html,
+          headings: post.headings.map((h) => ({ id: h.id, label: h.label, level: h.level })),
+          previous: post.previous?.slug ? { slug: post.previous.slug, title: post.previous.title } : null,
+          next: post.next?.slug ? { slug: post.next.slug, title: post.next.title } : null,
+          snapshotId: post.snapshotId,
+        };
+      } catch (err) {
+        if (err instanceof ConnectError && err.code === Code.NotFound) return null;
+        throw err;
+      }
+    },
+    {
+      memoryTtlMs: MEDIUM_TTL,
+      persistTtlMs: MEDIUM_TTL,
+      signal,
+      shouldCache: (val) => val !== null,
+    },
+  );
 }
 
 /** 按需惰性读取已发布快照的完整 Markdown 原稿，供终端 cat 命令使用。 */
-export async function fetchPostSource(slug: string, signal?: AbortSignal): Promise<string | null> {
-  try {
-    const res = await publishingClient.getPostSource({ slug }, { signal });
-    return res.sourceMarkdown;
-  } catch (err) {
-    if (err instanceof ConnectError && err.code === Code.NotFound) return null;
-    throw err;
-  }
+export function fetchPostSource(slug: string, signal?: AbortSignal): Promise<string | null> {
+  return apiCache.getOrFetch(
+    `posts:source:${slug}`,
+    async (reqSignal) => {
+      try {
+        const res = await publishingClient.getPostSource({ slug }, { signal: reqSignal });
+        return res.sourceMarkdown;
+      } catch (err) {
+        if (err instanceof ConnectError && err.code === Code.NotFound) return null;
+        throw err;
+      }
+    },
+    {
+      memoryTtlMs: MEDIUM_TTL,
+      persistTtlMs: MEDIUM_TTL,
+      signal,
+      shouldCache: (val) => val !== null,
+    },
+  );
 }
 
 const STATUS_TO_KEY: Record<number, "active" | "wip" | "archived"> = {
@@ -394,40 +497,50 @@ export interface ProjectItem {
   relatedPost: { slug: string; title: string } | null;
 }
 
-/** 按状态筛选分页拉取全部公开项目展板数据。 */
-export async function fetchProjects(status: string = "", signal?: AbortSignal): Promise<ProjectItem[]> {
+/** 按状态筛选分页拉取全部公开项目展板数据；若全量列表已在本地缓存，直接派生状态子集免去重复请求。 */
+export function fetchProjects(status: string = "", signal?: AbortSignal): Promise<ProjectItem[]> {
+  if (status) {
+    const all = apiCache.peek<ProjectItem[]>("portfolio:projects:");
+    if (all) {
+      return Promise.resolve(all.filter((item) => item.status === status));
+    }
+  }
   const enumStatus = KEY_TO_STATUS[status] ?? ProjectStatus.UNSPECIFIED;
-  return collectAllPages(async (pageToken) => {
-    const res = await portfolioClient.listProjects(
-      { page: { pageSize: 100, pageToken }, status: enumStatus },
-      { signal },
-    );
-    return {
-      items: res.projects.map((p) => {
-        const d = p.details;
-        return {
-          id: p.id,
-          slug: p.slug,
-          code: d?.code || "",
-          badge: d?.badge || "",
-          name: d?.name || p.slug,
-          tagline: d?.tagline || "",
-          description: d?.description || "",
-          status: STATUS_TO_KEY[d?.status ?? ProjectStatus.ACTIVE] ?? "active",
-          year: d?.year ? String(d.year) : "",
-          techStack: [...(d?.techStack ?? [])],
-          specs: (d?.specs ?? []).map((s) => ({ label: s.label, value: s.value })),
-          repoUrl: d?.repoUrl || "",
-          demoUrl: d?.demoUrl || "",
-          coverUrl: p.cover?.url ? resolveAssetUrl(p.cover.url) : "",
-          schematic: d?.schematic || "",
-          featured: Boolean(d?.featured),
-          relatedPost: p.relatedPost?.slug ? { slug: p.relatedPost.slug, title: p.relatedPost.title } : null,
-        };
-      }),
-      nextPageToken: res.nextPageToken,
-    };
-  });
+  return apiCache.getOrFetch(
+    `portfolio:projects:${status}`,
+    async (reqSignal) => collectAllPages(async (pageToken) => {
+      const res = await portfolioClient.listProjects(
+        { page: { pageSize: 100, pageToken }, status: enumStatus },
+        { signal: reqSignal },
+      );
+      return {
+        items: res.projects.map((p) => {
+          const d = p.details;
+          return {
+            id: p.id,
+            slug: p.slug,
+            code: d?.code || "",
+            badge: d?.badge || "",
+            name: d?.name || p.slug,
+            tagline: d?.tagline || "",
+            description: d?.description || "",
+            status: STATUS_TO_KEY[d?.status ?? ProjectStatus.ACTIVE] ?? "active",
+            year: d?.year ? String(d.year) : "",
+            techStack: [...(d?.techStack ?? [])],
+            specs: (d?.specs ?? []).map((s) => ({ label: s.label, value: s.value })),
+            repoUrl: d?.repoUrl || "",
+            demoUrl: d?.demoUrl || "",
+            coverUrl: p.cover?.url ? resolveAssetUrl(p.cover.url) : "",
+            schematic: d?.schematic || "",
+            featured: Boolean(d?.featured),
+            relatedPost: p.relatedPost?.slug ? { slug: p.relatedPost.slug, title: p.relatedPost.title } : null,
+          };
+        }),
+        nextPageToken: res.nextPageToken,
+      };
+    }),
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 export interface TimelineItem {
@@ -441,17 +554,23 @@ export interface TimelineItem {
 }
 
 /** 读取管理员维护的有序个人履历时间线。 */
-export async function fetchTimeline(signal?: AbortSignal): Promise<TimelineItem[]> {
-  const res = await portfolioClient.getTimeline({}, { signal });
-  return (res.timeline?.entries ?? []).map((e) => ({
-    id: e.key,
-    period: e.period,
-    tag: e.tag,
-    title: e.title,
-    org: e.organization,
-    summary: e.summary,
-    tone: e.tone,
-  }));
+export function fetchTimeline(signal?: AbortSignal): Promise<TimelineItem[]> {
+  return apiCache.getOrFetch(
+    "portfolio:timeline",
+    async (reqSignal) => {
+      const res = await portfolioClient.getTimeline({}, { signal: reqSignal });
+      return (res.timeline?.entries ?? []).map((e) => ({
+        id: e.key,
+        period: e.period,
+        tag: e.tag,
+        title: e.title,
+        org: e.organization,
+        summary: e.summary,
+        tone: e.tone,
+      }));
+    },
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 export interface ArtworkItem {
@@ -469,26 +588,30 @@ export interface ArtworkItem {
 }
 
 /** 按展陈顺序分页拉取全部图库作品及其公开媒体地址。 */
-export async function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
-  return collectAllPages(async (pageToken) => {
-    const res = await galleryClient.listArtworks({ page: { pageSize: 100, pageToken } }, { signal });
-    return {
-      items: res.artworks.map((a) => ({
-        id: a.id,
-        title: a.details?.title || "",
-        artistName: a.details?.artistName || "",
-        artistUrl: a.details?.artistUrl || "",
-        sourcePlatform: a.details?.sourcePlatform || "",
-        sourceUrl: a.details?.sourceUrl || "",
-        characters: [...(a.details?.characters ?? [])],
-        tone: a.details?.tone || "",
-        focalX: a.details?.focalX,
-        focalY: a.details?.focalY,
-        url: a.image?.url ? resolveAssetUrl(a.image.url) : "",
-      })),
-      nextPageToken: res.nextPageToken,
-    };
-  });
+export function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
+  return apiCache.getOrFetch(
+    "gallery:artworks",
+    async (reqSignal) => collectAllPages(async (pageToken) => {
+      const res = await galleryClient.listArtworks({ page: { pageSize: 100, pageToken } }, { signal: reqSignal });
+      return {
+        items: res.artworks.map((a) => ({
+          id: a.id,
+          title: a.details?.title || "",
+          artistName: a.details?.artistName || "",
+          artistUrl: a.details?.artistUrl || "",
+          sourcePlatform: a.details?.sourcePlatform || "",
+          sourceUrl: a.details?.sourceUrl || "",
+          characters: [...(a.details?.characters ?? [])],
+          tone: a.details?.tone || "",
+          focalX: a.details?.focalX,
+          focalY: a.details?.focalY,
+          url: a.image?.url ? resolveAssetUrl(a.image.url) : "",
+        })),
+        nextPageToken: res.nextPageToken,
+      };
+    }),
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 export interface MusicTrackItem {
@@ -516,59 +639,65 @@ export interface ResolvedPlayback {
 }
 
 /** 并行分页拉取曲目与歌单，多于一张歌单时按设计动态生成虚拟「全部曲目」合集。 */
-export async function fetchMusicLibrary(signal?: AbortSignal): Promise<{
+export function fetchMusicLibrary(signal?: AbortSignal): Promise<{
   tracks: MusicTrackItem[];
   playlists: MusicPlaylistItem[];
 }> {
-  const [rawTracks, rawPlaylists] = await Promise.all([
-    collectAllPages(async (pageToken) => {
-      const res = await musicClient.listTracks({ page: { pageSize: 100, pageToken } }, { signal });
-      return { items: res.tracks, nextPageToken: res.nextPageToken };
-    }),
-    collectAllPages(async (pageToken) => {
-      const res = await musicClient.listPlaylists({ page: { pageSize: 100, pageToken } }, { signal });
-      return { items: res.playlists, nextPageToken: res.nextPageToken };
-    }),
-  ]);
+  return apiCache.getOrFetch(
+    "music:library",
+    async (reqSignal) => {
+      const [rawTracks, rawPlaylists] = await Promise.all([
+        collectAllPages(async (pageToken) => {
+          const res = await musicClient.listTracks({ page: { pageSize: 100, pageToken } }, { signal: reqSignal });
+          return { items: res.tracks, nextPageToken: res.nextPageToken };
+        }),
+        collectAllPages(async (pageToken) => {
+          const res = await musicClient.listPlaylists({ page: { pageSize: 100, pageToken } }, { signal: reqSignal });
+          return { items: res.playlists, nextPageToken: res.nextPageToken };
+        }),
+      ]);
 
-  const trackById = new Map<string, MusicTrackItem>();
-  const allTracks: MusicTrackItem[] = rawTracks.map((t) => {
-    const item = { id: t.id, title: t.title, folder: "" };
-    trackById.set(t.id, item);
-    return item;
-  });
+      const trackById = new Map<string, MusicTrackItem>();
+      const allTracks: MusicTrackItem[] = rawTracks.map((t) => {
+        const item = { id: t.id, title: t.title, folder: "" };
+        trackById.set(t.id, item);
+        return item;
+      });
 
-  const playlists: MusicPlaylistItem[] = rawPlaylists.map((pl) => {
-    const name = pl.spec?.name || "未命名歌单";
-    const members: MusicTrackItem[] = [];
-    for (const trackId of pl.spec?.trackIds ?? []) {
-      const track = trackById.get(trackId);
-      if (track) {
-        if (!track.folder) track.folder = name;
-        members.push(track);
+      const playlists: MusicPlaylistItem[] = rawPlaylists.map((pl) => {
+        const name = pl.spec?.name || "未命名歌单";
+        const members: MusicTrackItem[] = [];
+        for (const trackId of pl.spec?.trackIds ?? []) {
+          const track = trackById.get(trackId);
+          if (track) {
+            if (!track.folder) track.folder = name;
+            members.push(track);
+          }
+        }
+        return {
+          id: pl.id,
+          name,
+          subtitle: pl.spec?.subtitle || "精选歌单",
+          badge: pl.spec?.badge || "LIST",
+          tracks: members,
+        };
+      });
+
+      // 按设计约定：超过一张歌单时由前端从 ListTracks 动态拼装虚拟 __all__ 合集。
+      if (playlists.length > 1 && allTracks.length > 0) {
+        playlists.push({
+          id: "__all__",
+          name: "全部曲目",
+          subtitle: "全站收录曲库合集",
+          badge: "ALL",
+          tracks: [...allTracks],
+        });
       }
-    }
-    return {
-      id: pl.id,
-      name,
-      subtitle: pl.spec?.subtitle || "精选歌单",
-      badge: pl.spec?.badge || "LIST",
-      tracks: members,
-    };
-  });
 
-  // 按设计约定：超过一张歌单时由前端从 ListTracks 动态拼装虚拟 __all__ 合集。
-  if (playlists.length > 1 && allTracks.length > 0) {
-    playlists.push({
-      id: "__all__",
-      name: "全部曲目",
-      subtitle: "全站收录曲库合集",
-      badge: "ALL",
-      tracks: [...allTracks],
-    });
-  }
-
-  return { tracks: allTracks, playlists };
+      return { tracks: allTracks, playlists };
+    },
+    { memoryTtlMs: MEDIUM_TTL, persistTtlMs: MEDIUM_TTL, signal },
+  );
 }
 
 /** 解析单首曲目的实时播放地址、封面、歌词及缓存有效期。 */
@@ -600,29 +729,47 @@ export interface GithubActivityData {
 }
 
 /** 读取最近一次完整的 168 天 GitHub 贡献快照；尚未同步过时返回 null 呈现空态。 */
-export async function fetchGithubActivity(signal?: AbortSignal): Promise<GithubActivityData | null> {
-  const res = await activityClient.getGithubActivity({}, { signal });
-  const snap = res.snapshot;
-  if (!snap || snap.days.length === 0) return null;
-  const weeksCount = Math.ceil(snap.days.length / 7);
-  const weeks: Array<{ days: Array<{ date: string; count: number; level: number }> }> = [];
-  for (let w = 0; w < weeksCount; w++) {
-    weeks.push({
-      days: snap.days.slice(w * 7, (w + 1) * 7).map((d) => ({
-        date: d.date,
-        count: d.count,
-        level: d.level,
-      })),
-    });
-  }
-  return {
-    username: snap.login,
-    profileUrl: snap.profileUrl || `https://github.com/${snap.login}`,
-    weeksCount,
-    totalContributions: snap.totalContributions,
-    streakDays: snap.streakDays,
-    stale: snap.stale,
-    fetchedAt: snap.fetchedAt ? timestampDate(snap.fetchedAt) : null,
-    weeks,
-  };
+export function fetchGithubActivity(signal?: AbortSignal): Promise<GithubActivityData | null> {
+  return apiCache.getOrFetch(
+    "activity:github",
+    async (reqSignal) => {
+      const res = await activityClient.getGithubActivity({}, { signal: reqSignal });
+      const snap = res.snapshot;
+      if (!snap || snap.days.length === 0) return null;
+      const weeksCount = Math.ceil(snap.days.length / 7);
+      const weeks: Array<{ days: Array<{ date: string; count: number; level: number }> }> = [];
+      for (let w = 0; w < weeksCount; w++) {
+        weeks.push({
+          days: snap.days.slice(w * 7, (w + 1) * 7).map((d) => ({
+            date: d.date,
+            count: d.count,
+            level: d.level,
+          })),
+        });
+      }
+      return {
+        username: snap.login,
+        profileUrl: snap.profileUrl || `https://github.com/${snap.login}`,
+        weeksCount,
+        totalContributions: snap.totalContributions,
+        streakDays: snap.streakDays,
+        stale: snap.stale,
+        fetchedAt: snap.fetchedAt ? timestampDate(snap.fetchedAt) : null,
+        weeks,
+      };
+    },
+    {
+      memoryTtlMs: SHORT_TTL,
+      persistTtlMs: SHORT_TTL,
+      signal,
+      revive: (raw) => {
+        if (!raw || typeof raw !== "object") return null;
+        const obj = raw as GithubActivityData & { fetchedAt?: string | null };
+        return {
+          ...obj,
+          fetchedAt: obj.fetchedAt ? new Date(obj.fetchedAt) : null,
+        };
+      },
+    },
+  );
 }

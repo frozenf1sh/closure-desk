@@ -36,7 +36,7 @@ export function mountTerminal(root, {
       <span class="terminal-prompt" aria-hidden="true"></span>
       <div class="terminal-input-wrap">
         <div class="terminal-input-ink" aria-hidden="true"></div>
-        <input class="terminal-input" role="combobox" aria-label="命令" aria-autocomplete="list"
+        <input class="terminal-input" id="desk-term-input" name="command" role="combobox" aria-label="命令" aria-autocomplete="list"
           aria-expanded="false" aria-controls="desk-term-completions" placeholder="▌"
           autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>

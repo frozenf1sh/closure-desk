@@ -34,7 +34,7 @@ export function mountReadingRoom({
           <button class="zen-toggle-btn" type="button" id="toggle-zen-btn" title="专注阅读（收起侧栏）" aria-label="专注阅读模式">${SIDEBAR_ICON}</button>
         </div>
       </div>
-      <input class="archive-search" type="search" aria-label="搜索文章" placeholder="筛选标题或标签…" autocomplete="off">
+      <input class="archive-search" id="archive-search" name="q" type="search" aria-label="搜索文章" placeholder="筛选标题或标签…" autocomplete="off">
       <div class="archive-tags-bar" id="archive-tags-bar" role="group" aria-label="按标签筛选" hidden></div>
     </div>
     <div class="archive-list" data-scroll></div>

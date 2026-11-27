@@ -25,12 +25,13 @@ export function mountClosureGuide(root, { onNavigateSpace }) {
         <span class="cg-en">LAB</span>
       </button>
     </nav>
-    <button class="closure-avatar-btn" type="button" aria-label="可露希尔页面导航" aria-expanded="false">
-      <img class="closure-sprite" id="closure-sprite" src="${closureIdle}" alt="可露希尔" draggable="false">
+    <button class="closure-avatar-btn" type="button" data-pose="idle" aria-label="可露希尔页面导航" aria-expanded="false">
+      <img class="closure-sprite is-idle" id="closure-sprite" src="${closureIdle}" alt="可露希尔" draggable="false" decoding="async">
+      <img class="closure-sprite is-hover" src="${closureHover}" alt="" aria-hidden="true" draggable="false" decoding="async">
+      <img class="closure-sprite is-wave" src="${closureWave}" alt="" aria-hidden="true" draggable="false" decoding="async">
     </button>`;
 
   const avatarBtn = root.querySelector(".closure-avatar-btn");
-  const sprite = root.querySelector("#closure-sprite");
   const spacePills = [...root.querySelectorAll("[data-cg]")];
 
   let pinned = false;
@@ -40,17 +41,17 @@ export function mountClosureGuide(root, { onNavigateSpace }) {
 
   function settleIdle() {
     avatarBtn.classList.remove("is-hopping");
-    sprite.src = closureIdle;
+    avatarBtn.dataset.pose = "idle";
   }
 
-  function playAction(src, duration = 900, hop = false) {
+  function playAction(pose, duration = 900, hop = false) {
     clearTimeout(actionTimer);
     avatarBtn.classList.remove("is-hopping");
     if (hop) {
       void avatarBtn.offsetWidth;
       avatarBtn.classList.add("is-hopping");
     }
-    sprite.src = src;
+    avatarBtn.dataset.pose = pose;
     actionTimer = setTimeout(() => {
       actionTimer = null;
       settleIdle();
@@ -58,11 +59,11 @@ export function mountClosureGuide(root, { onNavigateSpace }) {
   }
 
   function triggerJump() {
-    playAction(closureHover, 920, true);
+    playAction("hover", 920, true);
   }
 
   function triggerWave() {
-    playAction(closureWave, 860, false);
+    playAction("wave", 860, false);
   }
 
   function setMenuOpen(open) {

@@ -153,6 +153,7 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
   let allCount = 0;
   let timelineEntries = [];
   let loadedOnce = false;
+  let lastFallbackRepo = "";
   let loadController = null;
   let loadSeq = 0;
 
@@ -278,6 +279,7 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
     if (countPillEl) countPillEl.textContent = `ZOOT // ${String(currentProjects.length).padStart(2, "0")}`;
     if (allChip && allCount > 0) allChip.textContent = `全部 ${allCount}`;
     const fallbackRepo = getFallbackRepoUrl?.() || "";
+    lastFallbackRepo = fallbackRepo;
 
     trackEl.innerHTML = currentProjects.map((proj, idx) => {
       const st = PROJECT_STATUS[proj.status] ?? PROJECT_STATUS.active;
@@ -357,12 +359,9 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
     renderProjects({ animate });
   }
 
-  /** 首次进入项目空间时并行加载项目列表与履历；已加载后更新兜底链接并复用。 */
+  /** 首次进入项目空间时并行加载项目列表与履历；已加载后直接复用现有 DOM，避免重复重建卡片与封面图。 */
   async function ensureLoaded() {
-    if (loadedOnce) {
-      renderProjects({ animate: false });
-      return;
-    }
+    if (loadedOnce) return;
     const controller = new AbortController();
     const [projRes, tlRes] = await Promise.all([
       loadProjects(activeStatus, controller.signal),
@@ -476,7 +475,10 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
   return {
     ensureLoaded,
     refreshFallbackLinks() {
-      if (loadedOnce) renderProjects({ animate: false });
+      const nextFallback = getFallbackRepoUrl?.() || "";
+      if (loadedOnce && nextFallback !== lastFallbackRepo) {
+        renderProjects({ animate: false });
+      }
     },
   };
 }

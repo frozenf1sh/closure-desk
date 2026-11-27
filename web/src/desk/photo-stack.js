@@ -27,14 +27,24 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
   const flyingIds = new Set();
   const activeAnims = new Map();
   const cardById = new Map();
+  let lightboxShell = null;
 
   root.innerHTML = `<div class="photo-deck" aria-label="方舟相片叠，单击或左右拖动翻看"></div>`;
   const deck = root.querySelector(".photo-deck");
+
+  function ensureCardImageLoaded(el, { highPriority = false } = {}) {
+    const img = el?.querySelector("img[data-src]");
+    if (!img) return;
+    if (highPriority) img.fetchPriority = "high";
+    img.src = img.dataset.src;
+    img.removeAttribute("data-src");
+  }
 
   function applyCardSlot(el, index, { instant = false } = {}) {
     if (!el) return;
     if (instant) el.style.transition = "none";
     if (index >= 0 && index < stackSlots.length) {
+      ensureCardImageLoaded(el, { highPriority: index === 0 });
       const slot = stackSlots[index];
       el.dataset.slot = String(index);
       el.classList.toggle("is-top", index === 0);
@@ -45,6 +55,8 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       el.style.zIndex = String(stackSlots.length + 2 - index);
       el.style.opacity = "1";
     } else {
+      // 提前预热即将翻出的下一张底牌，避免翻牌瞬间闪烁，同时不一次性拉取全部隐藏底图。
+      if (index === stackSlots.length) ensureCardImageLoaded(el);
       el.dataset.slot = "back";
       el.classList.remove("is-top");
       el.style.setProperty("--sx", "0px");
@@ -246,6 +258,9 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
     order = [...photos.slice(startIdx), ...photos.slice(0, startIdx)];
     deck.replaceChildren();
 
+    lightboxShell = null;
+    lightbox.replaceChildren();
+
     const totalStr = String(photos.length).padStart(2, "0");
     for (const [origIdx, photo] of photos.entries()) {
       const numStr = String(origIdx + 1).padStart(2, "0");
@@ -258,7 +273,7 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       figure.className = "photo-card";
       figure.dataset.id = photo.id;
       figure.innerHTML = `<div class="photo-frame">
-          <img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.title || captionText)}" draggable="false" style="object-position:${artworkPosition(photo)}">
+          <img data-src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.title || captionText)}" draggable="false" decoding="async" style="object-position:${artworkPosition(photo)}">
         </div>
         <figcaption class="photo-caption">
           ${creditNode}
@@ -280,9 +295,46 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
     openLightbox(inspectBtn.dataset.inspectId);
   });
 
-  // 大图灯箱：展示作品名、画师署名/主页、原图出处链接与角色标签
+  // 大图灯箱：首次打开时一次性构建缩略图条，切图仅原地更新主图与元信息，避免重建全部 <img> 节点
+  function ensureLightboxShell() {
+    if (lightboxShell) return lightboxShell;
+    // 打开灯箱时同步补齐所有底牌图片的加载，让牌叠与灯箱复用同一批已加载资源。
+    for (const el of cardById.values()) ensureCardImageLoaded(el);
+    lightbox.innerHTML = `<div class="lightbox-shell">
+      <div class="lightbox-top">
+        <div class="lightbox-head-meta">
+          <span class="lightbox-title" data-lb-title></span>
+          <div class="lightbox-credits" data-lb-credits hidden></div>
+        </div>
+        <div class="lightbox-actions">
+          <button class="lb-btn" type="button" data-pin=""></button>
+          <button class="lb-icon-btn" type="button" data-lb-close aria-label="关闭">${icon("close")}</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <button class="lb-nav is-prev" type="button" data-lb-step="-1" aria-label="上一张">${icon("chevron-left")}</button>
+        <img class="lightbox-img" data-lb-img alt="" decoding="async">
+        <button class="lb-nav is-next" type="button" data-lb-step="1" aria-label="下一张">${icon("chevron-right")}</button>
+      </div>
+      <div class="lightbox-strip">${photos.map((p, idx) => `
+        <button class="lb-thumb" type="button" data-lb-pick="${idx}" title="${escapeHtml(artworkCaption(p))}">
+          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.title || artworkCaption(p))}" decoding="async" style="object-position:${artworkPosition(p)}">
+        </button>`).join("")}
+      </div>
+    </div>`;
+    lightboxShell = {
+      titleEl: lightbox.querySelector("[data-lb-title]"),
+      creditsEl: lightbox.querySelector("[data-lb-credits]"),
+      pinBtn: lightbox.querySelector("[data-pin]"),
+      mainImg: lightbox.querySelector("[data-lb-img]"),
+      thumbs: [...lightbox.querySelectorAll(".lb-thumb")],
+    };
+    return lightboxShell;
+  }
+
   function renderLightbox() {
     if (!photos.length) return;
+    const shell = ensureLightboxShell();
     const current = photos[lightboxIndex] ?? photos[0];
     const isTop = order[0]?.id === current.id;
     const platformLabel = PLATFORM_LABEL[current.sourcePlatform] || "图片来源";
@@ -299,28 +351,18 @@ export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], on
       creditParts.push(...current.characters.map((ch) => `<span class="lb-meta-chip"># ${escapeHtml(ch)}</span>`));
     }
 
-    lightbox.innerHTML = `<div class="lightbox-shell">
-      <div class="lightbox-top">
-        <div class="lightbox-head-meta">
-          <span class="lightbox-title">${escapeHtml(current.title || artworkCaption(current))}</span>
-          ${creditParts.length ? `<div class="lightbox-credits">${creditParts.join("")}</div>` : ""}
-        </div>
-        <div class="lightbox-actions">
-          <button class="lb-btn${isTop ? " is-active" : ""}" type="button" data-pin="${escapeHtml(current.id)}">${isTop ? "已置于最上层" : "放到相片叠最上面"}</button>
-          <button class="lb-icon-btn" type="button" data-lb-close aria-label="关闭">${icon("close")}</button>
-        </div>
-      </div>
-      <div class="lightbox-stage">
-        <button class="lb-nav is-prev" type="button" data-lb-step="-1" aria-label="上一张">${icon("chevron-left")}</button>
-        <img class="lightbox-img" src="${escapeHtml(current.url)}" alt="${escapeHtml(current.title || artworkCaption(current))}">
-        <button class="lb-nav is-next" type="button" data-lb-step="1" aria-label="下一张">${icon("chevron-right")}</button>
-      </div>
-      <div class="lightbox-strip">${photos.map((p, idx) => `
-        <button class="lb-thumb${idx === lightboxIndex ? " is-current" : ""}" type="button" data-lb-pick="${idx}" title="${escapeHtml(artworkCaption(p))}">
-          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.title || artworkCaption(p))}" style="object-position:${artworkPosition(p)}">
-        </button>`).join("")}
-      </div>
-    </div>`;
+    const alt = current.title || artworkCaption(current);
+    shell.titleEl.textContent = alt;
+    shell.creditsEl.innerHTML = creditParts.join("");
+    shell.creditsEl.hidden = creditParts.length === 0;
+    shell.pinBtn.dataset.pin = current.id;
+    shell.pinBtn.classList.toggle("is-active", isTop);
+    shell.pinBtn.textContent = isTop ? "已置于最上层" : "放到相片叠最上面";
+    if (shell.mainImg.getAttribute("src") !== current.url) {
+      shell.mainImg.src = current.url;
+    }
+    shell.mainImg.alt = alt;
+    shell.thumbs.forEach((btn, idx) => btn.classList.toggle("is-current", idx === lightboxIndex));
   }
 
   function openLightbox(id) {

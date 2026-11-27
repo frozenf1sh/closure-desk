@@ -1,4 +1,6 @@
 import { escapeHtml } from "../blog/markup.js";
+import { siteBase } from "../blog/content.ts";
+import { readTimedStorage, writeTimedStorage } from "../api/cache.ts";
 import { icon } from "../shared/icons.js";
 import { readSetting, writeSetting } from "../shared/settings.js";
 import { lyricAt, parseLyrics } from "../music/lyrics.js";
@@ -7,6 +9,8 @@ import { createPlaylist, playbackModes } from "../music/playlist.js";
 const modeLabel = { sequence: "顺序播放", "repeat-one": "单曲循环", shuffle: "随机播放" };
 const modeShort = { sequence: "顺序", "repeat-one": "单曲", shuffle: "随机" };
 const modeIcon = { sequence: "sequence", "repeat-one": "repeat-one", shuffle: "shuffle" };
+const TRACK_META_TTL_MS = 24 * 60 * 60 * 1000;
+const TRACK_CACHE_PREFIX = `closure-desk:track:v1:${siteBase.href}:`;
 
 function formatTime(seconds) {
   const t = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
@@ -28,6 +32,7 @@ export function mountCdPlayer({
   playlists: initialPlaylists = [],
   tracks: initialTracks = [],
   resolveTrack,
+  ensureLibrary = null,
 }) {
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const emptyPlaylist = { id: "", name: "暂无歌单", subtitle: "暂未收录曲目", badge: "EMPTY", tracks: [] };
@@ -197,6 +202,7 @@ export function mountCdPlayer({
   const resolvedCache = new Map();
   let resolveController = null;
   let loadedId = null;
+  let activeCoverTrackId = null;
   let resolveReq = 0;
   let playReq = 0;
   let retriedTrackId = "";
@@ -206,19 +212,47 @@ export function mountCdPlayer({
   let wantsPlay = false;
   let isSeeking = false;
   let modalAnim = null;
+  let libraryLoaded = initialPlaylists.length > 0 || initialTracks.length > 0;
+  let libraryPending = Boolean(ensureLibrary) && !libraryLoaded;
 
   const savedVol = Math.max(0, Math.min(100, Number(readSetting("volume", 65)) || 65));
   audio.volume = savedVol / 100;
   if (mmVol) mmVol.value = String(savedVol);
 
   function getCachedPlayback(trackId) {
-    const entry = resolvedCache.get(trackId);
+    let entry = resolvedCache.get(trackId);
+    if (!entry) {
+      entry = readTimedStorage("session", `${TRACK_CACHE_PREFIX}pb:${trackId}`);
+      if (entry) resolvedCache.set(trackId, entry);
+    }
     if (!entry) return null;
     if (entry.expiresAtMs > 0 && Date.now() >= entry.expiresAtMs - 3000) {
       resolvedCache.delete(trackId);
       return null;
     }
     return entry;
+  }
+
+  function saveCachedPlayback(trackId, resolved) {
+    resolvedCache.set(trackId, resolved);
+    const ttlMs = resolved.expiresAtMs > 0
+      ? Math.max(0, resolved.expiresAtMs - Date.now() - 3000)
+      : 5 * 60_000;
+    if (ttlMs > 2000) {
+      writeTimedStorage("session", `${TRACK_CACHE_PREFIX}pb:${trackId}`, resolved, ttlMs);
+    }
+    // 封面、专辑与歌词相对稳定，持久化到 localStorage 24 小时，刷新时免去无意义的预解析请求。
+    writeTimedStorage("local", `${TRACK_CACHE_PREFIX}meta:${trackId}`, {
+      title: resolved.title,
+      artist: resolved.artist,
+      album: resolved.album,
+      cover: resolved.cover,
+      lyrics: resolved.lyrics,
+    }, TRACK_META_TTL_MS);
+  }
+
+  function getCachedTrackMeta(trackId) {
+    return readTimedStorage("local", `${TRACK_CACHE_PREFIX}meta:${trackId}`);
   }
 
   function setCoverUrl(url) {
@@ -310,13 +344,13 @@ export function mountCdPlayer({
     }
     const label = playing ? "暂停音乐" : "播放音乐";
     for (const btn of playButtons) {
-      btn.disabled = !hasTracks;
+      btn.disabled = !hasTracks && !libraryPending;
       btn.querySelector("use")?.setAttribute("href", playing ? "#i-pause" : "#i-play");
       btn.setAttribute("aria-label", label);
       btn.title = label;
     }
     for (const btn of stepButtons) {
-      btn.disabled = playlist.tracks.length <= 1;
+      btn.disabled = playlist.tracks.length <= 1 && !libraryPending;
     }
   }
 
@@ -379,11 +413,12 @@ export function mountCdPlayer({
     audio.loop = m === "repeat-one";
   }
 
-  async function loadTrack(track, autoplay, { forceFresh = false } = {}) {
+  async function loadTrack(track, autoplay, { forceFresh = false, deferResolve = false } = {}) {
     resolveController?.abort();
     resolveController = null;
     if (!track || !resolveTrack) {
       loadedId = null;
+      activeCoverTrackId = null;
       lyrics = [];
       setCoverUrl("");
       renderLyricsBox();
@@ -394,32 +429,51 @@ export function mountCdPlayer({
     const req = ++resolveReq;
     playReq++;
     if (!forceFresh) retriedTrackId = "";
+    const sameTrack = activeCoverTrackId === track.id;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
     loadedId = null;
-    lyrics = [];
-    currentSub = `${activePlaylistDef.name} · Monster Siren`;
+    if (!sameTrack) {
+      lyrics = [];
+      currentSub = `${activePlaylistDef.name} · Monster Siren`;
+    }
     cdError.hidden = true;
 
     const cached = forceFresh ? null : getCachedPlayback(track.id);
+    const localMeta = cached ? null : getCachedTrackMeta(track.id);
     if (cached) {
+      activeCoverTrackId = track.id;
       setCoverUrl(cached.cover);
-      currentSub = cached.album ? `${cached.album} · ${cached.artist}` : currentSub;
+      currentSub = cached.album ? `${cached.album} · ${cached.artist || "塞壬唱片-MSR"}` : currentSub;
       lyrics = parseLyrics(cached.lyrics);
-    } else {
+    } else if (localMeta) {
+      activeCoverTrackId = track.id;
+      setCoverUrl(localMeta.cover);
+      currentSub = localMeta.album
+        ? `${localMeta.album} · ${localMeta.artist || "塞壬唱片-MSR"}`
+        : `${activePlaylistDef.name} · Monster Siren`;
+      lyrics = parseLyrics(localMeta.lyrics);
+    } else if (!sameTrack) {
+      activeCoverTrackId = null;
       setCoverUrl("");
     }
     renderLyricsBox();
     syncTrackMeta();
+
+    // 非播放态若本地已有封面/歌词元数据缓存，或处于隐藏空间延后解析模式，则不再提前请求易过期的 ResolveTrack。
+    if (!autoplay && !forceFresh && !cached && (localMeta || deferResolve)) {
+      return;
+    }
 
     const controller = new AbortController();
     resolveController = controller;
     try {
       const resolved = cached ?? await resolveTrack(track.id, controller.signal);
       if (req !== resolveReq) return;
-      resolvedCache.set(track.id, resolved);
+      saveCachedPlayback(track.id, resolved);
       if (!resolved.source) throw new Error("No audio");
+      activeCoverTrackId = track.id;
       lyrics = parseLyrics(resolved.lyrics);
       currentSub = resolved.album
         ? `${resolved.album} · ${resolved.artist || "塞壬唱片-MSR"}`
@@ -467,7 +521,11 @@ export function mountCdPlayer({
     });
   }
 
-  function togglePlay() {
+  async function togglePlay() {
+    if (!libraryLoaded && ensureLibrary) {
+      await ensureLibrary({ autoplay: true });
+      return;
+    }
     if (!playlist.current) return;
     if (audio.paused || audio.ended) {
       wantsPlay = true;
@@ -480,7 +538,10 @@ export function mountCdPlayer({
     }
   }
 
-  function step(dir, ended = false) {
+  async function step(dir, ended = false) {
+    if (!libraryLoaded && ensureLibrary) {
+      await ensureLibrary({ autoplay: false });
+    }
     if (!playlist.tracks.length) return;
     const auto = ended || !audio.paused || wantsPlay;
     const next = playlist.advance(dir, ended);
@@ -510,8 +571,12 @@ export function mountCdPlayer({
   }
 
   /** 注入后端加载完成的曲库与歌单数据，自动兼容旧版按歌单名保存的本地偏好。 */
-  function setLibrary({ playlists = [], tracks = [] } = {}) {
+  function setLibrary({ playlists = [], tracks = [] } = {}, { autoplay = false, deferResolve = false, silentInit = false } = {}) {
     resolvedCache.clear();
+    if (!silentInit) {
+      libraryLoaded = true;
+      libraryPending = false;
+    }
     if (playlists.length > 0) {
       availablePlaylists = playlists;
     } else if (tracks.length > 0) {
@@ -523,7 +588,7 @@ export function mountCdPlayer({
     if (!availablePlaylists.length) {
       activePlaylistDef = emptyPlaylist;
       playlist = createPlaylist([], playlist.mode);
-      currentSub = "暂未收录曲目";
+      currentSub = silentInit && libraryPending ? "塞壬唱片 · 点击播放" : "暂未收录曲目";
       loadTrack(null, false);
       return;
     }
@@ -537,7 +602,7 @@ export function mountCdPlayer({
       if (pick) playlist.select(pick.id);
     }
     syncMode();
-    loadTrack(playlist.current, false);
+    loadTrack(playlist.current, autoplay, { deferResolve });
   }
 
   function animateOpenModal(originEl) {
@@ -568,6 +633,11 @@ export function mountCdPlayer({
 
   function openModal(originEl = cdCase) {
     if (!modal || modal.open) return;
+    if (!libraryLoaded && ensureLibrary) {
+      ensureLibrary({ autoplay: false });
+    } else if (playlist.current && !activeCoverTrackId && !getCachedPlayback(playlist.current.id)) {
+      loadTrack(playlist.current, false);
+    }
     renderPlaylistUI();
     syncPlayState();
     syncProgress();
@@ -650,10 +720,15 @@ export function mountCdPlayer({
 
   syncMode();
   syncVolumeUI();
-  setLibrary({ playlists: initialPlaylists, tracks: initialTracks });
+  setLibrary({ playlists: initialPlaylists, tracks: initialTracks }, { silentInit: !libraryLoaded });
 
   return {
     setLibrary,
+    ensurePreview() {
+      if (playlist.current && !activeCoverTrackId && !getCachedPlayback(playlist.current.id)) {
+        loadTrack(playlist.current, false);
+      }
+    },
     togglePlay,
     next: () => step(1),
     openModal,

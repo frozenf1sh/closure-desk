@@ -38,7 +38,7 @@ func Mount(mux *http.ServeMux, service *publishing.Service, sessions *auth.Servi
 		connect.WithInterceptors(translateErrors(logger, metrics)),
 	}
 	path, public := publishingv1connect.NewPublishingServiceHandler(handler, options...)
-	mux.Handle(path, cacheControl(public, "no-cache"))
+	mux.Handle(path, publicCache(public))
 
 	path, editorial := publishingv1connect.NewEditorialAdminServiceHandler(handler,
 		append(options, connect.WithInterceptors(authorizeAdmin(sessions,
