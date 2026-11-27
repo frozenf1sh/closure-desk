@@ -11,17 +11,12 @@ import { getAuthState, loadSession, subscribeAuth, type AuthState } from "./lib/
 import { resetEditorialStore } from "./lib/editorial-store.ts";
 import { useAdminRoute } from "./lib/router.ts";
 import { DeskSettingsPage } from "./pages/DeskSettingsPage.tsx";
+import { GalleryPage } from "./pages/GalleryPage.tsx";
+import { MediaPage } from "./pages/MediaPage.tsx";
+import { MusicPage } from "./pages/MusicPage.tsx";
+import { PortfolioPage } from "./pages/PortfolioPage.tsx";
 import { PostEditorPage } from "./pages/PostEditorPage.tsx";
 import { PostsPage } from "./pages/PostsPage.tsx";
-
-function PlaceholderPage({ title, detail }: { title: string; detail: string }) {
-  return (
-    <section class="adm-card">
-      <h2 style="margin-top:0">{title}</h2>
-      <p class="adm-muted">{detail}</p>
-    </section>
-  );
-}
 
 export function AdminApp() {
   const [auth, setAuth] = useState<AuthState>(() => getAuthState());
@@ -51,10 +46,10 @@ export function AdminApp() {
         {route.page === "posts" && <PostsPage />}
         {route.page === "post-edit" && <PostEditorPage id={route.id} />}
         {route.page === "desk" && <DeskSettingsPage />}
-        {route.page === "portfolio" && <PlaceholderPage title="项目与履历" detail="Phase 4 即将接入 PortfolioAdminService。" />}
-        {route.page === "gallery" && <PlaceholderPage title="画廊展陈" detail="Phase 4 即将接入 GalleryAdminService 与可视化焦点拾取器。" />}
-        {route.page === "music" && <PlaceholderPage title="音乐与歌单" detail="Phase 4 即将接入 MusicAdminService。" />}
-        {route.page === "media" && <PlaceholderPage title="媒体资产库" detail="Phase 4 即将接入 MediaAdminService 批量上传与清理。" />}
+        {route.page === "portfolio" && <PortfolioPage />}
+        {route.page === "gallery" && <GalleryPage />}
+        {route.page === "music" && <MusicPage />}
+        {route.page === "media" && <MediaPage />}
       </AdminLayout>
       <ToastHost />
     </>
