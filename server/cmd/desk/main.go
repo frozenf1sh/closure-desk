@@ -1,0 +1,171 @@
+// Command desk 装配 Closure Desk 的 HTTP 服务、版本迁移和内容导入命令。
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	"github.com/frozenf1sh/closure-desk/server/internal/media"
+	"github.com/frozenf1sh/closure-desk/server/internal/publishing"
+	"github.com/frozenf1sh/closure-desk/server/internal/publishing/markdown"
+	"github.com/frozenf1sh/closure-desk/server/internal/publishing/postgres"
+	"github.com/frozenf1sh/closure-desk/server/internal/transport/rpc"
+	"github.com/frozenf1sh/closure-desk/server/internal/transport/web"
+	"github.com/frozenf1sh/closure-desk/server/migrations"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// main 将单次命令的失败转换为退出状态，并处理本机退出信号。
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx, os.Args[1:], logger); err != nil {
+		logger.Error("desk 命令失败", "error", err)
+		os.Exit(1)
+	}
+}
+
+// run 根据子命令装配实际需要的数据库和外部依赖。
+func run(ctx context.Context, args []string, logger *slog.Logger) error {
+	if len(args) == 0 {
+		return errors.New("用法：desk serve | migrate | import-content")
+	}
+	switch args[0] {
+	case "import-content":
+		return importContent(ctx, args[1:])
+	case "serve", "migrate":
+		if len(args) != 1 {
+			return fmt.Errorf("%s 不接受位置参数", args[0])
+		}
+	default:
+		return fmt.Errorf("未知命令 %q", args[0])
+	}
+
+	dsn := os.Getenv("DATABASE_URL")
+	if args[0] == "migrate" && os.Getenv("MIGRATION_DATABASE_URL") != "" {
+		dsn = os.Getenv("MIGRATION_DATABASE_URL")
+	}
+	pool, err := connectDatabase(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	if args[0] == "migrate" {
+		timeout, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		if err := migrations.Apply(timeout, pool); err != nil {
+			return err
+		}
+		logger.Info("数据库迁移已应用")
+		return nil
+	}
+	return serve(ctx, pool, logger)
+}
+
+// serve 检查迁移，发现可选的 OIDC 提供方，并在退出时排空 HTTP 请求。
+func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
+	config, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	startup, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	if err := migrations.Check(startup, pool); err != nil {
+		return err
+	}
+	var sessions *auth.Service
+	if config.Auth.Issuer != "" {
+		sessions, err = auth.New(startup, config.Auth, pool, logger, &http.Client{Timeout: 8 * time.Second})
+		if err != nil {
+			return fmt.Errorf("初始化 OIDC 失败：%w", err)
+		}
+	}
+	objects, err := loadObjects()
+	if err != nil {
+		return err
+	}
+	assets := mediaService(pool, objects, config.Auth.SiteURL, config.Auth.Key)
+	if assets != nil {
+		stopCleanup := startMediaCleanup(ctx, assets, logger)
+		defer stopCleanup()
+	}
+	service := publishing.NewService(postgres.NewStore(pool), markdown.New(), config.Auth.Key,
+		func(id string, private bool) string { return media.URL(config.Auth.SiteURL, id, private) })
+	server := &http.Server{
+		Addr: config.Listen, Handler: newHandler(pool, service, assets, sessions, config.Auth.SiteURL, logger),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
+		WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute,
+	}
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.ListenAndServe() }()
+	logger.Info("Closure Desk 后端启动", "listen", config.Listen, "site", config.Auth.SiteURL, "oidc", sessions != nil)
+	select {
+	case err := <-stopped:
+		return err
+	case <-ctx.Done():
+		shutdown, finish := context.WithTimeout(context.Background(), 10*time.Second)
+		defer finish()
+		if err := server.Shutdown(shutdown); err != nil {
+			return err
+		}
+		if err := <-stopped; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	}
+}
+
+// newHandler 挂载公开页面、Connect、探针和启用时的认证入口。
+func newHandler(pool *pgxpool.Pool, service *publishing.Service, assets *media.Service, sessions *auth.Service, site *url.URL, logger *slog.Logger) http.Handler {
+	app := http.NewServeMux()
+	api := http.NewServeMux()
+	rpc.Mount(api, service, sessions, logger)
+	app.Handle("/rpc/", http.StripPrefix("/rpc", api))
+	app.Handle("/", api) // 接受已经由反代剥离 /rpc 的生成路径。
+	web.Mount(app, service, site, logger)
+	if assets != nil {
+		rpc.MountMedia(api, assets, sessions, logger)
+		web.MountMedia(app, assets, sessions, logger)
+	}
+	if sessions != nil {
+		sessions.Mount(app)
+	}
+	app.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+	})
+	app.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := migrations.Check(ctx, pool); err != nil {
+			http.Error(w, "数据库尚未就绪", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	var handler http.Handler = app
+	if base := strings.TrimSuffix(site.Path, "/"); base != "" {
+		outer := http.NewServeMux()
+		outer.Handle(base+"/", http.StripPrefix(base, app))
+		outer.Handle("/", app)
+		handler = outer
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		handler.ServeHTTP(w, r)
+	})
+}

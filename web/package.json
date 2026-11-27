@@ -14,6 +14,7 @@
     "test:e2e": "pnpm build && playwright test"
   },
   "devDependencies": {
+    "@bufbuild/protoc-gen-es": "2.17.0",
     "@playwright/test": "^1.65.1",
     "@shikijs/markdown-it": "^4.6.0",
     "markdown-it": "15.0.3",
@@ -22,5 +23,8 @@
     "typescript": "^7.0.2",
     "vite": "8.3.8",
     "yaml": "2.9.1"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0"
   }
 }

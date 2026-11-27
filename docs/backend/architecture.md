@@ -16,7 +16,7 @@
 
 ## 目录迁移的时机与目标
 
-当前根目录是一个可独立构建的 Vite 应用。**现在在根目录增加 `proto/` 和文档即可；开始实现 Go 服务时，再用一个纯路径迁移提交把前端搬到 `web/`。** 相比在根目录长期混放两套工具链，`web/` 与 `server/` 各自有明确构建上下文；相比马上搬动线上入口，先评审契约可以独立交付。本次生成配置已指向目标结构。
+原有 Vite 应用已通过单独的路径迁移提交移入 `web/`。前端与 Go 服务各有构建上下文，Protobuf 契约仍在仓库根目录的 `proto/` 下。下面的目录树包含后续领域接入的目标位置。
 
 ```text
 closure-desk/
@@ -89,6 +89,8 @@ closure-desk/
 
 ### 上传与删除
 
+当前实现已接通 `MediaAdminService`、草稿与快照附件外键、受会话保护的预览、公开 GET/HEAD 和单区间 Range。SVG 采用基础图形允许列表重新编码，并单独保存原始与交付摘要。定时清理使用数据库租约；最终候选键在上传前进入待清理队列，只有提交成功的键会随事务移出队列。当前公开引用来自文章快照，项目、图库和本地曲库随后可加入同一可见性查询。配置见 [本地后端](../../README.md#本地后端)。
+
 1. BeginUpload 验证声明类型、后缀、按类型的字节上限和十六进制摘要。用随机暂存键签短时 PUT，桶仅允许后台 origin 与对应的 PUT 请求头。预签名在有效期内可重复使用，暂存字节始终视为可变。[R2 预签名 URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)
 2. CompleteUpload 用一次有上限的读取把暂存对象写入该校验尝试独有的私有临时文件，计算 SHA-256、校验真实类型和实际长度。对通过的**这份字节**写入该尝试唯一的最终键。使用内容解码校验图片/音频；现有 `illustration.svg` 通过受控清洗并以安全图片响应交付，或在导入器中转成 PNG 交付、保留文章逻辑别名。清洗或转码时分别记录原始与交付摘要。无法完成安全转换的 SVG 在导入报告中报错。
 3. 短事务复核状态、etag、截止时间，将最终键挂到 asset 并转 ready，同时提交回执。并发尝试只有一个键生效。临时网络故障保持 pending，内容校验失败提交 rejected。过期清理器只接管过期 pending。数据库提交结果不明时先查回执和已引用的最终键，再决定清理；孤儿扫描按宽限期排除进行中的尝试。
@@ -110,7 +112,7 @@ closure-desk/
 
 | 阶段 | 具体改动 | 可以据此决定是否进入下一阶段 |
 | --- | --- | --- |
-| 1 · 文件搬迁 | 单独移动 `src`、`public`、`content`、`index.html`、包清单/锁、`test`、`e2e` 及三份 Vite/TS/Playwright 配置到 `web/`。保留目录相对关系；更新 README、构建上下文、Docker COPY、ignore、反代静态路径与 CI 工作目录。根目录可用薄入口委托原有 pnpm 脚本 | 从干净 checkout 执行 `pnpm -C web install --frozen-lockfile`、`check`、`test:e2e`；包含子路径预览、直接打开文章和音乐代理。当下已有未跟踪的 Dockerfile、.dockerignore 和 docker/nginx.conf，迁移时先确认它们的归属 |
+| 1 · 文件搬迁 | 单独移动 `src`、`public`、`content`、`index.html`、包清单/锁、`test`、`e2e` 及三份 Vite/TS/Playwright 配置到 `web/`。保留目录相对关系；更新 README、构建上下文、Docker COPY、ignore、反代静态路径与 CI 工作目录。根目录可用薄入口委托原有 pnpm 脚本 | 从干净 checkout 执行 `pnpm -C web install --frozen-lockfile`、`check`、`test:e2e`；包含子路径预览、直接打开文章和音乐代理 |
 | 2 · 一条完整纵切 | 建 Go module、连接池、迁移、认证和媒体上传。先接文章从导入草稿到发布、来源获取、RSS 与 HTML 直达。用业务接口注入 reader/terminal，消除构建时全量 Markdown 依赖 | 两个编辑器争用 etag 只有一个成功；同请求重发一次生效；草稿图片匿名不可取；撤回后直达返回 404；无 JS 可读，目录锚点和来源文件对齐 |
 | 3 · 迁入其余资源 | 先资料/假期、媒体，再文章、项目关系、图库、曲目、歌单和履历。导入器用来源自然键到 UUID 的映射及原始摘要，支持 dry-run、重跑与断点恢复；已有人编辑时报告冲突。给旧照片 ID 和歌单名生成一次性偏好映射。GitHub 从空快照开始同步 | 核对 3 篇文章（含同日排序）、4 项目、4 履历、9 作品、16 曲目和 2 歌单，校验所有附件和 FK，静态假期清单、前导零 CID、图片归属原样可追溯 |
 | 4 · 前端切流 | 为现有组件注入数据加载函数。首页并行取资料、Now、最近文章、图库、歌单和活动，项目及详情按路由加载；月历按可见日期段加载。按分页拼接所需索引，终端 `cat` 改为惰性读取；路由切换取消已过期请求。为 `photos[0]` 和首曲等空集合入口补空态 | 光标翻页、筛选计数、上下篇、跨月、相片灯箱、歌词和服务器分页一致。拔掉任一外部源，文章和终端仍可用。资料变更能同时更新原来写死的品牌、浮窗、RSS 复制值和项目仓库兜底 |
@@ -120,15 +122,16 @@ closure-desk/
 
 ## 契约生成与检查
 
-从仓库根目录执行。Buf 的模块根为 `proto/`，模式文件只依赖 Protobuf 内置类型。本次使用 Buf 1.72.0、protoc-gen-go 1.36.11、protoc-gen-connect-go 1.20.0 和 protoc-gen-es 2.17.0 验证。生成器按项目工具版本固定，进入实现阶段由 mise 管 Go/Node，web 包清单与 pnpm 锁固定 ES 插件及运行库。确保本地插件都在 PATH。[Buf v2 生成配置](https://buf.build/docs/configuration/v2/buf-gen-yaml/) · [Connect-Web 代码生成](https://connectrpc.com/docs/web/generating-code/)
+从仓库根目录执行。Buf 的模块根为 `proto/`，模式文件只依赖 Protobuf 内置类型。本次使用 Buf 1.72.0、protoc-gen-go 1.36.11、protoc-gen-connect-go 1.20.0 和 protoc-gen-es 2.17.0 验证。Go 和 Node 由 mise 固定，Go 生成器使用 `server/go.mod` 中的工具依赖，ES 生成器及运行库由 `web/pnpm-lock.yaml` 固定。先安装前端锁定依赖，再从仓库根目录运行 Buf。[Buf v2 生成配置](https://buf.build/docs/configuration/v2/buf-gen-yaml/) · [Connect-Web 代码生成](https://connectrpc.com/docs/web/generating-code/)
 
 ```sh
-buf format --diff --exit-code
-buf lint
-buf build
-buf generate
+mise exec -- pnpm -C web install --frozen-lockfile
+mise exec -- buf format --diff --exit-code
+mise exec -- buf lint
+mise exec -- buf build
+mise exec -- buf generate
 ```
 
-`server/gen` 归后端 module，`web/src/gen` 提供消息和 service 描述符；前端用 `createClient` 与 `createConnectTransport` 建立按领域的客户端。实现阶段可将生成物纳入版本管理，让 CI 重新生成并检测差异。第一版进入主分支后，PR 再对目标分支执行 `buf breaking --against '.git#branch=main'`。生成器能编译契约；领域行为仍需用真实 PostgreSQL 的事务测试、HTTP handler 测试、R2 兼容存储集成测试与现有 Playwright 路径分别验证。
+`server/gen` 归后端 module，`web/src/gen` 提供消息和 service 描述符；前端用 `createClient` 与 `createConnectTransport` 建立按领域的客户端。两端生成物纳入版本管理，以便重新生成并检测差异。第一版进入主分支后，PR 再对目标分支执行 `buf breaking --against '.git#branch=main'`。生成器能编译契约；领域行为仍需用真实 PostgreSQL 的事务测试、HTTP handler 测试、R2 兼容存储集成测试与现有 Playwright 路径分别验证。
 
 本次在临时目录中生成了两端代码。Go 1.26.9 编译全部服务桩，TypeScript 严格模式检查全部描述符。随后用 Connect-Web 客户端向 Go `httptest` 服务发送公开 `GetPost` 和管理员 `PublishPost` 请求，分别验证了 GET/POST、中文响应以及 etag 字段的跨语言传递。测试 handler 只用于核对传输契约。
