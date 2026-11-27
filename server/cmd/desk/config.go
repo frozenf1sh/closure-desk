@@ -13,12 +13,14 @@ import (
 	"time"
 
 	"github.com/frozenf1sh/closure-desk/server/internal/auth"
+	"github.com/frozenf1sh/closure-desk/server/internal/transport/web"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type config struct {
 	Listen string
 	Auth   auth.Config
+	Shell  *web.Shell
 }
 
 var basePathPattern = regexp.MustCompile(`^(/[a-zA-Z0-9._~-]+)*/?$`)
@@ -46,7 +48,18 @@ func loadConfig() (config, error) {
 			return config{}, errors.New("启用 OIDC 需要 HTTPS 的 SITE_URL、OIDC_ISSUER，及 OIDC_SUBJECT、OIDC_CLIENT_ID")
 		}
 	}
-	return config{Listen: setting("LISTEN_ADDR", "127.0.0.1:8081"), Auth: oidc}, nil
+	var shell *web.Shell
+	if shellPath := os.Getenv("DESK_SHELL_HTML"); shellPath != "" {
+		raw, err := os.ReadFile(shellPath)
+		if err != nil {
+			return config{}, fmt.Errorf("读取 DESK_SHELL_HTML 失败：%w", err)
+		}
+		shell, err = web.ParseShell(string(raw))
+		if err != nil {
+			return config{}, fmt.Errorf("解析 DESK_SHELL_HTML 失败：%w", err)
+		}
+	}
+	return config{Listen: setting("LISTEN_ADDR", "127.0.0.1:8081"), Auth: oidc, Shell: shell}, nil
 }
 
 // publicSiteURL 校验并规范化用于 HTML 与媒体的公共基址。

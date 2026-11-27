@@ -1,0 +1,159 @@
+{{define "head"}}<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{.PageTitle}}</title>
+  {{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
+  <link rel="canonical" href="{{.Canonical}}">
+  <link rel="alternate" type="application/rss+xml" title="{{.SiteName}}" href="{{.RSS}}">
+  <style>
+    :root { color-scheme: light dark; font: 1rem/1.7 system-ui, sans-serif; }
+    body { margin: 0 auto; max-inline-size: 46rem; padding: 1.5rem; overflow-wrap: anywhere; }
+    a { color: LinkText; } header, nav, footer, section { margin-block: 1.5rem; }
+    .article-body img, .post-body img { max-inline-size: 100%; height: auto; }
+    pre, .post-table-wrap { overflow: auto; padding: 0.75rem; background: color-mix(in srgb, Canvas, CanvasText 6%); border-radius: 6px; }
+    .post-code { margin-block: 1.25rem; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 8px; overflow: hidden; }
+    .post-code-bar { display: flex; justify-content: space-between; padding: 0.35rem 0.75rem; font: 0.85rem/1.4 system-ui, sans-serif; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, transparent); }
+    .post-code pre { margin: 0; border-radius: 0; background: transparent; }
+    .post-callout { margin-block: 1.25rem; padding: 0.75rem 1rem; border-left: 3px solid #5460ef; border-radius: 6px; background: color-mix(in srgb, #5460ef 10%, Canvas); }
+    .post-callout-title { font-weight: 650; margin-bottom: 0.35rem; }
+    .post-callout-tip { border-left-color: #18b896; background: color-mix(in srgb, #18b896 10%, Canvas); }
+    .post-callout-warning { border-left-color: #d49b35; background: color-mix(in srgb, #d49b35 12%, Canvas); }
+    .post-callout-danger { border-left-color: #cf5c6e; background: color-mix(in srgb, #cf5c6e 12%, Canvas); }
+    table { border-collapse: collapse; } th, td { border: 1px solid GrayText; padding: 0.3rem 0.6rem; }
+    #article-list, .project-list, .timeline-list { padding-inline-start: 1.5rem; }
+    #article-list li, .project-list li, .timeline-list li { margin-block: 1rem; }
+{{.CodeCSS}}
+  </style>
+</head>
+<body>
+  <nav aria-label="站点">
+    <a href="{{.Home}}"{{if eq .Space "desk"}} aria-current="page"{{end}}>{{.SiteName}}</a> ·
+    <a href="{{.Archive}}"{{if eq .Space "articles"}} aria-current="page"{{end}}>文章归档</a> ·
+    <a href="{{.ProjectsURL}}"{{if eq .Space "projects"}} aria-current="page"{{end}}>项目</a> ·
+    <a href="{{.RSS}}">RSS</a>
+  </nav>
+{{end}}
+
+{{define "home"}}
+{{template "head" .}}
+<main>
+  <header>
+    <h1>{{.SiteName}}</h1>
+    {{if .Description}}<p>{{.Description}}</p>{{end}}
+  </header>
+  <section aria-label="最新文章">
+    <h2>最新文章</h2>
+    {{if .Posts}}
+    <ol id="article-list">
+      {{range .Posts}}
+      <li>
+        <time datetime="{{.Date}}">{{.Date}}</time> · <a href="{{$.Archive}}{{.Slug}}/">{{.Title}}</a>
+        <p>{{.Description}}</p>
+      </li>
+      {{end}}
+    </ol>
+    <p><a href="{{.Archive}}">查看全部文章 →</a></p>
+    {{else}}<p>暂无已发布的文章。</p>{{end}}
+  </section>
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "archive"}}
+{{template "head" .}}
+<main>
+  <h1>{{.Title}}</h1>
+  {{if .Posts}}
+  <ol id="article-list">
+    {{range .Posts}}
+    <li>
+      <time datetime="{{.Date}}">{{.Date}}</time> · <a href="{{$.Archive}}{{.Slug}}/">{{.Title}}</a>
+      <p>{{.Description}}</p>
+    </li>
+    {{end}}
+  </ol>
+  {{else}}<p>暂无已发布的文章。</p>{{end}}
+  {{if .NextPage}}<p><a href="{{.NextPage}}">下一页</a></p>{{end}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "post"}}
+{{template "head" .}}
+<main>
+  <article>
+    <header>
+      <h1>{{.Title}}</h1>
+      <time datetime="{{.Post.Date}}">{{.Post.Date}}</time> · {{.Post.WordCount}} 字 · 约 {{.Post.ReadingMinutes}} 分钟
+      {{if .Post.Tags}}<p>{{range .Post.Tags}}#{{.}} {{end}}</p>{{end}}
+    </header>
+    {{if .Post.Headings}}
+    <nav aria-label="目录">
+      <ul>{{range .Post.Headings}}<li><a href="#{{.ID}}">{{.Label}}</a></li>{{end}}</ul>
+    </nav>
+    {{end}}
+    <div class="article-body post-body">{{.Body}}</div>
+    {{if or .Post.Previous.Slug .Post.Next.Slug}}
+    <footer>
+      {{if .Post.Previous.Slug}}<div>上一篇 <a href="{{.Archive}}{{.Post.Previous.Slug}}/">{{.Post.Previous.Title}}</a></div>{{end}}
+      {{if .Post.Next.Slug}}<div>下一篇 <a href="{{.Archive}}{{.Post.Next.Slug}}/">{{.Post.Next.Title}}</a></div>{{end}}
+    </footer>
+    {{end}}
+  </article>
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "projects"}}
+{{template "head" .}}
+<main>
+  <h1>项目与实验</h1>
+  {{if .Projects}}
+  <ol class="project-list">
+    {{range .Projects}}
+    <li>
+      <h2>{{.Spec.Details.Name}}{{if .Spec.Details.Code}} <small>({{.Spec.Details.Code}})</small>{{end}}</h2>
+      <p>{{statusLabel .Spec.Details.Status}}{{if .Spec.Details.Year}} · {{.Spec.Details.Year}}{{end}}{{if .Spec.Details.Tagline}} · {{.Spec.Details.Tagline}}{{end}}</p>
+      {{if .Spec.Details.Description}}<p>{{.Spec.Details.Description}}</p>{{end}}
+      {{if .Spec.Details.TechStack}}<p>{{range .Spec.Details.TechStack}}<code>{{.}}</code> {{end}}</p>{{end}}
+      <p>
+        {{if .Spec.Details.RepoURL}}<a href="{{.Spec.Details.RepoURL}}" rel="noopener noreferrer">仓库</a>{{end}}
+        {{if .Spec.Details.DemoURL}} · <a href="{{.Spec.Details.DemoURL}}" rel="noopener noreferrer">演示</a>{{end}}
+        {{if .PostSlug}} · 相关文章：<a href="{{$.Archive}}{{.PostSlug}}/">{{.PostTitle}}</a>{{end}}
+      </p>
+    </li>
+    {{end}}
+  </ol>
+  {{else}}<p>暂无公开项目。</p>{{end}}
+  {{if .Timeline}}
+  <section aria-label="个人履历">
+    <h2>履历</h2>
+    <ol class="timeline-list">
+      {{range .Timeline}}
+      <li>
+        <strong>{{.Title}}</strong> · {{.Period}}{{if .Organization}} · {{.Organization}}{{end}}
+        {{if .Summary}}<p>{{.Summary}}</p>{{end}}
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "static-nav"}}<nav class="static-nav" aria-label="页面"><a href="{{.Home}}"{{if eq .Space "desk"}} aria-current="page"{{end}}>书桌</a><a href="{{.Archive}}"{{if eq .Space "articles"}} aria-current="page"{{end}}>文章</a><a href="{{.ProjectsURL}}"{{if eq .Space "projects"}} aria-current="page"{{end}}>项目</a></nav>{{end}}
+
+{{define "static-home"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<div class="static-index"><h1>{{.SiteName}}</h1>{{if .Description}}<p>{{.Description}}</p>{{end}}{{if .Posts}}<ul>{{range .Posts}}<li><a href="{{$.Archive}}{{.Slug}}/">{{.Title}}</a> <time datetime="{{.Date}}">{{.Date}}</time></li>{{end}}</ul>{{end}}</div></div></main>{{end}}
+
+{{define "static-archive"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<div class="static-index"><h1>文章</h1>{{if .Posts}}<ul>{{range .Posts}}<li><a href="{{$.Archive}}{{.Slug}}/">{{.Title}}</a> <time datetime="{{.Date}}">{{.Date}}</time></li>{{end}}</ul>{{else}}<p>暂无已发布的文章。</p>{{end}}{{if .NextPage}}<p><a href="{{.NextPage}}">下一页</a></p>{{end}}</div></div></main>{{end}}
+
+{{define "static-post"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<article class="post"><div class="post-tape" aria-hidden="true"></div><header class="post-header"><div class="post-header-top"><div class="post-header-id"><time class="post-date" datetime="{{.Post.Date}}">{{.Post.Date}}</time></div><span class="post-stats">{{.Post.WordCount}} 字 · 约 {{.Post.ReadingMinutes}} 分钟</span></div><h1 tabindex="-1">{{.Title}}</h1>{{if .Post.Tags}}<div class="post-header-tags">{{range .Post.Tags}}<span class="post-tag-pill"># {{.}}</span>{{end}}</div>{{end}}</header><div class="post-body">{{.Body}}</div></article></div></main>{{end}}
+
+{{define "static-projects"}}<main class="static-page" id="static-page"><div class="static-inner">{{template "static-nav" .}}<div class="static-index"><h1>项目</h1>{{if .Projects}}<ul>{{range .Projects}}<li><strong>{{.Spec.Details.Name}}</strong> · {{statusLabel .Spec.Details.Status}}{{if .Spec.Details.Tagline}} — {{.Spec.Details.Tagline}}{{end}}{{if .PostSlug}} (<a href="{{$.Archive}}{{.PostSlug}}/">{{.PostTitle}}</a>){{end}}</li>{{end}}</ul>{{else}}<p>暂无公开项目。</p>{{end}}{{if .Timeline}}<h2>履历</h2><ul>{{range .Timeline}}<li>{{.Period}} · {{.Title}}{{if .Organization}}（{{.Organization}}）{{end}}</li>{{end}}</ul>{{end}}</div></div></main>{{end}}

@@ -72,7 +72,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	requireOK(t, err)
 	assets := mediaService(pool, objects, siteURL, key)
 	posts := publishing.NewService(postgres.NewStore(pool), markdown.New(), key, assets.AssetURL)
-	app.Config.Handler = newHandler(pool, posts, assets, sessions, siteURL, key, logger)
+	app.Config.Handler = newHandler(pool, posts, assets, sessions, siteURL, key, nil, logger)
 	app.StartTLS()
 	t.Cleanup(app.Close)
 
