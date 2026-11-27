@@ -1,0 +1,72 @@
+# Closure Desk 后端 + 反向代理联调编排示例
+# 使用前请通过环境变量或 .env 提供 DESK_SECRET_KEY、SITE_URL、R2_* 与 OIDC_* 配置。
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: closure_desk
+      POSTGRES_USER: desk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-desk-dev-password}
+    volumes:
+      - desk_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U desk -d closure_desk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+      target: server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://desk:${POSTGRES_PASSWORD:-desk-dev-password}@postgres:5432/closure_desk?sslmode=disable
+    command: ["migrate"]
+    restart: "no"
+
+  desk:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+      target: server
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8081
+      METRICS_LISTEN_ADDR: 0.0.0.0:9090
+      SITE_URL: ${SITE_URL:-http://127.0.0.1:8080/}
+      DATABASE_URL: postgres://desk:${POSTGRES_PASSWORD:-desk-dev-password}@postgres:5432/closure_desk?sslmode=disable
+      DESK_SECRET_KEY: ${DESK_SECRET_KEY:?需要 64 位十六进制密钥}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_SUBJECT: ${OIDC_SUBJECT:-}
+      DESK_GITHUB_TOKEN: ${DESK_GITHUB_TOKEN:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/readyz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+      target: proxy
+    depends_on:
+      desk:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+volumes:
+  desk_pgdata:
