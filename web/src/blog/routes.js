@@ -1,4 +1,5 @@
 export const spaces = [
+  { id: "friends", label: "友链", path: "friends/" },
   { id: "desk", label: "书桌", path: "" },
   { id: "articles", label: "文章", path: "articles/" },
   { id: "projects", label: "项目", path: "projects/" },

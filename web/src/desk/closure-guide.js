@@ -4,22 +4,27 @@ import closureWave from "../assets/closure/closure-wave.webp";
 
 /**
  * 右下角放大版可露希尔向导小人：
- * - 鼠标悬停仅安静浮出「书桌 / 文章 / 项目」菜单，不循环跳动；
+ * - 鼠标悬停仅安静浮出「友链 / 书桌 / 文章 / 项目」菜单，不循环跳动；
  * - 点击小人时触发一次欢快跳跃动作并固定/切换菜单。
  */
 export function mountClosureGuide(root, { onNavigateSpace }) {
   root.innerHTML = `<nav class="closure-menu" aria-label="页面切换">
-      <button class="closure-pill" type="button" data-cg="desk" style="--i:0">
+      <button class="closure-pill" type="button" data-cg="friends" style="--i:0">
+        <span class="cg-dot"></span>
+        <span class="cg-zh">友链</span>
+        <span class="cg-en">PASS</span>
+      </button>
+      <button class="closure-pill" type="button" data-cg="desk" style="--i:1">
         <span class="cg-dot"></span>
         <span class="cg-zh">书桌</span>
         <span class="cg-en">DESK</span>
       </button>
-      <button class="closure-pill" type="button" data-cg="articles" style="--i:1">
+      <button class="closure-pill" type="button" data-cg="articles" style="--i:2">
         <span class="cg-dot"></span>
         <span class="cg-zh">文章</span>
         <span class="cg-en">BLOG</span>
       </button>
-      <button class="closure-pill" type="button" data-cg="projects" style="--i:2">
+      <button class="closure-pill" type="button" data-cg="projects" style="--i:3">
         <span class="cg-dot"></span>
         <span class="cg-zh">项目</span>
         <span class="cg-en">LAB</span>
@@ -109,7 +114,7 @@ export function mountClosureGuide(root, { onNavigateSpace }) {
     if (!btn) return;
     const action = btn.dataset.cg;
     triggerWave();
-    if (action === "desk" || action === "articles" || action === "projects") {
+    if (action === "friends" || action === "desk" || action === "articles" || action === "projects") {
       pinned = false;
       setMenuOpen(false);
       onNavigateSpace?.(action);

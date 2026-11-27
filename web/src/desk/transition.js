@@ -92,8 +92,9 @@ export function createSpaceTransition(overlay, { onStart, onEnd } = {}) {
     trail.append(frag);
   }
 
-  const SPACE_ORDER = { desk: 0, articles: 1, projects: 2 };
+  const SPACE_ORDER = { friends: -1, desk: 0, articles: 1, projects: 2 };
   const SPACE_TITLE = {
+    friends: "RHODES // PASSES",
     desk: "FELIX · DESK",
     articles: "ARTICLE ARCHIVE",
     projects: "ZOOT // PROJECTS",

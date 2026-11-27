@@ -32,6 +32,8 @@ import { mountPhotoStack } from "./desk/photo-stack.js";
 import { mountStickyNote } from "./desk/sticky-note.js";
 import { mountTerminalTilt } from "./desk/terminal-tilt.js";
 import { createSpaceTransition } from "./desk/transition.js";
+import { mountFriendsSpace } from "./friends/view.js";
+import { profile as fallbackProfile, socialLinks as fallbackSocialLinks } from "./profile.js";
 import { mountProjectsSpace } from "./projects/view.js";
 import { icon } from "./shared/icons.js";
 import { readSetting, writeSetting } from "./shared/settings.js";
@@ -40,6 +42,7 @@ import { mountTerminal } from "./terminal/view.js";
 const $ = (sel, root = document) => root.querySelector(sel);
 const root = document.documentElement;
 const spaceEls = {
+  friends: $("#space-friends"),
   desk: $("#space-desk"),
   articles: $("#space-articles"),
   projects: $("#space-projects"),
@@ -71,25 +74,27 @@ if (CSS.supports("transition-timing-function", springCurve)) {
 
 // 运行期实时站点资料，启动后由 SiteService.GetProfile 填充并同步所有写死文案位置。
 let liveProfile = {
-  siteName: "Closure Desk",
-  name: "Closure Desk",
-  username: "felix",
-  hostname: siteBase.hostname || "localhost",
-  home: "/home/felix",
-  about: "",
-  email: "",
-  github: "",
-  githubUrl: "",
+  siteName: fallbackProfile.siteName || "Closure Desk",
+  name: fallbackProfile.name || "Closure Desk",
+  username: fallbackProfile.username || "felix",
+  hostname: siteBase.hostname || fallbackProfile.hostname || "localhost",
+  home: fallbackProfile.home || "/home/felix",
+  about: fallbackProfile.about || "",
+  email: fallbackProfile.email || "",
+  github: fallbackProfile.github || "",
+  githubUrl: fallbackProfile.githubUrl || "",
   siteUrl: siteBase.href,
   rssUrl: new URL("rss.xml", siteBase).href,
-  interests: [],
+  interests: [...(fallbackProfile.interests ?? [])],
   pod: {
-    namespace: siteBase.hostname || "localhost",
-    labels: { role: "backend" },
-    annotations: { about: "" },
-    status: "Running",
+    namespace: siteBase.hostname || fallbackProfile.hostname || "localhost",
+    labels: { role: fallbackProfile.pod?.labels?.role || "backend" },
+    annotations: {
+      about: fallbackProfile.about || "",
+    },
+    status: fallbackProfile.pod?.status || "Running",
   },
-  socialLinks: [],
+  socialLinks: fallbackSocialLinks,
 };
 
 // 可露希尔风互动粒子书桌背景
@@ -213,7 +218,7 @@ function renderNotesCard(items, total, { emptyText = "暂无已发布文章" } =
 }
 renderNotesCard([], 0, { emptyText: "正在加载最新文章…" });
 
-/** 渲染拟物挂绳社媒账号与通讯频道链接板（由实时 Profile 驱动，包括动态邮箱与 RSS 复制值）。 */
+/** 渲染拟物挂绳社媒账号与通讯频道链接板（简洁大字模式：Email 已迁至终端 Pod，原位替换为友链入口）。 */
 const socialBoard = $("#desk-card-slot");
 function renderSocialBoard(links = []) {
   socialBoard.innerHTML = `<div class="social-lanyard" aria-hidden="true"></div>
@@ -224,23 +229,27 @@ function renderSocialBoard(links = []) {
     ${links.length ? `<ul class="social-list">${links.map((item) => {
       if (item.action === "copy") {
         return `<li>
-          <button class="social-row is-tone-${escapeHtml(item.tone)}" type="button" data-copy-value="${escapeHtml(item.copyValue)}" data-copy-default="${escapeHtml(item.handle)}" title="点击复制 ${escapeHtml(item.copyValue)}">
+          <button class="social-row is-tone-${escapeHtml(item.tone)}" type="button" data-copy-value="${escapeHtml(item.copyValue)}" data-copy-default="${escapeHtml(item.label)}" title="点击复制 ${escapeHtml(item.copyValue)}">
             <span class="social-ico" aria-hidden="true">${icon(item.icon)}</span>
-            <span class="social-txt">
-              <b>${escapeHtml(item.label)}</b>
-              <em data-copy-label>${escapeHtml(item.handle)}</em>
-            </span>
+            <span class="social-txt"><b data-copy-label>${escapeHtml(item.label)}</b></span>
             <span class="social-act" aria-hidden="true">⧉</span>
           </button>
         </li>`;
       }
+      if (item.action === "route") {
+        const targetHref = /^https?:\/\//i.test(item.href) ? item.href : hrefFor(item.href);
+        return `<li>
+          <a class="social-row is-route is-tone-${escapeHtml(item.tone)}" data-blog-link href="${escapeHtml(targetHref)}" title="进入左侧隐藏房间 · 罗德岛通行证">
+            <span class="social-ico" aria-hidden="true">${icon(item.icon)}</span>
+            <span class="social-txt"><b>${escapeHtml(item.label)}</b></span>
+            <span class="social-act is-left-arrow" aria-hidden="true">←</span>
+          </a>
+        </li>`;
+      }
       return `<li>
-        <a class="social-row is-tone-${escapeHtml(item.tone)}" href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">
+        <a class="social-row is-tone-${escapeHtml(item.tone)}" href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(item.handle || item.label)}">
           <span class="social-ico" aria-hidden="true">${icon(item.icon)}</span>
-          <span class="social-txt">
-            <b>${escapeHtml(item.label)}</b>
-            <em>${escapeHtml(item.handle)}</em>
-          </span>
+          <span class="social-txt"><b>${escapeHtml(item.label)}</b></span>
           <span class="social-act" aria-hidden="true">↗</span>
         </a>
       </li>`;
@@ -262,7 +271,7 @@ socialBoard.addEventListener("click", async (event) => {
     /* 剪贴板权限不可用时静默回退 */
   }
   btn.classList.add("is-copied");
-  if (labelEl) labelEl.textContent = "已复制到剪贴板";
+  if (labelEl) labelEl.textContent = "已复制";
   if (actEl) actEl.textContent = "✓";
   clearTimeout(btn._copyTimer);
   btn._copyTimer = setTimeout(() => {
@@ -271,7 +280,7 @@ socialBoard.addEventListener("click", async (event) => {
     if (actEl) actEl.textContent = "⧉";
   }, 1800);
 });
-renderSocialBoard([]);
+renderSocialBoard(fallbackSocialLinks);
 
 // 桌面撕页日历卡（假期区间由 SiteService.GetHolidayCalendar 注入）
 const deskCalSlot = $("#desk-calendar-slot");
@@ -307,6 +316,13 @@ const projectsSpace = mountProjectsSpace(spaceEls.projects, {
   getFallbackRepoUrl: () => liveProfile.githubUrl,
 });
 
+const friendsSpace = mountFriendsSpace(spaceEls.friends, {
+  getProfile: () => liveProfile,
+  onBackToDesk() {
+    navigate({ space: "desk" });
+  },
+});
+
 const terminal = mountTerminal($("#desk-terminal-body"), {
   baseUrl: siteBase,
   profile: liveProfile,
@@ -318,6 +334,9 @@ const terminal = mountTerminal($("#desk-terminal-body"), {
   },
   openProjects() {
     navigate({ space: "projects" });
+  },
+  openFriends() {
+    navigate({ space: "friends" });
   },
   photoStack,
   toggleMode,
@@ -393,6 +412,7 @@ function applyLiveProfile(profile) {
   renderSocialBoard(profile.socialLinks);
   terminal.setProfile(profile, { replayWelcome: true });
   projectsSpace.refreshFallbackLinks();
+  friendsSpace.refreshProfile();
   document.title = pageTitle(currentRoute, reader.currentPost, liveProfile);
 }
 
@@ -467,8 +487,12 @@ $("#term-clear-btn")?.addEventListener("click", () => {
 
 const navSlider = $("#nav-slider");
 function syncNavSlider(instant = false) {
-  const activeBtn = navButtons.find((b) => b.dataset.spaceNav === activeSpace) ?? navButtons[0];
-  if (!navSlider || !activeBtn) return;
+  const activeBtn = navButtons.find((b) => b.dataset.spaceNav === activeSpace);
+  if (!navSlider) return;
+  if (!activeBtn) {
+    navSlider.style.opacity = "0";
+    return;
+  }
   if (instant) navSlider.style.transition = "none";
   navSlider.style.width = `${activeBtn.offsetWidth}px`;
   navSlider.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
@@ -543,7 +567,9 @@ const navigate = connectNavigation({
 
 function goSpace(spaceId) {
   if (spaceId === activeSpace) return;
-  if (spaceId === "articles") {
+  if (spaceId === "friends") {
+    navigate({ space: "friends" });
+  } else if (spaceId === "articles") {
     navigate({ space: "articles", slug: reader.currentSlug || reader.firstSlug || latestPosts[0]?.slug });
   } else if (spaceId === "projects") {
     navigate({ space: "projects" });
@@ -695,6 +721,11 @@ function toggleTerminalPalette(originEl = null) {
 const cmdKBtn = $("#bar-cmd-k");
 cmdKBtn.addEventListener("click", () => toggleTerminalPalette(cmdKBtn));
 
+function isEditableTarget(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'));
+}
+
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || $("#photo-lightbox").open) return;
   if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.code === "KeyK") {
@@ -703,5 +734,14 @@ document.addEventListener("keydown", (event) => {
   } else if (event.key === "Escape" && calendar.isOpen) {
     calendar.close();
     event.preventDefault();
+  } else if (
+    event.key === "/"
+    && !event.metaKey && !event.ctrlKey && !event.altKey
+    && activeSpace === "articles"
+    && !document.querySelector("dialog[open]")
+    && !isEditableTarget(event.target)
+  ) {
+    event.preventDefault();
+    reader.focusSearch();
   }
 });

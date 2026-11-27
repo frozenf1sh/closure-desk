@@ -26,6 +26,7 @@ export function mountTerminal(root, {
   postHref,
   openArticle,
   openProjects,
+  openFriends,
   photoStack,
   toggleMode,
   cdPlayer,
@@ -60,7 +61,7 @@ export function mountTerminal(root, {
 
   function buildEntries() {
     const entries = {};
-    if (Array.isArray(currentProfile.interests)) {
+    if (Array.isArray(currentProfile.interests) && currentProfile.interests.length > 0) {
       entries["interests.json"] = { text: JSON.stringify(currentProfile.interests, null, 2) };
     }
     for (const post of currentPosts) {
@@ -118,6 +119,15 @@ export function mountTerminal(root, {
       },
     },
     {
+      name: "friends",
+      usage: "friends",
+      description: "前往罗德岛通行证（友链空间）",
+      run: () => {
+        openFriends?.();
+        return "正在前往罗德岛通行证…";
+      },
+    },
+    {
       name: "flip",
       usage: "flip [prev|next]",
       description: "翻动书桌上的方舟相片叠",
@@ -125,7 +135,7 @@ export function mountTerminal(root, {
       run: (args) => {
         const dir = args[0] === "prev" ? -1 : 1;
         const next = photoStack?.flip(dir);
-        return next ? `已翻到 → ${next.artistName ? `Illust. ${next.artistName}` : next.title}` : "相片叠不可用";
+        return next ? `已翻到 → ${next.artistName ? `Illust. ${next.artistName}` : "画廊藏图"}` : "相片叠不可用";
       },
     },
     {

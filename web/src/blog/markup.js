@@ -8,6 +8,7 @@ export function pageTitle({ space, slug }, post, siteProfile = fallbackProfile) 
   const brand = siteProfile?.siteName || siteProfile?.name || "Closure Desk";
   if (space === "desk") return `${brand} · 书桌`;
   if (space === "projects") return `项目 · ${brand}`;
+  if (space === "friends") return `友链 · ${brand}`;
   const title = slug ? post?.title ?? "找不到文章" : "文章";
   return `${title} · ${brand}`;
 }

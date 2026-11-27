@@ -1,4 +1,5 @@
 const about = "后端开发，喜欢 Linux、容器和终端";
+const email = "frozenfish233@outlook.com";
 
 export const profile = {
   username: "felix",
@@ -9,7 +10,8 @@ export const profile = {
   github: "frozenf1sh",
   githubUrl: "https://github.com/frozenf1sh",
   about,
-  email: "frozenfish233@outlook.com",
+  email,
+  interests: ["Golang", "云原生", "深度学习", "图形学", "Rust"],
   pod: {
     namespace: "frozenf1sh.top",
     labels: { role: "backend" },
@@ -50,9 +52,9 @@ export const socialLinks = [
   {
     id: "email",
     label: "Email",
-    handle: "frozenfish233@outlook.com",
-    href: "mailto:frozenfish233@outlook.com",
-    copyValue: "frozenfish233@outlook.com",
+    handle: email,
+    href: `mailto:${email}`,
+    copyValue: email,
     icon: "mail",
     tone: "amber",
     action: "copy",

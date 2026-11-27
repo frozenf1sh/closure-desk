@@ -1,11 +1,15 @@
-/** 为可露希尔终端窗挂载克制的 3D 鼠标跟随倾斜、分层视差与轻玻璃高光（静止自动休眠零开销）。 */
-export function mountTerminalTilt(wrap) {
+/**
+ * 通用 3D 鼠标跟随微倾、分层视差与轻玻璃高光控制器（静止自动休眠零开销）。
+ * 用于桌面终端窗体与友链罗德岛通行证立牌。
+ */
+export function mountTilt(wrap, {
+  maxRx = 2.6,
+  maxRy = 3.2,
+  dampFocusedInput = true,
+} = {}) {
   if (!wrap) return;
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-  const MAX_RX = 2.6;
-  const MAX_RY = 3.2;
 
   let curX = 0;
   let curY = 0;
@@ -19,8 +23,8 @@ export function mountTerminalTilt(wrap) {
   let active = false;
 
   function applyVars() {
-    const rx = (-curY * MAX_RX).toFixed(3);
-    const ry = (curX * MAX_RY).toFixed(3);
+    const rx = (-curY * maxRx).toFixed(3);
+    const ry = (curX * maxRy).toFixed(3);
     wrap.style.setProperty("--tx", curX.toFixed(4));
     wrap.style.setProperty("--ty", curY.toFixed(4));
     wrap.style.setProperty("--rx", `${rx}deg`);
@@ -71,7 +75,8 @@ export function mountTerminalTilt(wrap) {
     const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
     const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
     // 输入框聚焦打字时自动减缓倾角幅度，保证文字锐利稳重。
-    const damp = wrap.contains(document.activeElement) && document.activeElement?.matches("input, textarea") ? 0.35 : 1;
+    const damp = dampFocusedInput && wrap.contains(document.activeElement)
+      && document.activeElement?.matches("input, textarea") ? 0.35 : 1;
     targetX = nx * damp;
     targetY = ny * damp;
     targetGlare = damp;
@@ -93,4 +98,9 @@ export function mountTerminalTilt(wrap) {
   reduceMotion.addEventListener("change", () => {
     if (reduceMotion.matches) reset();
   });
+}
+
+/** 为可露希尔终端窗挂载克制的 3D 鼠标跟随倾斜、分层视差与轻玻璃高光。 */
+export function mountTerminalTilt(wrap) {
+  mountTilt(wrap, { maxRx: 2.6, maxRy: 3.2, dampFocusedInput: true });
 }

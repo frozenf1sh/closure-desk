@@ -28,9 +28,16 @@ function renderPage(template, route, posts) {
     `<a href="${hrefFor(p)}"${id === route.space ? ' aria-current="page"' : ""}>${label}</a>`).join("");
   const list = posts.map((item) => `<li><a href="${hrefFor(routePath({ space: "articles", slug: item.slug }))}">${escapeHtml(item.title)}</a>
     <time datetime="${item.date}">${item.date}</time></li>`).join("");
+  const heading = route.space === "desk"
+    ? profile.name
+    : route.space === "projects"
+      ? "项目"
+      : route.space === "friends"
+        ? "友链"
+        : "文章";
   const content = post
     ? articleMarkup(post, "", base)
-    : `<div class="static-index"><h1>${route.space === "desk" ? profile.name : route.space === "projects" ? "项目" : "文章"}</h1><ul>${list}</ul></div>`;
+    : `<div class="static-index"><h1>${heading}</h1><ul>${list}</ul></div>`;
   const description = post?.description ?? profile.about;
 
   return template
@@ -87,6 +94,7 @@ export function blogPages() {
         const pages = [
           { space: "articles" },
           { space: "projects" },
+          { space: "friends" },
           ...posts.map(({ slug }) => ({ space: "articles", slug })),
         ];
         for (const route of pages) {

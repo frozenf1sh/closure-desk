@@ -69,11 +69,11 @@ async function installRpcMock(page, overrides = {}) {
     podRole: "backend",
     podStatus: "Running",
     socialLinks: [
-      { key: "github", label: "GitHub", handle: "@frozenf1sh", icon: "github", tone: "github", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
-      { key: "douyin", label: "抖音", handle: "@冻鱼", icon: "douyin", tone: "douyin", linkUrl: "https://www.douyin.com/" },
-      { key: "xhs", label: "小红书", handle: "@冻鱼", icon: "xiaohongshu", tone: "xhs", linkUrl: "https://www.xiaohongshu.com/" },
-      { key: "email", label: "邮箱", handle: "frozenfish233@outlook.com", icon: "mail", tone: "mail", contact: "CONTACT_TARGET_COPY_EMAIL" },
-      { key: "rss", label: "RSS 订阅", handle: "rss.xml", icon: "rss", tone: "rss", contact: "CONTACT_TARGET_COPY_FEED_URL" },
+      { label: "GitHub", handle: "@frozenf1sh", icon: "github", tone: "indigo", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
+      { label: "抖音", handle: "@冻鱼", icon: "douyin", tone: "cyan", linkUrl: "https://www.douyin.com/" },
+      { label: "小红书", handle: "@冻鱼", icon: "xiaohongshu", tone: "pink", linkUrl: "https://www.xiaohongshu.com/" },
+      { label: "邮箱", handle: "frozenfish233@outlook.com", icon: "mail", tone: "amber", contact: "CONTACT_TARGET_COPY_EMAIL" },
+      { label: "RSS 订阅", handle: "rss.xml", icon: "rss", tone: "violet", contact: "CONTACT_TARGET_COPY_FEED_URL" },
     ],
     ...(overrides.profile ?? {}),
   };
@@ -156,7 +156,6 @@ async function installRpcMock(page, overrides = {}) {
         repoUrl: "https://github.com/frozenf1sh/closure-desk",
         demoUrl: "https://frozenf1sh.top",
         schematic: "desk",
-        featured: true,
       },
       relatedPost: { slug: "blog-as-desktop", title: "把博客做成一个桌面" },
     },
@@ -176,7 +175,6 @@ async function installRpcMock(page, overrides = {}) {
         repoUrl: "",
         demoUrl: "",
         schematic: "backend",
-        featured: true,
       },
       relatedPost: { slug: "browser-terminal", title: "在浏览器里写一个小终端" },
     },
@@ -196,7 +194,6 @@ async function installRpcMock(page, overrides = {}) {
         repoUrl: "https://github.com/frozenf1sh/pod-lens",
         demoUrl: "",
         schematic: "k8s",
-        featured: false,
       },
     },
     {
@@ -215,30 +212,27 @@ async function installRpcMock(page, overrides = {}) {
         repoUrl: "",
         demoUrl: "",
         schematic: "graphics",
-        featured: false,
       },
       relatedPost: { slug: "markdown-showcase", title: "Markdown 排版与代码高亮样本" },
     },
   ];
 
   const timeline = overrides.timeline ?? [
-    { key: "tl-now", period: "2026 — NOW", tag: "现阶段", title: "全栈研发与个人开源", organization: "Closure Desk", summary: "打磨书桌与 Go 后端", tone: "current" },
-    { key: "tl-intern-2", period: "2025.06 — 2025.12", tag: "实习", title: "后端研发实习生", organization: "云原生基础架构", summary: "Go 微服务与可观测性", tone: "pink" },
-    { key: "tl-intern-1", period: "2024.07 — 2024.10", tag: "实习", title: "软件工程实习生", organization: "平台工程", summary: "存储优化与自动化测试", tone: "cyan" },
-    { key: "tl-edu", period: "2022.09 — 2026.06", tag: "教育", title: "计算机科学与技术 · 本科", organization: "系统与图形学方向", summary: "操作系统与渲染管线", tone: "indigo" },
+    { period: "2026 — NOW", tag: "现阶段", title: "全栈研发与个人开源", organization: "Closure Desk", summary: "打磨书桌与 Go 后端", tone: "current" },
+    { period: "2025.06 — 2025.12", tag: "实习", title: "后端研发实习生", organization: "云原生基础架构", summary: "Go 微服务与可观测性", tone: "pink" },
+    { period: "2024.07 — 2024.10", tag: "实习", title: "软件工程实习生", organization: "平台工程", summary: "存储优化与自动化测试", tone: "cyan" },
+    { period: "2022.09 — 2026.06", tag: "教育", title: "计算机科学与技术 · 本科", organization: "系统与图形学方向", summary: "操作系统与渲染管线", tone: "indigo" },
   ];
 
   const artworks = overrides.artworks ?? [
     {
       id: "art-amiya-1",
       details: {
-        title: "星海苍焰 · 阿米娅",
         artistName: "画师甲",
         artistUrl: "https://www.pixiv.net/users/1",
         sourcePlatform: "pixiv",
         sourceUrl: "https://www.pixiv.net/artworks/1",
         characters: ["阿米娅"],
-        tone: "amiya",
         focalX: 50,
         focalY: 30,
       },
@@ -247,13 +241,11 @@ async function installRpcMock(page, overrides = {}) {
     {
       id: "art-theresa-2",
       details: {
-        title: "双翼星穹 · 特蕾西娅 & 阿米娅",
         artistName: "画师乙",
         artistUrl: "https://www.pixiv.net/users/2",
         sourcePlatform: "pixiv",
         sourceUrl: "https://www.pixiv.net/artworks/2",
         characters: ["特蕾西娅", "阿米娅"],
-        tone: "theresa",
         focalX: 50,
         focalY: 24,
       },
@@ -262,8 +254,8 @@ async function installRpcMock(page, overrides = {}) {
   ];
 
   const tracks = overrides.tracks ?? [
-    ...Array.from({ length: 10 }, (_, i) => ({ id: `msr-${i + 1}`, title: `塞壬曲目 ${i + 1}`, provider: "TRACK_PROVIDER_SIREN" })),
-    ...Array.from({ length: 6 }, (_, i) => ({ id: `night-${i + 1}`, title: `夜航纯音 ${i + 1}`, provider: "TRACK_PROVIDER_SIREN" })),
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `msr-${i + 1}`, title: `塞壬曲目 ${i + 1}`, artist: "塞壬唱片-MSR", album: "罗德岛留声机", coverUrl: "/media/mock-cover.png" })),
+    ...Array.from({ length: 6 }, (_, i) => ({ id: `night-${i + 1}`, title: `夜航纯音 ${i + 1}`, artist: "塞壬唱片-MSR", album: "夜航氛围", coverUrl: "/media/mock-cover.png" })),
   ];
 
   const playlists = overrides.playlists ?? [
@@ -362,17 +354,16 @@ async function installRpcMock(page, overrides = {}) {
         });
       }
       case "closuredesk.publishing.v1.PublishingService/ListTags": {
-        const seen = new Set();
-        const tags = [];
+        const counts = new Map();
         for (const p of posts) {
-          for (const t of p.tags) {
-            if (!seen.has(t)) {
-              seen.add(t);
-              tags.push(t);
-            }
+          for (const t of new Set(p.tags)) {
+            counts.set(t, (counts.get(t) ?? 0) + 1);
           }
         }
-        return ok({ tags });
+        const tagStats = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .map(([tag, count]) => ({ tag, count }));
+        return ok({ tags: tagStats.map((item) => item.tag), tagStats });
       }
       case "closuredesk.publishing.v1.PublishingService/GetPost": {
         const idxPost = posts.findIndex((p) => p.slug === payload.slug);
@@ -456,10 +447,21 @@ test("书桌相片叠、音乐歌单歌词、月历日期范围、GitHub 贡献�
   await expect(page.locator("html")).toHaveAttribute("data-accent", "amiya");
   await expect(page.locator(".photo-card.is-top")).toHaveAttribute("data-id", "art-amiya-1");
 
-  // 1. 社媒账号链接板、站主近况便利贴、翻页日历（含按可见 42 天窗口查询）、GitHub 贡献热力图（贡献单位 + 缓存标记）
+  // 1. 社媒账号链接板（精简大字 + 邮箱复制）、顶栏左侧友链通行证空间、小人四入口、站主近况便利贴与翻页日历
   await expect(page.locator("#desk-card-slot .social-row")).toHaveCount(5);
+  await expect(page.locator("#desk-card-slot .social-row em")).toHaveCount(0);
+  await expect(page.locator("#desk-terminal .terminal-history")).not.toContainText("email: frozenfish233@outlook.com");
   await page.locator('#desk-card-slot [data-copy-value="frozenfish233@outlook.com"]').click();
-  await expect(page.locator('#desk-card-slot [data-copy-value="frozenfish233@outlook.com"]')).toContainText("已复制到剪贴板");
+  await expect(page.locator('#desk-card-slot [data-copy-value="frozenfish233@outlook.com"]')).toContainText("已复制");
+  await expect(page.locator("#closure-guide .closure-pill")).toHaveCount(4);
+  await expect(page.locator("#closure-guide .closure-pill").first()).toHaveAttribute("data-cg", "friends");
+  await page.locator('[data-space-nav="friends"]').click();
+  await expect(page).toHaveURL(/\/friends\/$/);
+  await expect(page.locator("#space-friends")).toHaveClass(/is-active/);
+  await expect(page.locator("#space-friends .ri-pass.is-friend")).toContainText("m1inato's Blog");
+  await expect(page.locator("#space-friends .ri-pass.is-owner")).toContainText("FELIX");
+  await page.locator("#space-friends [data-friends-back]").click();
+  await expect(page.locator("#space-desk")).toHaveClass(/is-active/);
 
   // 音乐：2 张歌单自动拼出虚拟「全部曲目」，支持歌单切换与 ResolveTrack 歌词解析
   await expect(page.locator("#desk-cd-slot #cd-mode-tag")).toHaveText("随机");
@@ -503,7 +505,7 @@ test("书桌相片叠、音乐歌单歌词、月历日期范围、GitHub 贡献�
   await expect(page.locator("#photo-lightbox")).toBeHidden();
 
   // 3. 项目展板按需加载、服务端状态筛选、履历时间线与关联文章跳转
-  await expect(page.locator("#closure-guide .closure-pill")).toHaveCount(3);
+  await expect(page.locator("#closure-guide .closure-pill")).toHaveCount(4);
   await page.locator("#closure-guide .closure-avatar-btn").hover();
   await page.locator('#closure-guide [data-cg="projects"]').click();
   await expect(page).toHaveURL(/\/projects\/$/);
@@ -581,11 +583,19 @@ test("终端惰性读取原稿、三键交互与阅览室游标分页/筛选/提
   await page.locator("[data-load-more]").click();
   await expect(page.locator(".archive-entry")).toHaveCount(4);
 
-  // 标签筛选：显示 1 / 4 篇
+  // 标签筛选：无「全部」按钮、直接显示文章数、未超过 2 行时不显示展开更多按钮，点击切换筛选且不改变标签排序
+  await expect(page.locator('#archive-tags-bar [data-tag=""]')).toHaveCount(0);
+  await expect(page.locator("#tag-deck-toggle")).toBeHidden();
+  await expect(page.locator('#archive-tags-bar [data-tag="前端"] .tag-chip-count')).toHaveText("2");
+  await expect(page.locator("#archive-tags-bar [data-tag]").first()).toHaveAttribute("data-tag", "前端");
   await page.locator('#archive-tags-bar [data-tag="Markdown"]').click();
+  await expect(page.locator("#archive-tags-bar [data-tag]").first()).toHaveAttribute("data-tag", "前端");
   await expect(page.locator(".archive-entry")).toHaveCount(1);
   await expect(page.locator("#archive-count")).toHaveText("1 / 4 篇");
-  await page.locator('#archive-tags-bar [data-tag=""]').click();
+  await expect(page.locator(".archive-entry .archive-tags i.is-matched")).toHaveText("Markdown");
+  await expect(page.locator("#tag-active-pill")).toContainText("Markdown");
+  await page.locator("#tag-active-pill").click();
+  await expect(page.locator("#tag-active-pill")).toBeHidden();
   await expect(page.locator(".archive-entry")).toHaveCount(2);
 
   // 上下篇跳转、目录钉住、专注模式、⌘K 终端与返回书桌
@@ -597,6 +607,47 @@ test("终端惰性读取原稿、三键交互与阅览室游标分页/筛选/提
   await expect(page.locator(".reading-room")).toHaveClass(/is-zen/);
   await page.locator("#exit-zen-btn").click();
   await expect(page.locator(".reading-room")).not.toHaveClass(/is-zen/);
+
+  // 按 "/" 自动退出专注模式并聚焦搜索框：Esc 失焦但不清空；回车打开首项；侧栏聚焦支持上下键选择搜索结果
+  await page.locator("#toggle-zen-btn").click();
+  await expect(page.locator(".reading-room")).toHaveClass(/is-zen/);
+  await page.keyboard.press("/");
+  await expect(page.locator(".reading-room")).not.toHaveClass(/is-zen/);
+  await expect(page.locator("#archive-search")).toBeFocused();
+  await page.keyboard.type("前端");
+  await expect(page.locator("#archive-search-clear")).toBeVisible();
+  await expect(page.locator(".archive-entry")).toHaveCount(2);
+
+  // Esc 仅失焦，不清空搜索框
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#archive-search")).not.toBeFocused();
+  await expect(page.locator("#archive-search")).toHaveValue("前端");
+
+  // 聚焦搜索框后直接按回车快速打开第一个匹配结果
+  await page.keyboard.press("/");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/articles\/blog-as-desktop\/$/);
+  await expect(page.locator("#archive-search")).toHaveValue("前端");
+
+  // 聚焦左侧边栏后，用上下方向键选择搜索结果并回车打开第二项
+  await page.locator("#reading-archive").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".archive-entry").nth(1)).toHaveClass(/is-kbd-selected/);
+  await expect(page.locator(".archive-entry").nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/articles\/browser-terminal\/$/);
+
+  // 聚焦搜索框内也可直接用上下方向键选择结果并回车打开
+  await page.keyboard.press("/");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".archive-entry").nth(0)).toHaveClass(/is-kbd-selected/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/articles\/blog-as-desktop\/$/);
+
+  // 点击清除按钮恢复全部列表
+  await page.locator("#archive-search-clear").click();
+  await expect(page.locator("#archive-search")).toHaveValue("");
+  await expect(page.locator("#archive-search-kbd")).toBeVisible();
 
   await page.locator("#bar-cmd-k").click();
   await expect(page.locator("#terminal-modal")).toBeVisible();
@@ -624,9 +675,9 @@ test("动态站点资料同步、空集合弹性与外部依赖故障隔离", as
       githubLogin: "closure-eng",
       interests: ["Go", "R2", "Robotics"],
       socialLinks: [
-        { key: "github", label: "GitHub", handle: "@closure-eng", icon: "github", tone: "github", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
-        { key: "email", label: "邮箱", handle: "ops@rhodes.dev", icon: "mail", tone: "mail", contact: "CONTACT_TARGET_COPY_EMAIL" },
-        { key: "rss", label: "RSS", handle: "rss.xml", icon: "rss", tone: "rss", contact: "CONTACT_TARGET_COPY_FEED_URL" },
+        { label: "GitHub", handle: "@closure-eng", icon: "github", tone: "indigo", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
+        { label: "邮箱", handle: "ops@rhodes.dev", icon: "mail", tone: "amber", contact: "CONTACT_TARGET_COPY_EMAIL" },
+        { label: "RSS", handle: "rss.xml", icon: "rss", tone: "violet", contact: "CONTACT_TARGET_COPY_FEED_URL" },
       ],
     },
     artworks: [],
@@ -668,4 +719,82 @@ test("动态站点资料同步、空集合弹性与外部依赖故障隔离", as
   await page.locator('[data-space-nav="articles"]').click();
   await expect(page.locator("#reading-article h1")).toHaveText("把博客做成一个桌面");
   expect(pageErrors).toEqual([]);
+});
+
+test("阅览室多标签索引舱：按热度排序、分割线动态下推展开、内滤检索与稳定排序", async ({ page }) => {
+  const manyTags = [
+    "Golang", "Kubernetes", "PostgreSQL", "Linux", "Rust", "WebGL",
+    "Docker", "Vite", "Preact", "CSS", "Shader", "Nginx",
+    "Redis", "gRPC", "LinuxKernel", "DistributedSystems",
+  ];
+  const richPosts = Array.from({ length: 14 }, (_, i) => {
+    const tags = [manyTags[i % manyTags.length]];
+    if (i < 5) tags.unshift("Golang");
+    if (i < 3) tags.unshift("Kubernetes");
+    if (i === 13) tags.push("冷门专题");
+    return {
+      id: `rich-${i + 1}`,
+      slug: `rich-post-${i + 1}`,
+      title: `多标签归档测试文章 ${i + 1}`,
+      date: `2026-04-${String(28 - i).padStart(2, "0")}`,
+      description: `第 ${i + 1} 篇用于验证多标签展开与筛选的文章。`,
+      tags: [...new Set(tags)],
+      wordCount: 900 + i * 30,
+      readingMinutes: 3,
+      archivePosition: i + 1,
+      html: `<h2 id="sec">章节</h2><p>多标签测试正文 ${i + 1}。</p>`,
+      headings: [{ id: "sec", label: "章节", level: 2 }],
+      sourceMarkdown: `# 多标签归档测试文章 ${i + 1}`,
+    };
+  });
+
+  await installRpcMock(page, { posts: richPosts });
+  await page.goto("/articles/");
+
+  const tagDeck = page.locator("#archive-tag-deck");
+  const viewport = page.locator("#tag-deck-viewport");
+  const toggleBtn = page.locator("#tag-deck-toggle");
+  const listEl = page.locator("#reading-archive .archive-list");
+
+  await expect(tagDeck).toBeVisible();
+  await expect(tagDeck).toHaveClass(/has-overflow/);
+  await expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+  await expect(toggleBtn).toContainText("更多 +");
+
+  // 热门标签按文章数降序排在前列、直接显示数字角标，且无「全部」按钮
+  const firstTagChip = page.locator("#archive-tags-bar [data-tag]").first();
+  await expect(firstTagChip).toHaveAttribute("data-tag", "Golang");
+  await expect(firstTagChip.locator(".tag-chip-count")).toHaveText("5");
+  await expect(page.locator('#archive-tags-bar [data-tag=""]')).toHaveCount(0);
+
+  const collapsedViewportH = Math.round((await viewport.boundingBox()).height);
+  const listTopBefore = Math.round((await listEl.boundingBox()).y);
+
+  // 点击分割线伸缩柄：向下展开标签索引舱并动态下推文章列表
+  await toggleBtn.click();
+  await expect(tagDeck).toHaveClass(/is-expanded/);
+  await expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+  await expect(toggleBtn).toContainText("收起");
+  await expect(page.locator("#tag-deck-filter")).toBeVisible();
+  await page.waitForTimeout(380);
+
+  const expandedViewportH = Math.round((await viewport.boundingBox()).height);
+  const listTopAfter = Math.round((await listEl.boundingBox()).y);
+  expect(expandedViewportH).toBeGreaterThan(collapsedViewportH + 40);
+  expect(listTopAfter).toBeGreaterThan(listTopBefore + 40);
+
+  // 展开态内滤检索冷门标签并筛选
+  await page.locator("#tag-deck-filter").fill("冷门");
+  await expect(page.locator('#archive-tags-bar [data-tag="冷门专题"]')).toBeVisible();
+  await page.locator('#archive-tags-bar [data-tag="冷门专题"]').click();
+  await expect(page.locator(".archive-entry")).toHaveCount(1);
+  await expect(page.locator("#tag-active-pill")).toContainText("冷门专题");
+
+  // 收起后，标签顺序保持稳定不跳位，且顶标仍清晰显示当前筛选并可一键清除
+  await toggleBtn.click();
+  await expect(tagDeck).not.toHaveClass(/is-expanded/);
+  await expect(page.locator("#archive-tags-bar [data-tag]").first()).toHaveAttribute("data-tag", "Golang");
+  await expect(page.locator("#tag-active-pill")).toContainText("冷门专题");
+  await page.locator("#tag-active-pill").click();
+  await expect(page.locator(".archive-entry")).toHaveCount(14);
 });
