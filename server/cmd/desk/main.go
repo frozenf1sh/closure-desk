@@ -103,6 +103,12 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		if err != nil {
 			return fmt.Errorf("初始化 OIDC 失败：%w", err)
 		}
+	} else if config.DevAdminAuth {
+		sessions, err = auth.NewDev(config.Auth, pool, logger)
+		if err != nil {
+			return fmt.Errorf("初始化本地开发鉴权失败：%w", err)
+		}
+		logger.Warn("已启用仅限本地回环的开发管理员鉴权（DEV_ADMIN_AUTH=1）", "site", config.Auth.SiteURL)
 	}
 	metrics := observe.NewMetrics()
 	objects, err := loadObjects()

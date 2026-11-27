@@ -46,18 +46,20 @@ type Config struct {
 	Key                                     []byte
 }
 
-// Service 处理 OIDC 授权回调，并在数据库中保存可撤销的短期会话。
+// Service 处理 OIDC 授权回调（或仅限本地回环的开发登录），并在数据库中保存可撤销的短期会话。
 type Service struct {
-	oauth    oauth2.Config
-	verifier *oidc.IDTokenVerifier
-	box      cipher.AEAD
-	pool     *pgxpool.Pool
-	logger   *slog.Logger
-	client   *http.Client
-	issuer   string
-	subject  string
-	basePath string
-	origin   string
+	oauth        oauth2.Config
+	verifier     *oidc.IDTokenVerifier
+	box          cipher.AEAD
+	pool         *pgxpool.Pool
+	logger       *slog.Logger
+	client       *http.Client
+	issuer       string
+	subject      string
+	basePath     string
+	origin       string
+	devMode      bool
+	secureCookie bool
 }
 
 // Principal 表示验证过的白名单站主。CSRF 由会话端点提供给同源管理台。
@@ -65,7 +67,18 @@ type Principal struct {
 	Actor       string    `json:"-"`
 	DisplayName string    `json:"displayName"`
 	CSRF        string    `json:"csrfToken"`
+	AuthMode    string    `json:"authMode,omitempty"`
 	ExpiresAt   time.Time `json:"-"`
+}
+
+// IsLoopbackHost 严格判断主机名是否属于本地回环地址，防止开发鉴权误用于公网或局域网。
+func IsLoopbackHost(host string) bool {
+	switch strings.ToLower(strings.TrimSpace(host)) {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	default:
+		return false
+	}
 }
 
 type loginAttempt struct {
@@ -100,13 +113,40 @@ func New(ctx context.Context, config Config, pool *pgxpool.Pool, logger *slog.Lo
 		box:      box, pool: pool, logger: logger, client: client, issuer: config.Issuer, subject: config.Subject,
 		basePath: config.SiteURL.Path,
 		origin:   config.SiteURL.Scheme + "://" + config.SiteURL.Host,
+		devMode:  false, secureCookie: true,
+	}, nil
+}
+
+// NewDev 建立仅限本地回环地址的开发管理员会话服务。
+// 与生产 OIDC 共用同一套数据库会话表、Origin 与 CSRF 校验链路，绝不绕过 Authorize。
+func NewDev(config Config, pool *pgxpool.Pool, logger *slog.Logger) (*Service, error) {
+	if config.Issuer != "" || config.Subject != "" || config.ClientID != "" || config.ClientSecret != "" {
+		return nil, errors.New("本地开发鉴权与 OIDC 配置互斥")
+	}
+	if config.SiteURL == nil || !IsLoopbackHost(config.SiteURL.Hostname()) {
+		return nil, errors.New("本地开发鉴权仅允许绑定 localhost / 127.0.0.1 / ::1")
+	}
+	if pool == nil {
+		return nil, errors.New("本地开发鉴权需要数据库连接池")
+	}
+	return &Service{
+		pool: pool, logger: logger,
+		issuer: "dev-local", subject: "local-admin",
+		basePath:     config.SiteURL.Path,
+		origin:       config.SiteURL.Scheme + "://" + config.SiteURL.Host,
+		devMode:      true,
+		secureCookie: config.SiteURL.Scheme == "https",
 	}, nil
 }
 
 // Mount 注册普通 HTTP 登录、回调、会话和登出入口。
 func (s *Service) Mount(mux *http.ServeMux) {
-	mux.HandleFunc("GET /auth/login", s.login)
-	mux.HandleFunc("GET /auth/callback", s.callback)
+	if s.devMode {
+		mux.HandleFunc("POST /auth/dev-login", s.devLogin)
+	} else {
+		mux.HandleFunc("GET /auth/login", s.login)
+		mux.HandleFunc("GET /auth/callback", s.callback)
+	}
 	mux.HandleFunc("GET /auth/session", s.session)
 	mux.HandleFunc("POST /auth/logout", s.logout)
 }
@@ -149,7 +189,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	value := base64.RawURLEncoding.EncodeToString(s.box.Seal(nil, nil, data, attemptPurpose))
-	http.SetCookie(w, cookie(attemptCookie, value, s.basePath+"auth/", loginLifetime))
+	http.SetCookie(w, s.cookie(attemptCookie, value, s.basePath+"auth/", loginLifetime))
 	target := s.oauth.AuthCodeURL(attempt.State, oidc.Nonce(attempt.Nonce), oauth2.S256ChallengeOption(attempt.Verifier))
 	http.Redirect(w, r, target, http.StatusFound)
 }
@@ -158,7 +198,7 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 func (s *Service) callback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	http.SetCookie(w, cookie(attemptCookie, "", s.basePath+"auth/", -1))
+	http.SetCookie(w, s.cookie(attemptCookie, "", s.basePath+"auth/", -1))
 	attempt, err := s.readAttempt(r)
 	if err != nil || !equal(r.URL.Query().Get("state"), attempt.State) || r.URL.Query().Get("code") == "" {
 		http.Error(w, "登录请求无效或已过期", http.StatusBadRequest)
@@ -191,11 +231,34 @@ func (s *Service) callback(w http.ResponseWriter, r *http.Request) {
 	if claims.Name == "" || len(claims.Name) > 256 || strings.ContainsRune(claims.Name, 0) {
 		claims.Name = idToken.Subject
 	}
-	if err := s.startSession(ctx, w, r, claims.Name); err != nil {
+	if _, err := s.startSession(ctx, w, r, claims.Name); err != nil {
 		s.failure(w, r, err)
 		return
 	}
-	http.Redirect(w, r, s.basePath+"articles/", http.StatusSeeOther)
+	http.Redirect(w, r, s.basePath+"admin/", http.StatusSeeOther)
+}
+
+// devLogin 仅在回环开发模式下签发真实数据库管理员会话，并直接返回身份与 CSRF token，避免登录后再多查一次 /auth/session。
+func (s *Service) devLogin(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Desk-Auth-Mode", s.authMode())
+	if !s.devMode {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Header.Get("Origin") != s.origin {
+		s.failure(w, r, ErrPermission)
+		return
+	}
+	principal, err := s.startSession(r.Context(), w, r, "本地站主")
+	if err != nil {
+		s.failure(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(principal); err != nil {
+		s.logger.Warn("写入开发登录会话响应失败", "error", err)
+	}
 }
 
 // readAttempt 读取加密登录上下文并验证其独立的过期时间。
@@ -223,8 +286,10 @@ func (s *Service) readAttempt(r *http.Request) (loginAttempt, error) {
 }
 
 // startSession 轮换当前浏览器的会话，只把新令牌的摘要写入数据库。
-func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, r *http.Request, name string) error {
+func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, r *http.Request, name string) (Principal, error) {
 	token := secret()
+	csrf := secret()
+	expiresAt := time.Now().Add(sessionLifetime)
 	digest := sha256.Sum256([]byte(token))
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `delete from admin_sessions where expires_at <= now()`); err != nil {
@@ -236,23 +301,32 @@ func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, r *ht
 		_, err := tx.Exec(ctx, `
 			insert into admin_sessions (token_sha256, actor_id, display_name, csrf_token, expires_at)
 			values ($1, $2, $3, $4, $5)
-		`, digest[:], s.actor(), name, secret(), time.Now().Add(sessionLifetime))
+		`, digest[:], s.actor(), name, csrf, expiresAt)
 		return err
 	})
-	if err == nil {
-		http.SetCookie(w, cookie(sessionCookie, token, s.basePath, sessionLifetime))
+	if err != nil {
+		return Principal{}, err
 	}
-	return err
+	http.SetCookie(w, s.cookie(sessionCookie, token, s.basePath, sessionLifetime))
+	return Principal{
+		Actor:       s.actor(),
+		DisplayName: name,
+		CSRF:        csrf,
+		AuthMode:    s.authMode(),
+		ExpiresAt:   expiresAt,
+	}, nil
 }
 
-// session 供同源管理台读取显示身份和绑定到会话的 CSRF token。
+// session 供同源管理台读取显示身份、认证模式和绑定到会话的 CSRF token。
 func (s *Service) session(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Desk-Auth-Mode", s.authMode())
 	principal, err := s.Authorize(r.Context(), r.Header, false)
 	if err != nil {
 		s.failure(w, r, err)
 		return
 	}
+	principal.AuthMode = s.authMode()
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(principal); err != nil {
 		s.logger.Warn("写入会话响应失败", "error", err)
@@ -270,7 +344,7 @@ func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 		s.failure(w, r, err)
 		return
 	}
-	http.SetCookie(w, cookie(sessionCookie, "", s.basePath, -1))
+	http.SetCookie(w, s.cookie(sessionCookie, "", s.basePath, -1))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -313,14 +387,22 @@ func (s *Service) actor() string {
 	return s.issuer + "|" + s.subject
 }
 
-// cookie 生成仅在站点对应路径通过 HTTPS 发送的会话 Cookie。
-func cookie(name, value, path string, age time.Duration) *http.Cookie {
+// authMode 返回当前激活的认证模式标识，便于前端一次请求识别登录入口。
+func (s *Service) authMode() string {
+	if s.devMode {
+		return "dev"
+	}
+	return "oidc"
+}
+
+// cookie 生成仅在站点对应路径发送的会话 Cookie；生产 OIDC 恒定要求 Secure=true。
+func (s *Service) cookie(name, value, path string, age time.Duration) *http.Cookie {
 	maxAge := int(age / time.Second)
 	if age < 0 {
 		maxAge = -1
 	}
 	return &http.Cookie{Name: name, Value: value, Path: path, MaxAge: maxAge,
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode}
+		HttpOnly: true, Secure: s.secureCookie, SameSite: http.SameSiteLaxMode}
 }
 
 // secret 生成适合 URL 和 Cookie 的 256 位随机值。

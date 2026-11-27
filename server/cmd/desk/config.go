@@ -21,6 +21,7 @@ type config struct {
 	Listen        string
 	MetricsListen string
 	Auth          auth.Config
+	DevAdminAuth  bool
 	Shell         *web.Shell
 }
 
@@ -41,13 +42,19 @@ func loadConfig() (config, error) {
 		SiteURL: site, Key: key, Issuer: os.Getenv("OIDC_ISSUER"), Subject: os.Getenv("OIDC_SUBJECT"),
 		ClientID: os.Getenv("OIDC_CLIENT_ID"), ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
 	}
+	devAuth := os.Getenv("DEV_ADMIN_AUTH") == "1" || strings.EqualFold(os.Getenv("DEV_ADMIN_AUTH"), "true")
 	if oidc.Issuer != "" || oidc.Subject != "" || oidc.ClientID != "" || oidc.ClientSecret != "" {
+		if devAuth {
+			return config{}, errors.New("DEV_ADMIN_AUTH 与 OIDC 配置互斥，不能同时启用")
+		}
 		issuer, err := url.Parse(oidc.Issuer)
 		if err != nil || issuer.Scheme != "https" || issuer.Hostname() == "" || issuer.User != nil ||
 			issuer.RawQuery != "" || issuer.ForceQuery || issuer.Fragment != "" ||
 			oidc.Subject == "" || oidc.ClientID == "" || site.Scheme != "https" {
 			return config{}, errors.New("启用 OIDC 需要 HTTPS 的 SITE_URL、OIDC_ISSUER，及 OIDC_SUBJECT、OIDC_CLIENT_ID")
 		}
+	} else if devAuth && !auth.IsLoopbackHost(site.Hostname()) {
+		return config{}, errors.New("DEV_ADMIN_AUTH 仅允许用于 localhost / 127.0.0.1 / ::1 的本地开发 SITE_URL")
 	}
 	var shell *web.Shell
 	if shellPath := os.Getenv("DESK_SHELL_HTML"); shellPath != "" {
@@ -64,6 +71,7 @@ func loadConfig() (config, error) {
 		Listen:        setting("LISTEN_ADDR", "127.0.0.1:8081"),
 		MetricsListen: os.Getenv("METRICS_LISTEN_ADDR"),
 		Auth:          oidc,
+		DevAdminAuth:  devAuth,
 		Shell:         shell,
 	}, nil
 }
