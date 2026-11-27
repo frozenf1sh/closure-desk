@@ -14,7 +14,7 @@ export function connectNavigation({ base, capture, display }) {
     entry = event.state?.desktopEntry ?? newEntry();
     if (!event.state?.desktopEntry) history.replaceState({ ...history.state, desktopEntry: entry }, "");
 
-    const route = readRoute(location.pathname, base.pathname) ?? { workspace: "home" };
+    const route = readRoute(location.pathname, base.pathname) ?? { space: "desk" };
     const snapshot = views.get(entry);
     display(route, { snapshot, fragment: location.hash, revealArticle: !snapshot && Boolean(route.slug) });
   });

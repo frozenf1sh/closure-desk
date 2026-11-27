@@ -1,7 +1,7 @@
 import { escapeHtml } from "../blog/markup.js";
 import { readSetting, writeSetting } from "../shared/settings.js";
 import { icon } from "../shared/icons.js";
-import { artworkCaption, artworkPosition, photos, PLATFORM_LABEL } from "./photos.js";
+import { artworkCaption, artworkPosition, PLATFORM_LABEL } from "./photo-meta.js";
 
 // 每一层相片的物理偏移与倾角；复用同一批 DOM 节点，切牌时平滑插值零跳变。
 const stackSlots = [
@@ -11,47 +11,28 @@ const stackSlots = [
   { x: 7, y: 16, r: 1.5, s: 0.948 },
 ];
 
-/** 挂载零跳变宽幅方舟相片叠：支持画师署名/来源预留，单击顺倾角自然消融，点页码打开灯箱。 */
-export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
-  const savedId = readSetting("top-photo", photos[0].id);
-  const startIdx = Math.max(0, photos.findIndex((p) => p.id === savedId));
-  let order = [...photos.slice(startIdx), ...photos.slice(0, startIdx)];
+/**
+ * 挂载零跳变宽幅方舟相片叠：
+ * - 支持异步注入后端图库列表（GalleryService.ListArtworks）；
+ * - 空图库或加载失败时安全展示空态，避免 photos[0] 越界；
+ * - 单击或拖拽顺倾角自然消融，点页码打开大图灯箱。
+ */
+export function mountPhotoStack(root, lightbox, { photos: initialPhotos = [], onTopChange } = {}) {
+  let photos = Array.isArray(initialPhotos) ? [...initialPhotos] : [];
+  let order = [];
   let lightboxIndex = 0;
   let flySeq = 0;
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const flyingIds = new Set();
   const activeAnims = new Map();
+  const cardById = new Map();
 
   root.innerHTML = `<div class="photo-deck" aria-label="方舟相片叠，单击或左右拖动翻看"></div>`;
   const deck = root.querySelector(".photo-deck");
 
-  const cardById = new Map();
-  const totalStr = String(photos.length).padStart(2, "0");
-
-  for (const [origIdx, photo] of photos.entries()) {
-    const numStr = String(origIdx + 1).padStart(2, "0");
-    const captionText = escapeHtml(artworkCaption(photo));
-    const creditNode = photo.artistName && photo.artistUrl
-      ? `<a class="photo-credit-link" href="${escapeHtml(photo.artistUrl)}" target="_blank" rel="noopener noreferrer">${captionText} ↗</a>`
-      : `<span class="photo-credit-text">${captionText}</span>`;
-
-    const figure = document.createElement("figure");
-    figure.className = "photo-card";
-    figure.dataset.id = photo.id;
-    figure.innerHTML = `<div class="photo-frame">
-        <img src="${photo.url}" alt="${escapeHtml(photo.title || captionText)}" draggable="false" style="object-position:${artworkPosition(photo)}">
-      </div>
-      <figcaption class="photo-caption">
-        ${creditNode}
-        <button class="photo-index-btn" type="button" data-inspect-id="${photo.id}" title="点击放大查看全部藏图与画师信息">${numStr} / ${totalStr} ↗</button>
-      </figcaption>`;
-    deck.append(figure);
-    cardById.set(photo.id, figure);
-    bindCardInteraction(figure, photo.id);
-  }
-
   function applyCardSlot(el, index, { instant = false } = {}) {
+    if (!el) return;
     if (instant) el.style.transition = "none";
     if (index >= 0 && index < stackSlots.length) {
       const slot = stackSlots[index];
@@ -99,12 +80,13 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
   }
 
   function notifyTop() {
-    const top = order[0];
-    writeSetting("top-photo", top.id);
+    const top = order[0] ?? null;
+    if (top) writeSetting("top-photo", top.id);
     onTopChange?.(top);
   }
 
   function flip(direction = 1, dragState = null) {
+    if (order.length <= 1) return order[0] ?? null;
     const outgoing = order[0];
     const outgoingEl = cardById.get(outgoing.id);
     if (!outgoingEl) return order[0];
@@ -195,7 +177,7 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
     let moved = false;
 
     card.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || order[0].id !== photoId) return;
+      if (event.button !== 0 || order[0]?.id !== photoId) return;
       if (event.target.closest("button, a")) return;
       pointerId = event.pointerId;
       startX = event.clientX;
@@ -245,6 +227,52 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
     card.addEventListener("pointercancel", (e) => release(e, true));
   }
 
+  /** 根据最新作品列表重建牌叠 DOM，空集合时呈现明确空态提示。 */
+  function setPhotos(nextPhotos, emptyText = "暂无展示作品") {
+    for (const anim of activeAnims.values()) anim.cancel();
+    activeAnims.clear();
+    flyingIds.clear();
+    cardById.clear();
+
+    photos = Array.isArray(nextPhotos) ? [...nextPhotos] : [];
+    if (!photos.length) {
+      order = [];
+      deck.innerHTML = `<div class="desk-empty-card">${escapeHtml(emptyText)}</div>`;
+      return;
+    }
+
+    const savedId = readSetting("top-photo", photos[0].id);
+    const startIdx = Math.max(0, photos.findIndex((p) => p.id === savedId));
+    order = [...photos.slice(startIdx), ...photos.slice(0, startIdx)];
+    deck.replaceChildren();
+
+    const totalStr = String(photos.length).padStart(2, "0");
+    for (const [origIdx, photo] of photos.entries()) {
+      const numStr = String(origIdx + 1).padStart(2, "0");
+      const captionText = escapeHtml(artworkCaption(photo));
+      const creditNode = photo.artistName && photo.artistUrl
+        ? `<a class="photo-credit-link" href="${escapeHtml(photo.artistUrl)}" target="_blank" rel="noopener noreferrer">${captionText} ↗</a>`
+        : `<span class="photo-credit-text">${captionText}</span>`;
+
+      const figure = document.createElement("figure");
+      figure.className = "photo-card";
+      figure.dataset.id = photo.id;
+      figure.innerHTML = `<div class="photo-frame">
+          <img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.title || captionText)}" draggable="false" style="object-position:${artworkPosition(photo)}">
+        </div>
+        <figcaption class="photo-caption">
+          ${creditNode}
+          <button class="photo-index-btn" type="button" data-inspect-id="${escapeHtml(photo.id)}" title="点击放大查看全部藏图与画师信息">${numStr} / ${totalStr} ↗</button>
+        </figcaption>`;
+      deck.append(figure);
+      cardById.set(photo.id, figure);
+      bindCardInteraction(figure, photo.id);
+    }
+
+    applySlots({ instant: true });
+    notifyTop();
+  }
+
   deck.addEventListener("click", (event) => {
     const inspectBtn = event.target.closest("[data-inspect-id]");
     if (!inspectBtn) return;
@@ -252,10 +280,11 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
     openLightbox(inspectBtn.dataset.inspectId);
   });
 
-  // 大图灯箱：展示作品名、预留的画师署名/主页、原图出处链接与角色标签
+  // 大图灯箱：展示作品名、画师署名/主页、原图出处链接与角色标签
   function renderLightbox() {
-    const current = photos[lightboxIndex];
-    const isTop = order[0].id === current.id;
+    if (!photos.length) return;
+    const current = photos[lightboxIndex] ?? photos[0];
+    const isTop = order[0]?.id === current.id;
     const platformLabel = PLATFORM_LABEL[current.sourcePlatform] || "图片来源";
     const creditParts = [];
     if (current.artistName) {
@@ -277,24 +306,25 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
           ${creditParts.length ? `<div class="lightbox-credits">${creditParts.join("")}</div>` : ""}
         </div>
         <div class="lightbox-actions">
-          <button class="lb-btn${isTop ? " is-active" : ""}" type="button" data-pin="${current.id}">${isTop ? "已置于最上层" : "放到相片叠最上面"}</button>
+          <button class="lb-btn${isTop ? " is-active" : ""}" type="button" data-pin="${escapeHtml(current.id)}">${isTop ? "已置于最上层" : "放到相片叠最上面"}</button>
           <button class="lb-icon-btn" type="button" data-lb-close aria-label="关闭">${icon("close")}</button>
         </div>
       </div>
       <div class="lightbox-stage">
         <button class="lb-nav is-prev" type="button" data-lb-step="-1" aria-label="上一张">${icon("chevron-left")}</button>
-        <img class="lightbox-img" src="${current.url}" alt="${escapeHtml(current.title || artworkCaption(current))}">
+        <img class="lightbox-img" src="${escapeHtml(current.url)}" alt="${escapeHtml(current.title || artworkCaption(current))}">
         <button class="lb-nav is-next" type="button" data-lb-step="1" aria-label="下一张">${icon("chevron-right")}</button>
       </div>
       <div class="lightbox-strip">${photos.map((p, idx) => `
         <button class="lb-thumb${idx === lightboxIndex ? " is-current" : ""}" type="button" data-lb-pick="${idx}" title="${escapeHtml(artworkCaption(p))}">
-          <img src="${p.url}" alt="${escapeHtml(p.title || artworkCaption(p))}" style="object-position:${artworkPosition(p)}">
+          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(p.title || artworkCaption(p))}" style="object-position:${artworkPosition(p)}">
         </button>`).join("")}
       </div>
     </div>`;
   }
 
   function openLightbox(id) {
+    if (!photos.length) return;
     lightboxIndex = Math.max(0, photos.findIndex((p) => p.id === id));
     renderLightbox();
     if (!lightbox.open) lightbox.showModal();
@@ -303,7 +333,7 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
   lightbox.addEventListener("click", (event) => {
     if (event.target === lightbox) { lightbox.close(); return; }
     const btn = event.target.closest("button");
-    if (!btn) return;
+    if (!btn || !photos.length) return;
     if (btn.hasAttribute("data-lb-close")) lightbox.close();
     else if (btn.dataset.lbStep) {
       lightboxIndex = (lightboxIndex + Number(btn.dataset.lbStep) + photos.length) % photos.length;
@@ -318,6 +348,7 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
   });
 
   lightbox.addEventListener("keydown", (event) => {
+    if (!photos.length) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       lightboxIndex = (lightboxIndex - 1 + photos.length) % photos.length;
@@ -329,12 +360,12 @@ export function mountPhotoStack(root, lightbox, { onTopChange } = {}) {
     }
   });
 
-  applySlots({ instant: true });
-  notifyTop();
+  setPhotos(photos, "正在加载作品…");
 
   return {
+    setPhotos,
     flip: (dir = 1) => flip(dir),
-    openLightbox: () => openLightbox(order[0].id),
-    get current() { return order[0]; },
+    openLightbox: () => { if (order[0]) openLightbox(order[0].id); },
+    get current() { return order[0] ?? null; },
   };
 }

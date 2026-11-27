@@ -1,6 +1,7 @@
 import { escapeHtml } from "../blog/markup.js";
 import { mountDeskCanvas } from "../desk/desk-bg.js";
-import { PROJECT_STATUS, projects, timeline } from "./data.js";
+import { isAbortError } from "../api/client.ts";
+import { PROJECT_STATUS } from "./data.js";
 
 /**
  * 未配置实景 coverUrl 时，生成与首页清透纸感书桌一致的 16:10 定制橱窗封面画。
@@ -140,16 +141,20 @@ function buildCoverPoster(proj) {
 }
 
 /**
- * 挂载「可露希尔采购部 · CLOSURE SHOP」横向商品橱窗 + 独立「个人履历时间线（左新右旧）」：
- * - 点击商品卡直接在货架原地横向展开详情抽屉、平滑推开相邻卡片（再点或点他卡收回，无弹窗）；
- * - 每张商品卡底部统一为单枚可露希尔采购按钮样式的「前往 GitHub」按钮；
- * - 固定货架高度杜绝筛选跳变，底部串联左新右旧的教育/实习/研发履历时间线。
+ * 挂载「可露希尔采购部 · CLOSURE SHOP」横向商品橱窗 + 独立「个人履历时间线」：
+ * - 按路由进入时才向 PortfolioService 发起加载，状态筛选直接按服务端投影更新；
+ * - 仓库兜底链接动态跟随 Profile.githubUrl，关联笔记直接读取后端公开文章投影。
  */
-export function mountProjectsSpace(root, { posts, postHref }) {
-  if (!root) return;
-  const postBySlug = new Map((posts ?? []).map((p) => [p.slug, p]));
+export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline, getFallbackRepoUrl }) {
+  if (!root) return { ensureLoaded: async () => {} };
   let activeStatus = "";
   let expandedId = "";
+  let currentProjects = [];
+  let allCount = 0;
+  let timelineEntries = [];
+  let loadedOnce = false;
+  let loadController = null;
+  let loadSeq = 0;
 
   root.innerHTML = `<div class="projects-surface" id="projects-surface">
       <canvas class="desk-canvas projects-canvas" id="projects-canvas" aria-hidden="true"></canvas>
@@ -165,12 +170,12 @@ export function mountProjectsSpace(root, { posts, postHref }) {
           <div class="shop-title-group">
             <span class="shop-promo-badge">★ SHOP</span>
             <h1 class="shop-heading">可露希尔采购部</h1>
-            <span class="shop-count-pill" id="shop-count-pill">ZOOT // ${String(projects.length).padStart(2, "0")}</span>
+            <span class="shop-count-pill" id="shop-count-pill">ZOOT // 00</span>
           </div>
 
           <div class="shop-controls">
             <div class="projects-filters" id="projects-filters" role="group" aria-label="按项目状态筛选">
-              <button class="tag-chip is-active" type="button" data-status="">全部 ${projects.length}</button>
+              <button class="tag-chip is-active" type="button" data-status="">全部</button>
               <button class="tag-chip" type="button" data-status="active">运行中</button>
               <button class="tag-chip" type="button" data-status="wip">开发中</button>
               <button class="tag-chip" type="button" data-status="archived">归档</button>
@@ -190,25 +195,11 @@ export function mountProjectsSpace(root, { posts, postHref }) {
           <div class="tl-head">
             <span class="tl-badge">LOG</span>
             <h2>个人履历</h2>
-            <span class="tl-range">2026 ← 2022</span>
+            <span class="tl-range" id="tl-range">TIMELINE</span>
           </div>
           <div class="tl-rail">
             <span class="tl-wire" aria-hidden="true"></span>
-            <ol class="tl-list" id="tl-list">
-              ${timeline.map((item) => `
-                <li class="tl-node is-${escapeHtml(item.tone || "indigo")}">
-                  <span class="tl-beacon" aria-hidden="true"><i></i></span>
-                  <div class="tl-card">
-                    <div class="tl-top">
-                      <time>${escapeHtml(item.period)}</time>
-                      <span class="tl-tag">${escapeHtml(item.tag)}</span>
-                    </div>
-                    <strong>${escapeHtml(item.title)}</strong>
-                    <span class="tl-org">${escapeHtml(item.org)}</span>
-                    <span class="tl-summary">${escapeHtml(item.summary)}</span>
-                  </div>
-                </li>`).join("")}
-            </ol>
+            <ol class="tl-list" id="tl-list"></ol>
           </div>
         </section>
       </div>
@@ -218,19 +209,43 @@ export function mountProjectsSpace(root, { posts, postHref }) {
   const canvas = root.querySelector("#projects-canvas");
   const countPillEl = root.querySelector("#shop-count-pill");
   const filtersEl = root.querySelector("#projects-filters");
+  const allChip = filtersEl.querySelector('[data-status=""]');
   const trackEl = root.querySelector("#projects-grid");
+  const tlListEl = root.querySelector("#tl-list");
+  const tlRangeEl = root.querySelector("#tl-range");
 
   mountDeskCanvas(canvas, surface, { count: 48, speed: 0.9 });
-
-  function filteredProjects() {
-    return activeStatus ? projects.filter((p) => p.status === activeStatus) : projects;
-  }
 
   function renderVisual(proj) {
     if (proj.coverUrl) {
       return `<img class="shop-cover-img" src="${escapeHtml(proj.coverUrl)}" alt="${escapeHtml(proj.name)}" loading="lazy">`;
     }
     return buildCoverPoster(proj);
+  }
+
+  function renderTimeline() {
+    if (!timelineEntries.length) {
+      tlListEl.innerHTML = `<li class="desk-empty-card">暂无履历记录</li>`;
+      if (tlRangeEl) tlRangeEl.textContent = "TIMELINE";
+      return;
+    }
+    if (tlRangeEl) {
+      const years = timelineEntries.flatMap((e) => (e.period || "").match(/\d{4}/g) ?? []);
+      tlRangeEl.textContent = years.length >= 2 ? `${years[0]} ← ${years[years.length - 1]}` : (timelineEntries[0].period || "TIMELINE");
+    }
+    tlListEl.innerHTML = timelineEntries.map((item) => `
+      <li class="tl-node is-${escapeHtml(item.tone || "indigo")}">
+        <span class="tl-beacon" aria-hidden="true"><i></i></span>
+        <div class="tl-card">
+          <div class="tl-top">
+            <time>${escapeHtml(item.period)}</time>
+            <span class="tl-tag">${escapeHtml(item.tag)}</span>
+          </div>
+          <strong>${escapeHtml(item.title)}</strong>
+          <span class="tl-org">${escapeHtml(item.org)}</span>
+          <span class="tl-summary">${escapeHtml(item.summary)}</span>
+        </div>
+      </li>`).join("");
   }
 
   function setExpanded(nextId) {
@@ -247,7 +262,6 @@ export function mountProjectsSpace(root, { posts, postHref }) {
       if (isOpen) expandedCard = card;
     }
 
-    // 展开时平滑把完整展开后的卡片居中移入视野，避免右侧被裁切
     if (expandedCard) {
       window.setTimeout(() => {
         if (!expandedCard.classList.contains("is-expanded")) return;
@@ -259,17 +273,18 @@ export function mountProjectsSpace(root, { posts, postHref }) {
     }
   }
 
-  function render({ animate = false } = {}) {
-    const items = filteredProjects();
+  function renderProjects({ animate = false } = {}) {
     expandedId = "";
-    if (countPillEl) countPillEl.textContent = `ZOOT // ${String(items.length).padStart(2, "0")}`;
+    if (countPillEl) countPillEl.textContent = `ZOOT // ${String(currentProjects.length).padStart(2, "0")}`;
+    if (allChip && allCount > 0) allChip.textContent = `全部 ${allCount}`;
+    const fallbackRepo = getFallbackRepoUrl?.() || "";
 
-    trackEl.innerHTML = items.map((proj, idx) => {
+    trackEl.innerHTML = currentProjects.map((proj, idx) => {
       const st = PROJECT_STATUS[proj.status] ?? PROJECT_STATUS.active;
-      const related = proj.relatedPostSlug ? postBySlug.get(proj.relatedPostSlug) : null;
-      const repoHref = proj.repoUrl || "https://github.com/frozenf1sh";
+      const related = proj.relatedPost;
+      const repoHref = proj.repoUrl || fallbackRepo;
 
-      return `<article class="project-card shop-card is-${escapeHtml(proj.status)}${animate ? " is-entering" : ""}" style="--card-i:${idx}" role="listitem" data-project-id="${escapeHtml(proj.id)}" data-status="${escapeHtml(proj.status)}" aria-expanded="false" tabindex="0">
+      return `<article class="project-card shop-card is-${escapeHtml(proj.status)}${animate ? " is-entering" : ""}" style="--card-i:${idx}" role="listitem" data-project-id="${escapeHtml(proj.slug)}" data-status="${escapeHtml(proj.status)}" aria-expanded="false" tabindex="0">
         <div class="notes-top-rail" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="shop-card-split">
           <div class="shop-card-main">
@@ -278,7 +293,7 @@ export function mountProjectsSpace(root, { posts, postHref }) {
               <div class="shop-cover-badges">
                 ${proj.badge ? `<span class="shop-sticker">${escapeHtml(proj.badge)}</span>` : ""}
                 <span class="shop-status-pill is-${escapeHtml(proj.status)}"><i></i>${escapeHtml(st.label)}</span>
-                <span class="shop-year-glass">${escapeHtml(proj.year)}</span>
+                ${proj.year ? `<span class="shop-year-glass">${escapeHtml(proj.year)}</span>` : ""}
               </div>
               <span class="shop-expand-hint" aria-hidden="true">展开 ▸</span>
             </div>
@@ -292,7 +307,7 @@ export function mountProjectsSpace(root, { posts, postHref }) {
               <ul class="prj-tags">${proj.techStack.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
             </div>
 
-            <footer class="shop-card-foot">
+            ${repoHref ? `<footer class="shop-card-foot">
               <a class="shop-buy-btn" href="${escapeHtml(repoHref)}" target="_blank" rel="noopener noreferrer">
                 <span class="shop-buy-label">
                   <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
@@ -300,7 +315,7 @@ export function mountProjectsSpace(root, { posts, postHref }) {
                 </span>
                 <span class="shop-buy-tag">OPEN ↗</span>
               </a>
-            </footer>
+            </footer>` : ""}
           </div>
 
           <div class="shop-card-detail" aria-hidden="true">
@@ -328,6 +343,39 @@ export function mountProjectsSpace(root, { posts, postHref }) {
     trackEl.scrollTo({ left: 0, behavior: "auto" });
   }
 
+  /** 按当前状态向服务端拉取项目列表，并取消上一次未完成的筛选请求。 */
+  async function refreshProjects({ animate = false } = {}) {
+    loadController?.abort();
+    const controller = new AbortController();
+    loadController = controller;
+    const reqId = ++loadSeq;
+
+    const items = await loadProjects(activeStatus, controller.signal);
+    if (reqId !== loadSeq) return;
+    currentProjects = items;
+    if (!activeStatus) allCount = items.length;
+    renderProjects({ animate });
+  }
+
+  /** 首次进入项目空间时并行加载项目列表与履历；已加载后更新兜底链接并复用。 */
+  async function ensureLoaded() {
+    if (loadedOnce) {
+      renderProjects({ animate: false });
+      return;
+    }
+    const controller = new AbortController();
+    const [projRes, tlRes] = await Promise.all([
+      loadProjects(activeStatus, controller.signal),
+      loadTimeline(controller.signal),
+    ]);
+    currentProjects = projRes;
+    if (!activeStatus) allCount = projRes.length;
+    timelineEntries = tlRes;
+    loadedOnce = true;
+    renderProjects({ animate: false });
+    renderTimeline();
+  }
+
   function stepShelf(dir) {
     const first = trackEl.querySelector(".shop-card:not(.is-expanded)") ?? trackEl.querySelector(".shop-card");
     const step = (first?.getBoundingClientRect().width ?? 340) + 22;
@@ -341,7 +389,9 @@ export function mountProjectsSpace(root, { posts, postHref }) {
     for (const chip of filtersEl.querySelectorAll("[data-status]")) {
       chip.classList.toggle("is-active", chip.dataset.status === activeStatus);
     }
-    render({ animate: true });
+    refreshProjects({ animate: true }).catch((err) => {
+      if (!isAbortError(err)) trackEl.innerHTML = '<p class="projects-empty">项目加载失败，请稍后重试</p>';
+    });
   });
 
   root.querySelectorAll("[data-shop-step]").forEach((btn) => {
@@ -423,5 +473,10 @@ export function mountProjectsSpace(root, { posts, postHref }) {
     }
   });
 
-  render();
+  return {
+    ensureLoaded,
+    refreshFallbackLinks() {
+      if (loadedOnce) renderProjects({ animate: false });
+    },
+  };
 }

@@ -1,71 +1,60 @@
 import { escapeHtml } from "../blog/markup.js";
 
-/**
- * 生成确定性 18 周 GitHub 贡献热力图快照（对齐后端 integrations.github_activity 契约）。
- * 接入 Go 后端的 GitHub GraphQL 定时缓存后，直接传入后端返回的数据即可无缝替换。
- */
-export function buildGithubSnapshot({ username = "frozenf1sh", profileUrl = "https://github.com/frozenf1sh", weeksCount = 18 } = {}) {
+/** 生成 24 周空白贡献网格，用于在首次同步尚未完成时稳定占位。 */
+function buildEmptyWeeks(weeksCount = 24) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const totalDays = weeksCount * 7;
   const start = new Date(today);
   start.setDate(today.getDate() - (totalDays - 1));
-
   const weeks = [];
-  let totalContributions = 0;
-  let streak = 0;
-  let countingStreak = true;
-
-  const allDays = [];
-  for (let i = 0; i < totalDays; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    // 确定性伪随机节奏：工作日偏活跃、近两周项目冲刺较密，无闪烁抖动。
-    const seed = Math.sin((i + 13) * 12.9898 + d.getDay() * 78.233) * 43758.5453;
-    const rand = seed - Math.floor(seed);
-    const isRecent = i > totalDays - 16;
-    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-    let count = 0;
-    if (isRecent && rand > 0.22) count = Math.ceil(rand * 9);
-    else if (!isWeekend && rand > 0.34) count = Math.ceil(rand * 7);
-    else if (rand > 0.58) count = Math.ceil(rand * 4);
-
-    const level = count === 0 ? 0 : count <= 2 ? 1 : count <= 4 ? 2 : count <= 6 ? 3 : 4;
-    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    totalContributions += count;
-    allDays.push({ date: dateStr, count, level });
-  }
-
-  for (let i = allDays.length - 1; i >= 0; i--) {
-    if (allDays[i].count > 0 && countingStreak) streak += 1;
-    else if (i < allDays.length - 1) countingStreak = false;
-  }
-
   for (let w = 0; w < weeksCount; w++) {
-    weeks.push({ days: allDays.slice(w * 7, (w + 1) * 7) });
+    const days = [];
+    for (let d = 0; d < 7; d++) {
+      const cur = new Date(start);
+      cur.setDate(start.getDate() + w * 7 + d);
+      const dateStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, "0")}-${String(cur.getDate()).padStart(2, "0")}`;
+      days.push({ date: dateStr, count: 0, level: 0 });
+    }
+    weeks.push({ days });
   }
-
-  return { username, profileUrl, weeksCount, totalContributions, streakDays: streak, weeks };
+  return weeks;
 }
 
-/** 挂载可露希尔主题 GitHub 提交热力图卡（替换原重复功能的 CLOSURE // PASS）。 */
-export function mountGithubCard(root, data) {
-  if (!root || !data) return;
-  const defaultMeta = `近 ${data.weeksCount} 周 · ${data.totalContributions} commits`;
+/**
+ * 挂载可露希尔主题 GitHub 贡献热力图卡：
+ * - 数据来自后端 ActivityService.GetGithubActivity 快照；
+ * - 统一采用「贡献」单位（含提交、PR、议题等活动）；
+ * - 首次无快照时展示空态占位，旧快照标明缓存状态。
+ */
+export function mountGithubCard(root, data, fallback = {}) {
+  if (!root) return;
+  const hasSnapshot = Boolean(data && Array.isArray(data.weeks) && data.weeks.length > 0);
+  const username = data?.username || fallback.github || "github";
+  const profileUrl = data?.profileUrl || fallback.githubUrl || (username ? `https://github.com/${username}` : "#");
+  const weeksCount = hasSnapshot ? data.weeksCount : 24;
+  const total = hasSnapshot ? data.totalContributions : 0;
+  const streak = hasSnapshot ? (data.streakDays ?? 0) : 0;
+  const weeks = hasSnapshot ? data.weeks : buildEmptyWeeks(weeksCount);
 
-  const gridHtml = data.weeks.map((week) => `<div class="gh-col">${week.days.map((day) => `
+  const defaultMeta = hasSnapshot
+    ? `近 ${weeksCount} 周 · ${total} 贡献${streak > 0 ? ` · 连续 ${streak} 天` : ""}`
+    : (fallback.statusText || "暂未同步 GitHub 贡献快照");
+
+  const gridHtml = weeks.map((week) => `<div class="gh-col">${week.days.map((day) => `
     <span class="gh-cell" data-level="${day.level}" data-date="${day.date}" data-count="${day.count}" tabindex="0"
-      aria-label="${day.date} ${day.count} 次提交"></span>`).join("")}</div>`).join("");
+      aria-label="${day.date} ${day.count} 次贡献"></span>`).join("")}</div>`).join("");
 
   root.innerHTML = `<div class="gh-head">
-      <a class="gh-user" href="${escapeHtml(data.profileUrl)}" target="_blank" rel="noopener noreferrer">
+      <a class="gh-user" href="${escapeHtml(profileUrl)}" target="_blank" rel="noopener noreferrer">
         <span class="gh-dot" aria-hidden="true"></span>
-        <span>GITHUB // @${escapeHtml(data.username)}</span>
+        <span>GITHUB // @${escapeHtml(username)}</span>
+        ${data?.stale ? `<span class="gh-stale-pill" title="最近一次同步失败或已超期，当前展示上次成功快照">缓存</span>` : ""}
         <span class="gh-ext">↗</span>
       </a>
-      <span class="gh-total">${data.totalContributions}</span>
+      <span class="gh-total">${hasSnapshot ? total : "—"}</span>
     </div>
-    <div class="gh-grid" id="gh-grid" style="--gh-weeks:${data.weeksCount}" role="img" aria-label="GitHub 近 ${data.weeksCount} 周提交热力图，共 ${data.totalContributions} 次提交">
+    <div class="gh-grid" id="gh-grid" style="--gh-weeks:${weeksCount}" role="img" aria-label="GitHub 近 ${weeksCount} 周贡献热力图，共 ${total} 次贡献">
       ${gridHtml}
     </div>
     <div class="gh-foot">
@@ -80,7 +69,7 @@ export function mountGithubCard(root, data) {
 
   function showCell(cell) {
     if (!cell || !detail) return;
-    detail.textContent = `${cell.dataset.date} · ${cell.dataset.count} commits`;
+    detail.textContent = `${cell.dataset.date} · ${cell.dataset.count} 贡献`;
   }
   function resetDetail() {
     if (detail) detail.textContent = defaultMeta;

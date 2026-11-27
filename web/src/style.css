@@ -3655,6 +3655,67 @@ button.post-tag-pill:hover {
 .shiki, .shiki span { color: var(--shiki-light); }
 :root[data-mode="dark"] .shiki, :root[data-mode="dark"] .shiki span { color: var(--shiki-dark); }
 
+/* 后端 Chroma 双主题高亮 token 配色（浅色 github / 深色 github-dark） */
+.chroma { color: #24292e; }
+.chroma .ch-k, .chroma .ch-kc, .chroma .ch-kd, .chroma .ch-kn, .chroma .ch-kp, .chroma .ch-kr, .chroma .ch-kt { color: #cf222e; }
+.chroma .ch-s, .chroma .ch-sa, .chroma .ch-sb, .chroma .ch-sc, .chroma .ch-dl, .chroma .ch-sd, .chroma .ch-s2, .chroma .ch-se, .chroma .ch-sh, .chroma .ch-si, .chroma .ch-sx, .chroma .ch-sr, .chroma .ch-s1, .chroma .ch-ss { color: #0a3069; }
+.chroma .ch-c, .chroma .ch-ch, .chroma .ch-cm, .chroma .ch-c1, .chroma .ch-cs, .chroma .ch-cp, .chroma .ch-cpf { color: #6e7781; font-style: italic; }
+.chroma .ch-nf, .chroma .ch-fm, .chroma .ch-nc { color: #8250df; }
+.chroma .ch-nb, .chroma .ch-bp, .chroma .ch-na, .chroma .ch-nv, .chroma .ch-vc, .chroma .ch-vg, .chroma .ch-vi { color: #953800; }
+.chroma .ch-m, .chroma .ch-mb, .chroma .ch-mf, .chroma .ch-mh, .chroma .ch-mi, .chroma .ch-il, .chroma .ch-mo, .chroma .ch-no { color: #0550ae; }
+.chroma .ch-nt { color: #116329; }
+.chroma .ch-o, .chroma .ch-ow { color: #0550ae; }
+.chroma .ch-gi { color: #116329; }
+.chroma .ch-gd { color: #82071e; }
+
+:root[data-mode="dark"] .chroma { color: #e6edf3; }
+:root[data-mode="dark"] .chroma .ch-k, :root[data-mode="dark"] .chroma .ch-kc, :root[data-mode="dark"] .chroma .ch-kd, :root[data-mode="dark"] .chroma .ch-kn, :root[data-mode="dark"] .chroma .ch-kp, :root[data-mode="dark"] .chroma .ch-kr, :root[data-mode="dark"] .chroma .ch-kt { color: #ff7b72; }
+:root[data-mode="dark"] .chroma .ch-s, :root[data-mode="dark"] .chroma .ch-sa, :root[data-mode="dark"] .chroma .ch-sb, :root[data-mode="dark"] .chroma .ch-sc, :root[data-mode="dark"] .chroma .ch-dl, :root[data-mode="dark"] .chroma .ch-sd, :root[data-mode="dark"] .chroma .ch-s2, :root[data-mode="dark"] .chroma .ch-se, :root[data-mode="dark"] .chroma .ch-sh, :root[data-mode="dark"] .chroma .ch-si, :root[data-mode="dark"] .chroma .ch-sx, :root[data-mode="dark"] .chroma .ch-sr, :root[data-mode="dark"] .chroma .ch-s1, :root[data-mode="dark"] .chroma .ch-ss { color: #a5d6ff; }
+:root[data-mode="dark"] .chroma .ch-c, :root[data-mode="dark"] .chroma .ch-ch, :root[data-mode="dark"] .chroma .ch-cm, :root[data-mode="dark"] .chroma .ch-c1, :root[data-mode="dark"] .chroma .ch-cs, :root[data-mode="dark"] .chroma .ch-cp, :root[data-mode="dark"] .chroma .ch-cpf { color: #8b949e; font-style: italic; }
+:root[data-mode="dark"] .chroma .ch-nf, :root[data-mode="dark"] .chroma .ch-fm, :root[data-mode="dark"] .chroma .ch-nc { color: #d2a8ff; }
+:root[data-mode="dark"] .chroma .ch-nb, :root[data-mode="dark"] .chroma .ch-bp, :root[data-mode="dark"] .chroma .ch-na, :root[data-mode="dark"] .chroma .ch-nv, :root[data-mode="dark"] .chroma .ch-vc, :root[data-mode="dark"] .chroma .ch-vg, :root[data-mode="dark"] .chroma .ch-vi { color: #ffa657; }
+:root[data-mode="dark"] .chroma .ch-m, :root[data-mode="dark"] .chroma .ch-mb, :root[data-mode="dark"] .chroma .ch-mf, :root[data-mode="dark"] .chroma .ch-mh, :root[data-mode="dark"] .chroma .ch-mi, :root[data-mode="dark"] .chroma .ch-il, :root[data-mode="dark"] .chroma .ch-mo, :root[data-mode="dark"] .chroma .ch-no { color: #79c0ff; }
+:root[data-mode="dark"] .chroma .ch-nt { color: #7ee787; }
+:root[data-mode="dark"] .chroma .ch-o, :root[data-mode="dark"] .chroma .ch-ow { color: #79c0ff; }
+:root[data-mode="dark"] .chroma .ch-gi { color: #aff5b4; }
+:root[data-mode="dark"] .chroma .ch-gd { color: #ffdcd7; }
+
+/* 空集合与加载态兜底样式 */
+.desk-empty-card {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.gh-stale-pill {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(212, 155, 53, 0.16);
+  color: #b47a16;
+  font-size: 10px;
+  font-weight: 600;
+}
+:root[data-mode="dark"] .gh-stale-pill { color: #f0c05a; }
+.archive-load-more {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper-soft);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.archive-load-more:hover { color: var(--accent); border-color: var(--accent); }
+
 .post-callout { margin: 20px 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
 .post-callout-title { margin-bottom: 6px; font-weight: 650; }
 .post-callout-warning { border-left-color: #d49b35; background: rgba(212, 155, 53, 0.10); }

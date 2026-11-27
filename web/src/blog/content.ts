@@ -1,10 +1,6 @@
-import { sortPosts } from "./posts.js";
 import { routePath } from "./routes.js";
-import type { Post } from "./types.ts";
 
-const modules = import.meta.glob<Post>("../../content/posts/*.md", { eager: true, import: "default" });
-export const posts: Post[] = sortPosts(Object.values(modules));
-
+/** 读取页面壳或文档声明的站点公共基址，兼容根路径和子目录部署。 */
 function readSiteBase(): URL {
   const root = typeof document === "undefined"
     ? "./"

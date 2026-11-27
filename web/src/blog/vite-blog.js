@@ -75,6 +75,12 @@ export function blogPages() {
           this.error("缺少可用的 index.html，无法生成博客页面");
         }
         const template = index.source;
+        // 保留未注入静态首屏的原始页面壳，供 Go 后端通过 DESK_SHELL_HTML 动态注入 SSR 首屏与元数据。
+        this.emitFile({
+          type: "asset",
+          fileName: "shell.html",
+          source: template,
+        });
         const posts = await loadPosts();
         index.source = renderPage(template, { space: "desk" }, posts);
 

@@ -1,55 +1,508 @@
 import { expect, test } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  await page.route("**/music-api/**", (r) => r.abort());
-  await page.route("**/music-media/**", (r) => r.abort());
-});
+// 1x1 透明 PNG，用于拦截 /media/* 与封面地址，避免测试期依赖外部网络或 R2 存储。
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2m8AAAAASUVORK5CYII=",
+  "base64",
+);
 
-test("书桌相片叠平滑消融、灯箱、近况便笺、GitHub 热力图与可露希尔三空间菜单", async ({ page }) => {
+/** 解析 Connect-Web GET/POST 请求携带的 JSON 入参。 */
+function parseConnectPayload(request) {
+  const url = new URL(request.url());
+  if (request.method() === "GET") {
+    const raw = url.searchParams.get("message");
+    if (!raw) return {};
+    const text = url.searchParams.get("base64") === "1"
+      ? Buffer.from(raw, "base64url").toString("utf8")
+      : raw;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
+  }
+  try {
+    return request.postDataJSON() ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** 构造 168 天（24 周）GitHub 贡献快照测试夹具。 */
+function buildGithubSnapshot({ login = "frozenf1sh", stale = false } = {}) {
+  const days = [];
+  const start = new Date("2026-01-04T00:00:00Z");
+  let total = 0;
+  for (let i = 0; i < 168; i++) {
+    const d = new Date(start.getTime() + i * 86400_000);
+    const count = i % 3 === 0 ? 4 : i % 2;
+    total += count;
+    days.push({
+      date: d.toISOString().slice(0, 10),
+      count,
+      level: count === 0 ? 0 : count >= 4 ? 3 : 1,
+    });
+  }
+  return {
+    login,
+    profileUrl: `https://github.com/${login}`,
+    totalContributions: total,
+    streakDays: 6,
+    fetchedAt: "2026-06-20T08:00:00Z",
+    stale,
+    days,
+  };
+}
+
+/** 创建可定制的 Connect RPC 测试桩，覆盖首页、阅览室分页、项目筛选、图库、音乐与故障注入。 */
+async function installRpcMock(page, overrides = {}) {
+  const calls = [];
+  const siteUrl = overrides.siteUrl ?? "https://frozenf1sh.top/";
+  const profile = {
+    siteName: "冻鱼的小站",
+    displayName: "冻鱼的小站",
+    username: "felix",
+    about: "后端工程师，喜欢折腾云原生、系统和图形学。",
+    email: "frozenfish233@outlook.com",
+    githubLogin: "frozenf1sh",
+    interests: ["Golang", "Kubernetes", "Graphics"],
+    podRole: "backend",
+    podStatus: "Running",
+    socialLinks: [
+      { key: "github", label: "GitHub", handle: "@frozenf1sh", icon: "github", tone: "github", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
+      { key: "douyin", label: "抖音", handle: "@冻鱼", icon: "douyin", tone: "douyin", linkUrl: "https://www.douyin.com/" },
+      { key: "xhs", label: "小红书", handle: "@冻鱼", icon: "xiaohongshu", tone: "xhs", linkUrl: "https://www.xiaohongshu.com/" },
+      { key: "email", label: "邮箱", handle: "frozenfish233@outlook.com", icon: "mail", tone: "mail", contact: "CONTACT_TARGET_COPY_EMAIL" },
+      { key: "rss", label: "RSS 订阅", handle: "rss.xml", icon: "rss", tone: "rss", contact: "CONTACT_TARGET_COPY_FEED_URL" },
+    ],
+    ...(overrides.profile ?? {}),
+  };
+
+  const posts = overrides.posts ?? [
+    {
+      id: "post-1",
+      slug: "blog-as-desktop",
+      title: "把博客做成一个桌面",
+      date: "2026-04-20",
+      description: "关于纸感书桌、活页阅览室与可露希尔小人的交互记录。",
+      tags: ["设计", "前端"],
+      wordCount: 1620,
+      readingMinutes: 5,
+      archivePosition: 1,
+      html: `<h2 id="why-desk">为什么要做书桌</h2><p>把博客做成桌面可以保持阅读温度。</p>
+        <div class="post-callout post-callout-tip"><div class="post-callout-title">提示</div><p>支持服务端 AST 级提示块清洗。</p></div>
+        <div class="post-code"><div class="post-code-bar"><span>go</span><button type="button" class="post-code-copy" hidden>复制</button></div><pre class="chroma"><code><span class="ch-kd">func</span> main() {}</code></pre></div>`,
+      headings: [{ id: "why-desk", label: "为什么要做书桌", level: 2 }],
+      sourceMarkdown: "---\ntitle: 把博客做成一个桌面\n---\n\n# 为什么要做书桌\n正文原稿来自 GetPostSource。",
+    },
+    {
+      id: "post-2",
+      slug: "browser-terminal",
+      title: "在浏览器里写一个小终端",
+      date: "2026-04-12",
+      description: "无真实 Shell 也能做路径补全、虚拟文件系统与命令联动。",
+      tags: ["终端", "前端"],
+      wordCount: 1380,
+      readingMinutes: 4,
+      archivePosition: 2,
+      html: `<h2 id="virtual-fs">虚拟文件系统</h2><p>所有文件均按需惰性读取。</p>`,
+      headings: [{ id: "virtual-fs", label: "虚拟文件系统", level: 2 }],
+      sourceMarkdown: "---\ntitle: 在浏览器里写一个小终端\n---\n\n虚拟终端原稿。",
+    },
+    {
+      id: "post-3",
+      slug: "markdown-showcase",
+      title: "Markdown 排版与代码高亮样本",
+      date: "2026-03-28",
+      description: "检验 GFM 表格、提示块与 Chroma 双主题令牌高亮。",
+      tags: ["Markdown", "测试"],
+      wordCount: 980,
+      readingMinutes: 3,
+      archivePosition: 3,
+      html: `<h2 id="samples">排版样式</h2><p>包含表格、提示块与代码块。</p>`,
+      headings: [{ id: "samples", label: "排版样式", level: 2 }],
+      sourceMarkdown: "---\ntitle: Markdown 排版与代码高亮样本\n---\n\nMarkdown 样本。",
+    },
+    {
+      id: "post-4",
+      slug: "go-service-notes",
+      title: "Go 单体博客服务记",
+      date: "2026-03-02",
+      description: "Connect RPC、PostgreSQL 双态快照与 R2 媒体转存。",
+      tags: ["Golang"],
+      wordCount: 1120,
+      readingMinutes: 4,
+      archivePosition: 4,
+      html: `<h2 id="arch">服务架构</h2><p>模块化单体加清晰端口。</p>`,
+      headings: [{ id: "arch", label: "服务架构", level: 2 }],
+      sourceMarkdown: "---\ntitle: Go 单体博客服务记\n---\n\nGo 后端笔记。",
+    },
+  ];
+
+  const projects = overrides.projects ?? [
+    {
+      id: "prj-1",
+      slug: "closure-desk",
+      details: {
+        name: "Closure Desk",
+        code: "PRJ // 01",
+        badge: "★ PICK",
+        tagline: "清透纸感书桌 × 可露希尔卫戍协议风个人博客",
+        description: "三空间个人数字书桌与活页阅览室。",
+        status: "PROJECT_STATUS_ACTIVE",
+        year: 2026,
+        techStack: ["Vite", "Vanilla JS", "Connect RPC"],
+        specs: [{ label: "SPACES", value: "3 维空间" }],
+        repoUrl: "https://github.com/frozenf1sh/closure-desk",
+        demoUrl: "https://frozenf1sh.top",
+        schematic: "desk",
+        featured: true,
+      },
+      relatedPost: { slug: "blog-as-desktop", title: "把博客做成一个桌面" },
+    },
+    {
+      id: "prj-2",
+      slug: "desk-blog-backend",
+      details: {
+        name: "Desk Blog · Go Service",
+        code: "PRJ // 02",
+        badge: "NEW",
+        tagline: "Go 模块化单体博客后端：Connect RPC + PostgreSQL + R2",
+        description: "文章双态乐观锁与媒体转存服务。",
+        status: "PROJECT_STATUS_WIP",
+        year: 2026,
+        techStack: ["Golang", "PostgreSQL", "R2"],
+        specs: [{ label: "PROTOCOL", value: "Connect RPC" }],
+        repoUrl: "",
+        demoUrl: "",
+        schematic: "backend",
+        featured: true,
+      },
+      relatedPost: { slug: "browser-terminal", title: "在浏览器里写一个小终端" },
+    },
+    {
+      id: "prj-3",
+      slug: "pod-lens",
+      details: {
+        name: "PodLens CLI",
+        code: "PRJ // 03",
+        badge: "",
+        tagline: "面向云原生排障的轻量级 Kubernetes 终端观测面板",
+        description: "单文件零依赖排障工具。",
+        status: "PROJECT_STATUS_ACTIVE",
+        year: 2025,
+        techStack: ["Golang", "Kubernetes"],
+        specs: [{ label: "BINARY", value: "单文件" }],
+        repoUrl: "https://github.com/frozenf1sh/pod-lens",
+        demoUrl: "",
+        schematic: "k8s",
+        featured: false,
+      },
+    },
+    {
+      id: "prj-4",
+      slug: "tiny-raster",
+      details: {
+        name: "TinyRaster",
+        code: "PRJ // 04",
+        badge: "",
+        tagline: "用 Rust 从零实现的软件光栅化与 PBR 着色实验器",
+        description: "纯 CPU 软光栅学习项目。",
+        status: "PROJECT_STATUS_ARCHIVED",
+        year: 2025,
+        techStack: ["Rust", "Graphics"],
+        specs: [{ label: "PIPELINE", value: "CPU 软光栅" }],
+        repoUrl: "",
+        demoUrl: "",
+        schematic: "graphics",
+        featured: false,
+      },
+      relatedPost: { slug: "markdown-showcase", title: "Markdown 排版与代码高亮样本" },
+    },
+  ];
+
+  const timeline = overrides.timeline ?? [
+    { key: "tl-now", period: "2026 — NOW", tag: "现阶段", title: "全栈研发与个人开源", organization: "Closure Desk", summary: "打磨书桌与 Go 后端", tone: "current" },
+    { key: "tl-intern-2", period: "2025.06 — 2025.12", tag: "实习", title: "后端研发实习生", organization: "云原生基础架构", summary: "Go 微服务与可观测性", tone: "pink" },
+    { key: "tl-intern-1", period: "2024.07 — 2024.10", tag: "实习", title: "软件工程实习生", organization: "平台工程", summary: "存储优化与自动化测试", tone: "cyan" },
+    { key: "tl-edu", period: "2022.09 — 2026.06", tag: "教育", title: "计算机科学与技术 · 本科", organization: "系统与图形学方向", summary: "操作系统与渲染管线", tone: "indigo" },
+  ];
+
+  const artworks = overrides.artworks ?? [
+    {
+      id: "art-amiya-1",
+      details: {
+        title: "星海苍焰 · 阿米娅",
+        artistName: "画师甲",
+        artistUrl: "https://www.pixiv.net/users/1",
+        sourcePlatform: "pixiv",
+        sourceUrl: "https://www.pixiv.net/artworks/1",
+        characters: ["阿米娅"],
+        tone: "amiya",
+        focalX: 50,
+        focalY: 30,
+      },
+      image: { id: "med-1", url: "/media/med-1" },
+    },
+    {
+      id: "art-theresa-2",
+      details: {
+        title: "双翼星穹 · 特蕾西娅 & 阿米娅",
+        artistName: "画师乙",
+        artistUrl: "https://www.pixiv.net/users/2",
+        sourcePlatform: "pixiv",
+        sourceUrl: "https://www.pixiv.net/artworks/2",
+        characters: ["特蕾西娅", "阿米娅"],
+        tone: "theresa",
+        focalX: 50,
+        focalY: 24,
+      },
+      image: { id: "med-2", url: "/media/med-2" },
+    },
+  ];
+
+  const tracks = overrides.tracks ?? [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `msr-${i + 1}`, title: `塞壬曲目 ${i + 1}`, provider: "TRACK_PROVIDER_SIREN" })),
+    ...Array.from({ length: 6 }, (_, i) => ({ id: `night-${i + 1}`, title: `夜航纯音 ${i + 1}`, provider: "TRACK_PROVIDER_SIREN" })),
+  ];
+
+  const playlists = overrides.playlists ?? [
+    {
+      id: "pl-siren",
+      spec: { name: "塞壬唱片", subtitle: "罗德岛黑胶精选", badge: "MSR", trackIds: tracks.slice(0, 10).map((t) => t.id) },
+    },
+    {
+      id: "pl-night",
+      spec: { name: "夜航纯音", subtitle: "深夜编码伴奏", badge: "NIGHT", trackIds: tracks.slice(10).map((t) => t.id) },
+    },
+  ];
+
+  const pageSizeLimit = overrides.listPostsPageSize ?? 100;
+
+  await page.route("**/media/**", (route) => {
+    route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG });
+  });
+
+  await page.route("**/rpc/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const idx = url.pathname.indexOf("/rpc/");
+    const procedure = idx >= 0 ? url.pathname.slice(idx + 5) : url.pathname;
+    const payload = parseConnectPayload(req);
+    calls.push({ procedure, payload });
+
+    const ok = (body) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+    const fail = (status, code, message) => route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify({ code, message }),
+    });
+
+    if (overrides.failProcedures?.has(procedure)) {
+      return fail(503, "unavailable", "模拟依赖故障");
+    }
+
+    switch (procedure) {
+      case "closuredesk.site.v1.SiteService/GetProfile":
+        return ok({ profile, etag: "etag-profile", siteUrl });
+      case "closuredesk.site.v1.SiteService/GetDeskNote":
+        return ok({
+          note: {
+            label: "NOW // 近况",
+            items: ["打磨书桌前端切流", "联调 Go Connect RPC", "整理个人项目履历"],
+            footer: "RHODES // DESK",
+            displayDate: "2026-06-20",
+          },
+          etag: "etag-note",
+        });
+      case "closuredesk.site.v1.SiteService/GetHolidayCalendar":
+        return ok({
+          calendar: {
+            holidays: [
+              { name: "端午节", startDate: "2026-06-19", endDate: "2026-06-21" },
+              { name: "国庆节", startDate: "2026-10-01", endDate: "2026-10-07" },
+              { name: "元旦", startDate: "2027-01-01", endDate: "2027-01-03" },
+            ],
+          },
+          etag: "etag-holiday",
+        });
+      case "closuredesk.publishing.v1.PublishingService/ListPosts": {
+        const q = (payload.query || "").trim().toLowerCase();
+        const tag = payload.tag || "";
+        const from = payload.dateFrom || "";
+        const through = payload.dateThrough || "";
+        let matched = posts.filter((p) => {
+          if (tag && !p.tags.includes(tag)) return false;
+          if (from && p.date < from) return false;
+          if (through && p.date > through) return false;
+          if (q && !`${p.title} ${p.description} ${p.tags.join(" ")}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        const offset = Number(payload.page?.pageToken || 0) || 0;
+        const limit = Math.min(Number(payload.page?.pageSize || 30), pageSizeLimit);
+        const slice = matched.slice(offset, offset + limit);
+        const nextPageToken = offset + limit < matched.length ? String(offset + limit) : "";
+        return ok({
+          posts: slice.map((p) => ({
+            id: p.id,
+            link: { slug: p.slug, title: p.title },
+            date: p.date,
+            description: p.description,
+            tags: p.tags,
+            wordCount: p.wordCount,
+            readingMinutes: p.readingMinutes,
+            archivePosition: p.archivePosition,
+          })),
+          nextPageToken,
+          totalMatches: matched.length,
+        });
+      }
+      case "closuredesk.publishing.v1.PublishingService/ListTags": {
+        const seen = new Set();
+        const tags = [];
+        for (const p of posts) {
+          for (const t of p.tags) {
+            if (!seen.has(t)) {
+              seen.add(t);
+              tags.push(t);
+            }
+          }
+        }
+        return ok({ tags });
+      }
+      case "closuredesk.publishing.v1.PublishingService/GetPost": {
+        const idxPost = posts.findIndex((p) => p.slug === payload.slug);
+        if (idxPost < 0) return fail(404, "not_found", "文章不存在");
+        const p = posts[idxPost];
+        const prev = idxPost > 0 ? { slug: posts[idxPost - 1].slug, title: posts[idxPost - 1].title } : undefined;
+        const next = idxPost + 1 < posts.length ? { slug: posts[idxPost + 1].slug, title: posts[idxPost + 1].title } : undefined;
+        return ok({
+          post: {
+            summary: {
+              id: p.id,
+              link: { slug: p.slug, title: p.title },
+              date: p.date,
+              description: p.description,
+              tags: p.tags,
+              wordCount: p.wordCount,
+              readingMinutes: p.readingMinutes,
+              archivePosition: p.archivePosition,
+            },
+            html: p.html,
+            headings: p.headings,
+            previous: prev,
+            next,
+            snapshotId: `snap-${p.id}`,
+          },
+        });
+      }
+      case "closuredesk.publishing.v1.PublishingService/GetPostSource": {
+        const p = posts.find((item) => item.slug === payload.slug);
+        if (!p) return fail(404, "not_found", "原稿不存在");
+        return ok({ sourceMarkdown: p.sourceMarkdown, snapshotId: `snap-${p.id}` });
+      }
+      case "closuredesk.portfolio.v1.PortfolioService/ListProjects": {
+        const status = payload.status;
+        const filtered = status && status !== "PROJECT_STATUS_UNSPECIFIED" && status !== 0
+          ? projects.filter((p) => p.details.status === status || (status === 2 && p.details.status === "PROJECT_STATUS_WIP"))
+          : projects;
+        return ok({ projects: filtered, nextPageToken: "" });
+      }
+      case "closuredesk.portfolio.v1.PortfolioService/GetTimeline":
+        return ok({ timeline: { entries: timeline }, etag: "etag-timeline" });
+      case "closuredesk.gallery.v1.GalleryService/ListArtworks":
+        return ok({ artworks, nextPageToken: "" });
+      case "closuredesk.music.v1.MusicService/ListTracks":
+        return ok({ tracks, nextPageToken: "" });
+      case "closuredesk.music.v1.MusicService/ListPlaylists":
+        return ok({ playlists, nextPageToken: "" });
+      case "closuredesk.music.v1.MusicService/ResolveTrack": {
+        const track = tracks.find((t) => t.id === payload.id) ?? tracks[0];
+        return ok({
+          playback: {
+            title: track?.title ?? "测试曲目",
+            artist: "塞壬唱片-MSR",
+            album: "罗德岛留声机",
+            audioUrl: "/media/mock-audio.mp3",
+            coverUrl: "/media/mock-cover.png",
+            lyricsLrc: "[00:00.00]第一行同步歌词\n[00:12.00]第二行同步歌词",
+            expiresAt: "2099-01-01T00:00:00Z",
+          },
+        });
+      }
+      case "closuredesk.activity.v1.ActivityService/GetGithubActivity":
+        return ok({
+          snapshot: overrides.githubSnapshot === null
+            ? undefined
+            : (overrides.githubSnapshot ?? buildGithubSnapshot({ login: profile.githubLogin, stale: Boolean(overrides.githubStale) })),
+        });
+      default:
+        return fail(404, "unimplemented", `未模拟 RPC: ${procedure}`);
+    }
+  });
+
+  return calls;
+}
+
+test("书桌相片叠、音乐歌单歌词、月历日期范围、GitHub 贡献热力图与项目展板全链路", async ({ page }) => {
+  const calls = await installRpcMock(page, { githubStale: true });
+
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
   await expect(page.locator("html")).toHaveAttribute("data-accent", "amiya");
-  await expect(page.locator(".photo-card.is-top")).toHaveAttribute("data-id", "amiya-starlight");
+  await expect(page.locator(".photo-card.is-top")).toHaveAttribute("data-id", "art-amiya-1");
 
-  // 1. 社媒账号链接板、站主近况便利贴、翻页日历（含本周微日历条）放大弹窗、GitHub 热力图 & 音乐歌单浮窗
+  // 1. 社媒账号链接板、站主近况便利贴、翻页日历（含按可见 42 天窗口查询）、GitHub 贡献热力图（贡献单位 + 缓存标记）
   await expect(page.locator("#desk-card-slot .social-row")).toHaveCount(5);
   await page.locator('#desk-card-slot [data-copy-value="frozenfish233@outlook.com"]').click();
   await expect(page.locator('#desk-card-slot [data-copy-value="frozenfish233@outlook.com"]')).toContainText("已复制到剪贴板");
 
+  // 音乐：2 张歌单自动拼出虚拟「全部曲目」，支持歌单切换与 ResolveTrack 歌词解析
   await expect(page.locator("#desk-cd-slot #cd-mode-tag")).toHaveText("随机");
   await expect(page.locator("#desk-cd-slot #cd-pl-name")).toHaveText("塞壬唱片");
   await page.locator("#cd-playlist-chip").click();
   await expect(page.locator("#music-modal")).toBeVisible();
+  await expect(page.locator("#mm-playlist-tabs .mm-pl-tab")).toHaveCount(3);
   await expect(page.locator("#mm-queue .mm-track-row")).toHaveCount(10);
-  await page.locator('#mm-playlist-tabs [data-pick-playlist="夜航纯音"]').click();
+  await expect(page.locator("#mm-lyrics-box")).toContainText("第一行同步歌词");
+  await page.locator('#mm-playlist-tabs [data-pick-playlist="pl-night"]').click();
   await expect(page.locator("#mm-queue .mm-track-row")).toHaveCount(6);
   await page.locator("#music-modal [data-mm-close]").click();
   await expect(page.locator("#music-modal")).toBeHidden();
 
+  // 近况便利贴与月历日期范围请求
   await expect(page.locator("#desk-sticky-slot .sticky-list li")).toHaveCount(3);
-  await expect(page.locator("#desk-calendar-slot [data-holiday-countdown]")).toContainText(/距|假期中/);
+  await expect(page.locator("#desk-calendar-slot [data-holiday-countdown]")).toContainText(/距|假期中|假期安排/);
   await page.locator("#desk-calendar-slot").click();
   await expect(page.locator("#calendar-modal")).toBeVisible();
+  await expect.poll(() => calls.some((c) => c.procedure.endsWith("/ListPosts") && c.payload.dateFrom && c.payload.dateThrough)).toBeTruthy();
+  const prevRangeCount = calls.filter((c) => c.procedure.endsWith("/ListPosts") && c.payload.dateFrom).length;
+  await page.locator("#calendar-modal [data-cal='-1']").click();
+  await expect.poll(() => calls.filter((c) => c.procedure.endsWith("/ListPosts") && c.payload.dateFrom).length).toBeGreaterThan(prevRangeCount);
   await page.locator("#calendar-modal [data-cal-close]").first().click();
   await expect(page.locator("#calendar-modal")).toBeHidden();
 
+  // GitHub 贡献卡：使用「贡献」口径而非 commits，并展示过期缓存提示
   await expect(page.locator("#desk-github-slot .gh-cell")).toHaveCount(24 * 7);
+  await expect(page.locator("#desk-github-slot .gh-stale-pill")).toHaveText("缓存");
   await page.locator("#desk-github-slot .gh-cell").last().hover();
-  await expect(page.locator("#gh-detail")).toContainText("commits");
+  await expect(page.locator("#gh-detail")).toContainText("贡献");
 
-  // 2. 点击顶部相片顺倾角消融切到特蕾西娅双翼星穹，全站常驻蓝色主题不切换
+  // 2. 相片叠翻牌与灯箱元信息（画师、出处、角色标签）
   await page.locator(".photo-card.is-top").click();
-  await expect(page.locator(".photo-card.is-top")).toHaveAttribute("data-id", "theresa-starlight");
-  await expect(page.locator("html")).toHaveAttribute("data-accent", "amiya");
-
-  // 3. 点击页码打开画作灯箱（展示角色/画师元信息槽位）
-  await page.locator('.photo-card.is-top [data-inspect-id]').click();
+  await expect(page.locator(".photo-card.is-top")).toHaveAttribute("data-id", "art-theresa-2");
+  await page.locator(".photo-card.is-top [data-inspect-id]").click();
   await expect(page.locator("#photo-lightbox")).toBeVisible();
+  await expect(page.locator("#photo-lightbox .lightbox-credits")).toContainText("画师乙");
   await expect(page.locator("#photo-lightbox .lightbox-credits")).toContainText("特蕾西娅");
   await page.locator("[data-lb-close]").click();
   await expect(page.locator("#photo-lightbox")).toBeHidden();
 
-  // 4. 可露希尔小人提供「书桌 / 文章 / 项目」三枚大按钮，切入项目 LAB 并验证状态筛选与关联文章跳转
+  // 3. 项目展板按需加载、服务端状态筛选、履历时间线与关联文章跳转
   await expect(page.locator("#closure-guide .closure-pill")).toHaveCount(3);
   await page.locator("#closure-guide .closure-avatar-btn").hover();
   await page.locator('#closure-guide [data-cg="projects"]').click();
@@ -57,31 +510,25 @@ test("书桌相片叠平滑消融、灯箱、近况便笺、GitHub 热力图与�
   await expect(page.locator("#space-projects")).toHaveClass(/is-active/);
   await expect(page.locator(".project-card")).toHaveCount(4);
 
-  // 筛选时固定货架高度不跳变，且每张商品卡统一为单枚可露希尔 GitHub 按钮
   const trackHBefore = Math.round((await page.locator("#projects-grid").boundingBox()).height);
-  await expect(page.locator(".shop-card .shop-buy-btn")).toHaveCount(4);
   await page.locator('#projects-filters [data-status="wip"]').click();
   await expect(page.locator(".project-card")).toHaveCount(1);
   expect(Math.round((await page.locator("#projects-grid").boundingBox()).height)).toBe(trackHBefore);
   await page.locator('#projects-filters [data-status=""]').click();
   await expect(page.locator(".project-card")).toHaveCount(4);
 
-  // 独立个人履历时间线（左新右旧：2026 — NOW 在最左侧）
   await expect(page.locator("#tl-list .tl-node")).toHaveCount(4);
   await expect(page.locator("#tl-list .tl-node").first()).toContainText("2026 — NOW");
 
-  // 点击商品卡直接在原位横向展开（推开相邻卡片），再点另一张卡切换展开，最后展开第一张跳关联笔记
   const card2 = page.locator('.shop-card[data-project-id="desk-blog-backend"]');
   const collapsedW = Math.round((await card2.boundingBox()).width);
   await card2.locator(".shop-cover").click();
   await expect(card2).toHaveClass(/is-expanded/);
   await page.waitForTimeout(420);
   expect(Math.round((await card2.boundingBox()).width)).toBeGreaterThan(collapsedW + 200);
-  // 再点一次收起
   await card2.locator(".shop-cover").click();
   await expect(card2).not.toHaveClass(/is-expanded/);
 
-  // 展开 Closure Desk 并点击抽屉内关联笔记直达阅览室
   const card1 = page.locator('.shop-card[data-project-id="closure-desk"]');
   await card1.locator(".shop-cover").click();
   await expect(card1).toHaveClass(/is-expanded/);
@@ -90,10 +537,11 @@ test("书桌相片叠平滑消融、灯箱、近况便笺、GitHub 热力图与�
   await expect(page.locator("#space-articles")).toHaveClass(/is-active/);
 });
 
-test("终端三键交互（待机幕布、居中放大浮窗、清屏兼重置）与阅览室功能", async ({ page }) => {
+test("终端惰性读取原稿、三键交互与阅览室游标分页/筛选/提示块/代码高亮", async ({ page }) => {
+  const calls = await installRpcMock(page, { listPostsPageSize: 2 });
   await page.goto("/");
 
-  // 终端右上三键均不改变桌面终端高度
+  // 终端三键交互（待机幕布、居中放大浮窗 + 惰性 projects & cat 原稿、清屏重置）
   const beforeH = Math.round((await page.locator("#desk-terminal").boundingBox()).height);
   await page.locator("#term-min-btn").click();
   await expect(page.locator("#term-sleep-veil")).toBeVisible();
@@ -107,35 +555,44 @@ test("终端三键交互（待机幕布、居中放大浮窗、清屏兼重置�
   await modalInput.fill("projects");
   await modalInput.press("Enter");
   await expect(page.locator("#terminal-modal .terminal-history")).toContainText("PRJ // 01");
+
+  await modalInput.fill("cat 文章/blog-as-desktop.md");
+  await modalInput.press("Enter");
+  await expect(page.locator("#terminal-modal .terminal-history")).toContainText("正文原稿来自 GetPostSource");
+  expect(calls.some((c) => c.procedure.endsWith("/GetPostSource") && c.payload.slug === "blog-as-desktop")).toBeTruthy();
+
   await page.locator("#terminal-modal [data-tm-close]").first().click();
   await expect(page.locator("#terminal-modal")).toBeHidden();
-  await expect(page.locator("#desk-terminal .terminal-history")).toContainText("PRJ // 01");
 
-  // 清屏 + 空屏再点恢复欢迎页
   await page.locator("#term-clear-btn").click();
   await expect(page.locator("#desk-terminal .terminal-history")).toBeEmpty();
   await page.locator("#term-clear-btn").click();
   await expect(page.locator("#desk-terminal .terminal-banner")).toBeVisible();
 
+  // 进入阅览室验证游标分页、服务端筛选计数、Chroma 代码块与提示块、上下篇与专注模式
   await page.locator("#desk-notes-slot").getByRole("link", { name: /把博客做成一个桌面/ }).click();
   await expect(page).toHaveURL(/\/articles\/blog-as-desktop\/$/);
   await expect(page.locator("#reading-article h1")).toHaveText("把博客做成一个桌面");
+  await expect(page.locator("#reading-article .post-callout-tip")).toContainText("服务端 AST 级提示块清洗");
+  await expect(page.locator("#reading-article pre.chroma .ch-kd")).toHaveText("func");
 
-  // 1. 左侧标签快筛
+  // 游标分页：首批 2 篇，点击「加载更多文章…」后补全为 4 篇
+  await expect(page.locator(".archive-entry")).toHaveCount(2);
+  await page.locator("[data-load-more]").click();
+  await expect(page.locator(".archive-entry")).toHaveCount(4);
+
+  // 标签筛选：显示 1 / 4 篇
   await page.locator('#archive-tags-bar [data-tag="Markdown"]').click();
   await expect(page.locator(".archive-entry")).toHaveCount(1);
+  await expect(page.locator("#archive-count")).toHaveText("1 / 4 篇");
   await page.locator('#archive-tags-bar [data-tag=""]').click();
-  await expect(page.locator(".archive-entry")).toHaveCount(3);
+  await expect(page.locator(".archive-entry")).toHaveCount(2);
 
-  // 2. 文末「下一篇」翻页卡跳转
+  // 上下篇跳转、目录钉住、专注模式、⌘K 终端与返回书桌
   await page.locator(".post-pager .pager-card.is-next").click();
   await expect(page).toHaveURL(/\/articles\/browser-terminal\/$/);
-
-  // 3. 右侧目录钉住展开文字目录
   await page.locator("#outline-pin-btn").click();
   await expect(page.locator(".reader-outline")).toHaveClass(/is-pinned/);
-
-  // 4. 一键专注阅读（收起侧栏）与还原，以及阅读中按 ⌘K 按钮直接呼出终端浮窗不离开阅览室
   await page.locator("#toggle-zen-btn").click();
   await expect(page.locator(".reading-room")).toHaveClass(/is-zen/);
   await page.locator("#exit-zen-btn").click();
@@ -147,8 +604,68 @@ test("终端三键交互（待机幕布、居中放大浮窗、清屏兼重置�
   await page.keyboard.press("Escape");
   await expect(page.locator("#terminal-modal")).toBeHidden();
 
-  // 5. 返回书桌
   await page.locator("#back-desk-btn").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#space-desk")).toHaveClass(/is-active/);
+});
+
+test("动态站点资料同步、空集合弹性与外部依赖故障隔离", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  await installRpcMock(page, {
+    siteUrl: "https://lab.rhodes.dev/",
+    profile: {
+      siteName: "罗德岛工程部",
+      displayName: "可露希尔工作台",
+      username: "closure",
+      about: "工程部自定义简介。",
+      email: "ops@rhodes.dev",
+      githubLogin: "closure-eng",
+      interests: ["Go", "R2", "Robotics"],
+      socialLinks: [
+        { key: "github", label: "GitHub", handle: "@closure-eng", icon: "github", tone: "github", contact: "CONTACT_TARGET_GITHUB_PROFILE" },
+        { key: "email", label: "邮箱", handle: "ops@rhodes.dev", icon: "mail", tone: "mail", contact: "CONTACT_TARGET_COPY_EMAIL" },
+        { key: "rss", label: "RSS", handle: "rss.xml", icon: "rss", tone: "rss", contact: "CONTACT_TARGET_COPY_FEED_URL" },
+      ],
+    },
+    artworks: [],
+    failProcedures: new Set([
+      "closuredesk.activity.v1.ActivityService/GetGithubActivity",
+      "closuredesk.music.v1.MusicService/ListTracks",
+      "closuredesk.music.v1.MusicService/ListPlaylists",
+    ]),
+  });
+
+  await page.goto("/");
+
+  // 动态 Profile 全量接管品牌、标题、两个终端标题栏、RSS 复制地址与项目兜底链接
+  await expect(page.locator("#brand-home span")).toHaveText("罗德岛工程部");
+  await expect(page).toHaveTitle("罗德岛工程部 · 书桌");
+  await expect(page.locator("#desk-terminal .term-title")).toHaveText("closure@lab.rhodes.dev");
+  await expect(page.locator("#desk-terminal .closure-path")).toHaveText("~/home/closure");
+  await expect(page.locator('#desk-card-slot [data-copy-value="https://lab.rhodes.dev/rss.xml"]')).toHaveCount(1);
+
+  // 空图库与音乐/GitHub 故障均有明确降级提示且无未捕获异常
+  await expect(page.locator("#desk-photo-slot .desk-empty-card")).toContainText("暂无展示作品");
+  await expect(page.locator("#desk-github-slot")).toContainText("GitHub 贡献数据暂时不可用");
+  await expect(page.locator("#desk-cd-slot [data-music-play]")).toBeDisabled();
+
+  // 终端与文章阅读不受外部源故障影响，且读取到最新的动态 Profile 兴趣列表
+  const input = page.locator("#desk-terminal").getByRole("combobox", { name: "命令" });
+  await input.fill("cat interests.json");
+  await input.press("Enter");
+  await expect(page.locator("#desk-terminal .terminal-history")).toContainText("Robotics");
+
+  // 项目无自有 repoUrl 时兜底指向动态 Profile 的 GitHub 主页
+  await page.locator('[data-space-nav="projects"]').click();
+  await expect(page.locator('.shop-card[data-project-id="desk-blog-backend"] .shop-buy-btn')).toHaveAttribute(
+    "href",
+    "https://github.com/closure-eng",
+  );
+
+  // 文章阅览正常打开
+  await page.locator('[data-space-nav="articles"]').click();
+  await expect(page.locator("#reading-article h1")).toHaveText("把博客做成一个桌面");
+  expect(pageErrors).toEqual([]);
 });

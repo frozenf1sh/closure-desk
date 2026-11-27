@@ -1,11 +1,35 @@
 import { createFileSystem } from "./files.js";
 import { appendCommand, appendJson } from "./highlight.js";
-import { banner, profile, welcomeCommands } from "./profile.js";
+import { banner, profile as fallbackProfile } from "./profile.js";
 import { createShell } from "./shell.js";
 import "./terminal.css";
 
-/** 挂载书桌主锚点——干净的 ASCII 风格真实交互终端（免 VFS 只读领域投影）。 */
-export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, openArticle, openProjects, photoStack, toggleMode, cdPlayer }) {
+/** 按项目展板字段动态格式化终端可读的 Markdown 文本。 */
+function formatProjectMarkdown(p, fallbackRepo) {
+  const repo = p.repoUrl || fallbackRepo || "-";
+  return `# ${p.name}${p.code ? ` (${p.code})` : ""}\n\n${p.tagline}\n\n${p.description}\n\nStack: ${(p.techStack ?? []).join(", ")}\nRepo:  ${repo}\n`;
+}
+
+/**
+ * 挂载书桌交互终端（免 VFS 只读领域投影）：
+ * - ls、补全、search、read 使用后端公开索引；
+ * - cat 文章/<slug>.md 走 PublishingService.GetPostSource 惰性读取快照源码；
+ * - 资料更新后自动同步提示符、whoami、kubectl describe pod 与 interests.json。
+ */
+export function mountTerminal(root, {
+  baseUrl,
+  profile: initialProfile = fallbackProfile,
+  posts: initialPosts = [],
+  projects: initialProjects = [],
+  loadPostSource = null,
+  loadProjects = null,
+  postHref,
+  openArticle,
+  openProjects,
+  photoStack,
+  toggleMode,
+  cdPlayer,
+}) {
   root.innerHTML = `<div class="terminal-shell" data-scroll>
     <div class="terminal-history" role="log"></div>
     <form class="terminal-form">
@@ -28,33 +52,69 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
   const ink = root.querySelector(".terminal-input-ink");
   const suggestions = root.querySelector(".terminal-completions");
 
-  const projectEntries = Object.fromEntries(projects.map((p) => [
-    `项目/${p.slug}.md`,
-    { text: `# ${p.name} (${p.code})\n\n${p.tagline}\n\n${p.description}\n\nStack: ${p.techStack.join(", ")}\nRepo:  ${p.repoUrl || "-"}\n` },
-  ]));
+  let currentProfile = { ...initialProfile };
+  let currentPosts = [...initialPosts];
+  let currentProjects = [...initialProjects];
+  let projectsLoaded = currentProjects.length > 0;
+  let userInteracted = false;
+
+  function buildEntries() {
+    const entries = {};
+    if (Array.isArray(currentProfile.interests)) {
+      entries["interests.json"] = { text: JSON.stringify(currentProfile.interests, null, 2) };
+    }
+    for (const post of currentPosts) {
+      entries[`文章/${post.slug}.md`] = loadPostSource
+        ? { load: () => loadPostSource(post.slug) }
+        : { text: post.source ?? "" };
+    }
+    for (const proj of currentProjects) {
+      entries[`项目/${proj.slug}.md`] = {
+        text: formatProjectMarkdown(proj, currentProfile.githubUrl),
+      };
+    }
+    return entries;
+  }
 
   const files = createFileSystem({
-    home: profile.home,
+    home: currentProfile.home,
     baseUrl,
     directories: ["文章", "项目"],
-    entries: {
-      ...Object.fromEntries(posts.map(({ slug, source }) => [`文章/${slug}.md`, { text: source }])),
-      ...projectEntries,
-    },
+    entries: buildEntries(),
   });
 
-  const terminal = createShell({ profile, files, posts }, [
+  async function ensureProjects() {
+    if (projectsLoaded || !loadProjects) return currentProjects;
+    try {
+      const items = await loadProjects();
+      currentProjects = items;
+      projectsLoaded = true;
+      files.replaceEntries(buildEntries());
+    } catch {
+      // 项目服务异常不影响终端其余命令。
+    }
+    return currentProjects;
+  }
+
+  const shellContext = {
+    get profile() { return currentProfile; },
+    get posts() { return currentPosts; },
+    files,
+  };
+
+  const terminal = createShell(shellContext, [
     {
       name: "projects",
       usage: "projects [open]",
       description: "查看项目清单或打开项目 LAB 空间",
       complete: ({ args }) => args.length ? [] : ["open"],
-      run: (args) => {
+      run: async (args) => {
         if (args[0] === "open") {
           openProjects?.();
           return "正在切换至项目 LAB…";
         }
-        return projects.map((p) => `${p.code}  ${p.name} — ${p.tagline}`).join("\n") || "暂无项目";
+        const list = await ensureProjects();
+        return list.map((p) => `${p.code}  ${p.name} — ${p.tagline}`).join("\n") || "暂无项目";
       },
     },
     {
@@ -84,17 +144,23 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
       description: "控制塞壬唱片播放",
       complete: ({ args }) => args.length ? [] : ["play", "next"],
       run: (args) => {
+        if (!cdPlayer?.current) return "暂未收录可播放曲目";
         if (args[0] === "next") {
-          cdPlayer?.next();
-          return `已切换下一首：${cdPlayer?.current?.title ?? ""}`;
+          cdPlayer.next();
+          return `已切换下一首：${cdPlayer.current?.title ?? ""}`;
         }
-        cdPlayer?.togglePlay();
-        return `塞壬唱片：${cdPlayer?.current?.title ?? ""}`;
+        cdPlayer.togglePlay();
+        return `塞壬唱片：${cdPlayer.current?.title ?? ""}`;
       },
     },
   ]);
 
-  const commands = [...welcomeCommands];
+  const welcomeCommands = () => [
+    `kubectl describe pod ${currentProfile.username}`,
+    "cat interests.json",
+  ];
+
+  let commands = [...welcomeCommands()];
   let cursor = commands.length;
   let queue = Promise.resolve();
   let completing = null;
@@ -103,10 +169,11 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
 
   function promptText() {
     const cwd = terminal.cwd;
-    const shown = cwd === profile.home || cwd.startsWith(profile.home + "/")
-      ? "~" + cwd.slice(profile.home.length)
+    const home = currentProfile.home;
+    const shown = cwd === home || cwd.startsWith(home + "/")
+      ? "~" + cwd.slice(home.length)
       : cwd;
-    return `${profile.username}@${profile.hostname}:${shown}$ `;
+    return `${currentProfile.username}@${currentProfile.hostname}:${shown}$ `;
   }
 
   function appendRow(row) {
@@ -155,6 +222,10 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
 
   function run(line, follow = false) {
     queue = queue.then(async () => {
+      // 用户执行 ls / cat 涉及项目目录时按需拉取项目索引。
+      if (!projectsLoaded && /\b(ls|cat|cd)\b.*项目/.test(line)) {
+        await ensureProjects();
+      }
       printCommand(line);
       const result = await terminal.execute(line);
       if (result.clear) history.replaceChildren();
@@ -171,13 +242,12 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
     const art = document.createElement("pre");
     art.className = "terminal-banner";
     art.setAttribute("role", "img");
-    art.setAttribute("aria-label", "Felix");
+    art.setAttribute("aria-label", currentProfile.name || currentProfile.username);
     art.textContent = banner;
     appendRow(art);
     formPrompt.textContent = promptText();
-    for (const line of welcomeCommands) run(line);
+    for (const line of welcomeCommands()) run(line);
   }
-  renderWelcome();
 
   function syncInkScroll() { ink.scrollLeft = input.scrollLeft; }
   function paintInput() {
@@ -246,6 +316,7 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
     hideSuggestions();
     paintInput();
     if (!value) return;
+    userInteracted = true;
     commands.push(value);
     if (commands.length > 60) commands.shift();
     cursor = commands.length;
@@ -292,8 +363,36 @@ export function mountTerminal(root, { baseUrl, posts, projects = [], postHref, o
     revealPrompt();
   });
 
+  formPrompt.textContent = promptText();
+
   return {
     shell,
+    setProfile(nextProfile, { replayWelcome = false } = {}) {
+      const prevHome = currentProfile.home;
+      currentProfile = { ...currentProfile, ...nextProfile };
+      files.setHome(currentProfile.home, buildEntries());
+      if (terminal.cwd === prevHome && currentProfile.home !== prevHome) {
+        terminal.setCwd(currentProfile.home);
+      }
+      formPrompt.textContent = promptText();
+      if (replayWelcome && !userInteracted) {
+        commands = [...welcomeCommands()];
+        cursor = commands.length;
+        renderWelcome();
+      }
+    },
+    setPosts(nextPosts) {
+      currentPosts = Array.isArray(nextPosts) ? [...nextPosts] : [];
+      files.replaceEntries(buildEntries());
+    },
+    setProjects(nextProjects) {
+      currentProjects = Array.isArray(nextProjects) ? [...nextProjects] : [];
+      projectsLoaded = true;
+      files.replaceEntries(buildEntries());
+    },
+    startWelcome() {
+      if (!history.childElementCount) renderWelcome();
+    },
     focus() {
       input.focus({ preventScroll: true });
       revealPrompt();

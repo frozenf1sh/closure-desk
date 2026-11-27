@@ -48,7 +48,14 @@ export function createShell(context, extraCommands = []) {
     commands.set(definition.name, definition);
   }
   const session = { cwd: context.profile.home };
-  const runtime = { posts: [], ...context, session, definitions };
+  const runtime = {
+    get profile() { return context.profile; },
+    get posts() { return context.posts ?? []; },
+    get files() { return context.files; },
+    get currentUser() { return context.currentUser; },
+    session,
+    definitions,
+  };
 
   async function execute(line) {
     const { tokens, error } = scanCommand(line);
@@ -81,5 +88,10 @@ export function createShell(context, extraCommands = []) {
     return { start, end, prefix, candidates };
   }
 
-  return { execute, complete, get cwd() { return session.cwd; } };
+  return {
+    execute,
+    complete,
+    get cwd() { return session.cwd; },
+    setCwd(next) { session.cwd = next; },
+  };
 }

@@ -1,6 +1,22 @@
 import closureIcon from "./assets/closure/closure-icon.webp";
-import { deskNote, profile, socialLinks } from "./profile.js";
-import { hrefFor, postHref, posts, siteBase } from "./blog/content.ts";
+import {
+  fetchAllPosts,
+  fetchArtworks,
+  fetchDeskNote,
+  fetchGithubActivity,
+  fetchHolidayCalendar,
+  fetchMusicLibrary,
+  fetchPost,
+  fetchPostsPage,
+  fetchPostSource,
+  fetchProjects,
+  fetchSiteProfile,
+  fetchTags,
+  fetchTimeline,
+  isAbortError,
+  resolveTrackPlayback,
+} from "./api/client.ts";
+import { hrefFor, postHref, siteBase } from "./blog/content.ts";
 import { escapeHtml, pageTitle } from "./blog/markup.js";
 import { connectNavigation } from "./blog/navigation.js";
 import { mountReadingRoom } from "./blog/reader.js";
@@ -11,12 +27,11 @@ import { mountClueBoard } from "./desk/clue-board.js";
 import { mountClosureGuide } from "./desk/closure-guide.js";
 import { mountDeskCanvas } from "./desk/desk-bg.js";
 import { mountDeskCalendarCard } from "./desk/desk-widgets.js";
-import { buildGithubSnapshot, mountGithubCard } from "./desk/github-card.js";
+import { mountGithubCard } from "./desk/github-card.js";
 import { mountPhotoStack } from "./desk/photo-stack.js";
 import { mountStickyNote } from "./desk/sticky-note.js";
 import { mountTerminalTilt } from "./desk/terminal-tilt.js";
 import { createSpaceTransition } from "./desk/transition.js";
-import { projects } from "./projects/data.js";
 import { mountProjectsSpace } from "./projects/view.js";
 import { icon } from "./shared/icons.js";
 import { readSetting, writeSetting } from "./shared/settings.js";
@@ -45,11 +60,39 @@ if (CSS.supports("transition-timing-function", springCurve)) {
   root.style.setProperty("--spring", springCurve);
 }
 
+// 运行期实时站点资料，启动后由 SiteService.GetProfile 填充并同步所有写死文案位置。
+let liveProfile = {
+  siteName: "Closure Desk",
+  name: "Closure Desk",
+  username: "felix",
+  hostname: siteBase.hostname || "localhost",
+  home: "/home/felix",
+  about: "",
+  email: "",
+  github: "",
+  githubUrl: "",
+  siteUrl: siteBase.href,
+  rssUrl: new URL("rss.xml", siteBase).href,
+  interests: [],
+  pod: {
+    namespace: siteBase.hostname || "localhost",
+    labels: { role: "backend" },
+    annotations: { about: "" },
+    status: "Running",
+  },
+  socialLinks: [],
+};
+
 // 可露希尔风互动粒子书桌背景
 mountDeskCanvas($("#desk-canvas"), $("#desk-surface"));
 
 let closureGuide;
 let revealTimer = null;
+let activeSpace = null;
+let currentRoute = { space: "desk" };
+let activeRouteSeq = 0;
+let latestPosts = [];
+let totalPostCount = 0;
 const closureGuideEl = $("#closure-guide");
 
 // 可露希尔小跑拉幕三空间切换器（拉幕期间右下角小人隐身，避免同屏双人）
@@ -83,25 +126,30 @@ function toggleMode(arg = "toggle") {
 modeBtn.addEventListener("click", () => toggleMode("toggle"));
 applyColorMode(colorMode);
 
-// 顶栏时钟与居中放大手账月历弹窗（标记文章发布日期）
-const calendar = mountClockCalendar($("#clock-trigger"), $("#calendar-modal"), { posts, postHref });
+// 顶栏时钟与居中放大手账月历弹窗（按当前 42 格日期范围向后端分页查询文章）
+const calendar = mountClockCalendar($("#clock-trigger"), $("#calendar-modal"), {
+  postHref,
+  loadRange: ({ dateFrom, dateThrough, signal }) => fetchAllPosts({ dateFrom, dateThrough, signal }),
+});
 
-// 拟物塞壬唱片 CD 盒（默认随机播放塞壬唱片、静默预加载封面 + 居中放大浮窗歌单）
+// 拟物塞壬唱片 CD 盒（曲库与歌单由后端下发，选曲时走 ResolveTrack 解析）
 const cdPlayer = mountCdPlayer({
   audio: $("#player-audio"),
   cdRoot: $("#desk-cd-slot"),
   barRoot: $("#bar-music"),
   progressBar: $("#top-bar"),
   modal: $("#music-modal"),
+  resolveTrack: (id, signal) => resolveTrackPlayback(id, signal),
 });
 
-// 零跳变方舟相片叠（常驻可露希尔蓝紫主题，切换相片不改全站配色）
+// 零跳变方舟相片叠（常驻可露希尔蓝紫主题，由后端 GalleryService 注入）
 root.dataset.accent = "amiya";
 const photoStack = mountPhotoStack($("#desk-photo-slot"), $("#photo-lightbox"));
 
-// 书桌最新文章手账档案叠（可露希尔促销推荐氛围 + 端正叠纸 + 摘要预览）
-function renderNotesCard() {
-  const latest = posts.slice(0, 4);
+/** 渲染首页最新文章手账档案叠（仅需前 4 篇摘要及全站总数）。 */
+function renderNotesCard(items, total, { emptyText = "暂无已发布文章" } = {}) {
+  const latest = (items ?? []).slice(0, 4);
+  const count = Number.isFinite(total) ? total : latest.length;
   const lastDate = latest[0]?.date ?? "";
   $("#desk-notes-slot").innerHTML = `<div class="notes-clip" aria-hidden="true"></div>
     <div class="notes-top-rail" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -109,11 +157,11 @@ function renderNotesCard() {
       <div class="notes-head-title">
         <span class="notes-promo-tag">▲ HOT!</span>
         <h2 class="notes-promo-heading">最新文章！！</h2>
-        <span class="notes-badge">PICK // ${String(posts.length).padStart(2, "0")}</span>
+        <span class="notes-badge">PICK // ${String(count).padStart(2, "0")}</span>
       </div>
-      <a class="notes-all" data-blog-link href="${escapeHtml(hrefFor("articles/"))}">全部 ${posts.length} 篇 →</a>
+      <a class="notes-all" data-blog-link href="${escapeHtml(hrefFor("articles/"))}">全部 ${count} 篇 →</a>
     </div>
-    <ul class="notes-list">${latest.map((post, idx) => `<li>
+    ${latest.length ? `<ul class="notes-list">${latest.map((post, idx) => `<li>
       <a class="notes-item${idx === 0 ? " is-latest" : ""}" data-blog-link href="${escapeHtml(postHref(post.slug))}">
         <span class="notes-idx">${String(idx + 1).padStart(2, "0")}</span>
         <span class="notes-main">
@@ -125,27 +173,27 @@ function renderNotesCard() {
           ${post.description ? `<span class="notes-desc">${escapeHtml(post.description)}</span>` : ""}
         </span>
         <span class="notes-side">
-          <time datetime="${post.date}">${post.date}</time>
+          <time datetime="${escapeHtml(post.date)}">${escapeHtml(post.date)}</time>
           <span class="notes-arrow" aria-hidden="true">↗</span>
         </span>
       </a>
-    </li>`).join("")}</ul>
+    </li>`).join("")}</ul>` : `<div class="desk-empty-card">${escapeHtml(emptyText)}</div>`}
     <div class="notes-foot">
       <span>DESK ARCHIVE${lastDate ? ` · UPDATED ${escapeHtml(lastDate)}` : ""}</span>
-      <span>${String(posts.length).padStart(2, "0")} ENTRIES</span>
+      <span>${String(count).padStart(2, "0")} ENTRIES</span>
     </div>`;
 }
-renderNotesCard();
+renderNotesCard([], 0, { emptyText: "正在加载最新文章…" });
 
-// 拟物挂绳社媒账号与通讯频道链接板（精简冗余署名行，留出充裕呼吸感）
-function renderSocialBoard() {
-  const board = $("#desk-card-slot");
-  board.innerHTML = `<div class="social-lanyard" aria-hidden="true"></div>
+/** 渲染拟物挂绳社媒账号与通讯频道链接板（由实时 Profile 驱动，包括动态邮箱与 RSS 复制值）。 */
+const socialBoard = $("#desk-card-slot");
+function renderSocialBoard(links = []) {
+  socialBoard.innerHTML = `<div class="social-lanyard" aria-hidden="true"></div>
     <div class="social-stripe">
-      <span class="social-stripe-id">COMMS // 0${socialLinks.length}</span>
+      <span class="social-stripe-id">COMMS // 0${links.length}</span>
       <span class="social-online"><i></i>ONLINE</span>
     </div>
-    <ul class="social-list">${socialLinks.map((item) => {
+    ${links.length ? `<ul class="social-list">${links.map((item) => {
       if (item.action === "copy") {
         return `<li>
           <button class="social-row is-tone-${escapeHtml(item.tone)}" type="button" data-copy-value="${escapeHtml(item.copyValue)}" data-copy-default="${escapeHtml(item.handle)}" title="点击复制 ${escapeHtml(item.copyValue)}">
@@ -168,57 +216,52 @@ function renderSocialBoard() {
           <span class="social-act" aria-hidden="true">↗</span>
         </a>
       </li>`;
-    }).join("")}</ul>
+    }).join("")}</ul>` : `<div class="desk-empty-card">暂无公开联系渠道</div>`}
     <div class="social-foot" aria-hidden="true">
       <span class="social-barcode"></span>
       <span class="social-code">LINK // OK</span>
     </div>`;
-
-  board.addEventListener("click", async (event) => {
-    const btn = event.target.closest("[data-copy-value]");
-    if (!btn) return;
-    const val = btn.dataset.copyValue;
-    const labelEl = btn.querySelector("[data-copy-label]");
-    const actEl = btn.querySelector(".social-act");
-    try {
-      await navigator.clipboard?.writeText(val);
-    } catch {
-      /* 剪贴板权限不可用时静默回退 */
-    }
-    btn.classList.add("is-copied");
-    if (labelEl) labelEl.textContent = "已复制到剪贴板";
-    if (actEl) actEl.textContent = "✓";
-    clearTimeout(btn._copyTimer);
-    btn._copyTimer = setTimeout(() => {
-      btn.classList.remove("is-copied");
-      if (labelEl) labelEl.textContent = btn.dataset.copyDefault;
-      if (actEl) actEl.textContent = "⧉";
-    }, 1800);
-  });
 }
-renderSocialBoard();
+socialBoard.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-copy-value]");
+  if (!btn) return;
+  const val = btn.dataset.copyValue;
+  const labelEl = btn.querySelector("[data-copy-label]");
+  const actEl = btn.querySelector(".social-act");
+  try {
+    await navigator.clipboard?.writeText(val);
+  } catch {
+    /* 剪贴板权限不可用时静默回退 */
+  }
+  btn.classList.add("is-copied");
+  if (labelEl) labelEl.textContent = "已复制到剪贴板";
+  if (actEl) actEl.textContent = "✓";
+  clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(() => {
+    btn.classList.remove("is-copied");
+    if (labelEl) labelEl.textContent = btn.dataset.copyDefault;
+    if (actEl) actEl.textContent = "⧉";
+  }, 1800);
+});
+renderSocialBoard([]);
 
-// 站主「Now / 近况」纸质便利贴
-mountStickyNote($("#desk-sticky-slot"), deskNote);
-
-// 桌面撕页日历卡（含农历、本周微日历条与文章标记，点击放大弹出完整月历）+ 24 周 GitHub 热力图
+// 桌面撕页日历卡（假期区间由 SiteService.GetHolidayCalendar 注入）
 const deskCalSlot = $("#desk-calendar-slot");
-mountDeskCalendarCard(deskCalSlot, {
-  posts,
+const deskCalCard = mountDeskCalendarCard(deskCalSlot, {
+  holidays: [],
   onOpenCalendar: () => calendar.open(deskCalSlot),
 });
-mountGithubCard($("#desk-github-slot"), buildGithubSnapshot({
-  username: profile.github,
-  profileUrl: profile.githubUrl,
-  weeksCount: 24,
-}));
 
-// 阅览室、项目 LAB 与交互终端
-let activeSpace = null;
+// 24 周 GitHub 贡献热力图卡（初始空态，由 ActivityService.GetGithubActivity 填充）
+mountGithubCard($("#desk-github-slot"), null, { statusText: "正在读取 GitHub 贡献快照…" });
 
+// 阅览室与项目展板（均为按需异步加载）
 const reader = mountReadingRoom({
   archiveRoot: $("#reading-archive"),
   readerRoot: $("#reading-article"),
+  listPosts: (opts) => fetchPostsPage(opts),
+  listTags: (signal) => fetchTags(signal),
+  getPost: (slug, signal) => fetchPost(slug, signal),
   navigateSection(id) {
     const slug = reader.currentPost?.slug;
     if (!slug) return;
@@ -229,18 +272,18 @@ const reader = mountReadingRoom({
   },
 });
 
-mountProjectsSpace(spaceEls.projects, {
-  posts,
+const projectsSpace = mountProjectsSpace(spaceEls.projects, {
   postHref,
-  onBackToDesk() {
-    navigate({ space: "desk" });
-  },
+  loadProjects: (status, signal) => fetchProjects(status, signal),
+  loadTimeline: (signal) => fetchTimeline(signal),
+  getFallbackRepoUrl: () => liveProfile.githubUrl,
 });
 
 const terminal = mountTerminal($("#desk-terminal-body"), {
   baseUrl: siteBase,
-  posts,
-  projects,
+  profile: liveProfile,
+  loadPostSource: (slug) => fetchPostSource(slug),
+  loadProjects: () => fetchProjects(""),
   postHref,
   openArticle(slug, opts) {
     navigate({ space: "articles", slug }, opts);
@@ -259,7 +302,7 @@ mountTerminalTilt($(".closure-window-wrap"));
 // 动漫线索墙后景细绳连线层
 mountClueBoard($("#desk-surface"), $("#desk-clue-strings"), $("#desk-clue-pins"));
 
-// 可露希尔终端三键交互（绝不改变桌面尺寸）：− 休眠幕布 / □ FLIP 居中放大浮窗 / × 清屏兼重置
+// 可露希尔终端三键交互：− 休眠幕布 / □ FLIP 居中放大浮窗 / × 清屏兼重置
 const termBodySlot = $("#desk-terminal-body");
 const termSleepVeil = $("#term-sleep-veil");
 const termModal = $("#terminal-modal");
@@ -281,7 +324,7 @@ if (termModal) {
         <img class="closure-win-icon" src="${closureIcon}" alt="" aria-hidden="true">
         <span class="closure-win-brand">CLOSURE</span>
         <span class="closure-win-sep" aria-hidden="true">//</span>
-        <span class="term-title">felix@frozenf1sh.top</span>
+        <span class="term-title" id="term-modal-title">${escapeHtml(liveProfile.username)}@${escapeHtml(liveProfile.hostname)}</span>
         <span class="tm-focus-badge">FOCUS</span>
       </div>
       <div class="closure-win-right">
@@ -294,7 +337,7 @@ if (termModal) {
     </header>
     <div class="closure-subbar" aria-hidden="true">
       <span class="closure-arrows">◂ ▸ ◉</span>
-      <span class="closure-path">~/home/felix</span>
+      <span class="closure-path" id="term-modal-path">~${escapeHtml(liveProfile.home)}</span>
       <span class="closure-freq">ESC / ⌘K 关闭浮窗</span>
     </div>
     <div class="term-modal-body" id="term-modal-body"></div>
@@ -302,6 +345,28 @@ if (termModal) {
 }
 
 const termModalBody = termModal?.querySelector("#term-modal-body");
+
+/** 将实时 Profile 同步到顶栏品牌、文档标题、两个终端标题栏、社交板和项目兜底链接。 */
+function applyLiveProfile(profile) {
+  liveProfile = profile;
+  const brandSpan = $("#brand-home span");
+  if (brandSpan) brandSpan.textContent = profile.siteName;
+  const termHost = `${profile.username}@${profile.hostname}`;
+  const termHomePath = `~${profile.home}`;
+  const deskTitle = $("#desk-terminal .term-title");
+  const deskPath = $("#desk-terminal .closure-path");
+  const modalTitle = $("#term-modal-title");
+  const modalPath = $("#term-modal-path");
+  if (deskTitle) deskTitle.textContent = termHost;
+  if (deskPath) deskPath.textContent = termHomePath;
+  if (modalTitle) modalTitle.textContent = termHost;
+  if (modalPath) modalPath.textContent = termHomePath;
+
+  renderSocialBoard(profile.socialLinks);
+  terminal.setProfile(profile, { replayWelcome: true });
+  projectsSpace.refreshFallbackLinks();
+  document.title = pageTitle(currentRoute, reader.currentPost, liveProfile);
+}
 
 function returnShellToDesk() {
   if (terminal.shell && terminal.shell.parentElement !== termBodySlot) {
@@ -386,8 +451,10 @@ function syncNavSlider(instant = false) {
 }
 window.addEventListener("resize", () => syncNavSlider(true));
 
-function commitSpace(spaceId, route, { snapshot, fragment = "", animateSection = false, instantNav = false } = {}) {
+async function commitSpace(spaceId, route, { snapshot, fragment = "", animateSection = false, instantNav = false } = {}) {
+  const reqId = ++activeRouteSeq;
   activeSpace = spaceId in spaceEls ? spaceId : "desk";
+  currentRoute = route;
   for (const [id, el] of Object.entries(spaceEls)) {
     const isOn = id === activeSpace;
     el.classList.toggle("is-active", isOn);
@@ -401,11 +468,16 @@ function commitSpace(spaceId, route, { snapshot, fragment = "", animateSection =
 
   let post = null;
   if (activeSpace === "articles") {
-    post = reader.show(route.slug);
+    post = await reader.show(route.slug);
+    if (reqId !== activeRouteSeq) return false;
     if (snapshot?.reader) reader.restore(snapshot.reader);
     reader.jumpToFragment(fragment, animateSection);
+  } else if (activeSpace === "projects") {
+    await projectsSpace.ensureLoaded();
+    if (reqId !== activeRouteSeq) return false;
   }
-  document.title = pageTitle(route, post);
+  document.title = pageTitle(route, post, liveProfile);
+  return true;
 }
 
 function displayRoute(route, opts = {}) {
@@ -417,16 +489,18 @@ function displayRoute(route, opts = {}) {
 
   if (shouldShutter) {
     spaceTransition.run(fromSpace, targetSpace, () => {
-      commitSpace(targetSpace, route, opts);
+      commitSpace(targetSpace, route, opts).catch((err) => {
+        if (!isAbortError(err)) console.warn("路由内容加载失败", err);
+      });
       const targetEl = spaceEls[targetSpace];
       clearTimeout(revealTimer);
       for (const el of Object.values(spaceEls)) el.classList.remove("is-revealing");
       targetEl.classList.add("is-revealing");
       revealTimer = setTimeout(() => targetEl.classList.remove("is-revealing"), 720);
     });
-  } else {
-    commitSpace(targetSpace, route, { ...opts, instantNav: opts.instant });
+    return Promise.resolve(true);
   }
+  return commitSpace(targetSpace, route, { ...opts, instantNav: opts.instant });
 }
 
 const navigate = connectNavigation({
@@ -438,7 +512,7 @@ const navigate = connectNavigation({
 function goSpace(spaceId) {
   if (spaceId === activeSpace) return;
   if (spaceId === "articles") {
-    navigate({ space: "articles", slug: reader.currentSlug || posts[0]?.slug });
+    navigate({ space: "articles", slug: reader.currentSlug || reader.firstSlug || latestPosts[0]?.slug });
   } else if (spaceId === "projects") {
     navigate({ space: "projects" });
   } else {
@@ -449,10 +523,95 @@ function goSpace(spaceId) {
 // 右下角放大版可露希尔向导与三空间切换按钮
 closureGuide = mountClosureGuide(closureGuideEl, { onNavigateSpace: goSpace });
 
+/** 首页并行加载全部书桌卡片数据，各域失败互相隔离，不阻断文章阅读与终端。 */
+async function hydrateDesk() {
+  const [profileRes, noteRes, holidayRes, postsRes, artworksRes, musicRes, githubRes] = await Promise.allSettled([
+    fetchSiteProfile(),
+    fetchDeskNote(),
+    fetchHolidayCalendar(),
+    fetchPostsPage({ pageSize: 30 }),
+    fetchArtworks(),
+    fetchMusicLibrary(),
+    fetchGithubActivity(),
+  ]);
+
+  if (profileRes.status === "fulfilled") {
+    applyLiveProfile(profileRes.value);
+  } else {
+    terminal.startWelcome();
+  }
+
+  if (noteRes.status === "fulfilled") {
+    mountStickyNote($("#desk-sticky-slot"), noteRes.value);
+  } else {
+    mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
+  }
+
+  if (holidayRes.status === "fulfilled") {
+    deskCalCard.setHolidays(holidayRes.value);
+  }
+
+  if (postsRes.status === "fulfilled") {
+    const firstPage = postsRes.value;
+    latestPosts = firstPage.posts;
+    totalPostCount = firstPage.totalMatches;
+    renderNotesCard(latestPosts, totalPostCount);
+    terminal.setPosts(latestPosts);
+    // 若文章超过首页分页上限，后台按游标补全终端索引（ls/search/read）。
+    if (firstPage.nextPageToken) {
+      fetchAllPosts().then((all) => {
+        if (all.length) terminal.setPosts(all);
+      }).catch(() => {});
+    }
+  } else {
+    renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
+  }
+
+  if (artworksRes.status === "fulfilled") {
+    photoStack.setPhotos(artworksRes.value, "暂无展示作品");
+  } else {
+    photoStack.setPhotos([], "图库暂时不可用");
+  }
+
+  if (musicRes.status === "fulfilled") {
+    cdPlayer.setLibrary(musicRes.value);
+  } else {
+    cdPlayer.setLibrary({ playlists: [], tracks: [] });
+  }
+
+  if (githubRes.status === "fulfilled") {
+    mountGithubCard($("#desk-github-slot"), githubRes.value, liveProfile);
+  } else {
+    mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "GitHub 贡献数据暂时不可用" });
+  }
+
+  return profileRes.status === "fulfilled" || postsRes.status === "fulfilled";
+}
+
+function dismissStaticPage() {
+  $("#static-page")?.remove();
+  document.body.classList.remove("has-static-page");
+}
+
+// 启动初始路由接管：仅在路由加载成功后才移除静态首屏，API 故障时保留无 JS 首屏可读。
 const initialRoute = readRoute(location.pathname, siteBase.pathname) ?? { space: "desk" };
-displayRoute(initialRoute, { fragment: location.hash, instant: true });
-$("#static-page")?.remove();
-document.body.classList.remove("has-static-page");
+const deskReady = hydrateDesk();
+(async () => {
+  try {
+    if (initialRoute.space === "desk") {
+      await displayRoute(initialRoute, { fragment: location.hash, instant: true });
+      const ok = await deskReady;
+      if (ok || !$("#static-page")) dismissStaticPage();
+    } else {
+      const ok = await displayRoute(initialRoute, { fragment: location.hash, instant: true });
+      if (ok) dismissStaticPage();
+    }
+  } catch (err) {
+    if (!isAbortError(err)) {
+      console.warn("初始路由接管失败，保留静态首屏", err);
+    }
+  }
+})();
 
 // 顶栏导航与文章链接拦截
 for (const btn of navButtons) {

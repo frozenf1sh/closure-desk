@@ -5,26 +5,6 @@ const LUNAR_DAYS = [
   "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十",
 ];
 
-// 2026–2028 中国法定节假日表（首日与结束日，用于计算距离下一次假期天数）
-const HOLIDAYS = [
-  { name: "元旦", start: "2026-01-01", end: "2026-01-03" },
-  { name: "春节", start: "2026-02-17", end: "2026-02-23" },
-  { name: "清明", start: "2026-04-05", end: "2026-04-07" },
-  { name: "五一", start: "2026-05-01", end: "2026-05-05" },
-  { name: "端午", start: "2026-06-19", end: "2026-06-21" },
-  { name: "中秋", start: "2026-09-25", end: "2026-09-27" },
-  { name: "国庆", start: "2026-10-01", end: "2026-10-07" },
-  { name: "元旦", start: "2027-01-01", end: "2027-01-03" },
-  { name: "春节", start: "2027-02-06", end: "2027-02-12" },
-  { name: "清明", start: "2027-04-05", end: "2027-04-07" },
-  { name: "五一", start: "2027-05-01", end: "2027-05-05" },
-  { name: "端午", start: "2027-06-09", end: "2027-06-11" },
-  { name: "中秋", start: "2027-09-15", end: "2027-09-17" },
-  { name: "国庆", start: "2027-10-01", end: "2027-10-07" },
-  { name: "元旦", start: "2028-01-01", end: "2028-01-03" },
-  { name: "春节", start: "2028-01-26", end: "2028-02-01" },
-];
-
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
@@ -54,9 +34,11 @@ function parseLocalDate(iso) {
   return new Date(y, m - 1, d);
 }
 
-function nextHolidayInfo(now) {
+/** 按后端下发的有序假期区间计算距离下一次假期的天数，空清单时兜底到次年元旦。 */
+function nextHolidayInfo(now, holidays) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  for (const h of HOLIDAYS) {
+  for (const h of holidays) {
+    if (!h?.start || !h?.end) continue;
     const start = parseLocalDate(h.start);
     const end = parseLocalDate(h.end);
     if (today >= start && today <= end) {
@@ -73,8 +55,9 @@ function nextHolidayInfo(now) {
 }
 
 /** 挂载紧凑克制的机械翻页日历卡（双位翻页板、星期农历与距离下一次假期倒数）。 */
-export function mountDeskCalendarCard(root, { onOpenCalendar } = {}) {
-  if (!root) return;
+export function mountDeskCalendarCard(root, { holidays: initialHolidays = [], onOpenCalendar } = {}) {
+  if (!root) return { setHolidays() {} };
+  let holidays = Array.isArray(initialHolidays) ? [...initialHolidays] : [];
 
   function render() {
     const now = new Date();
@@ -84,7 +67,7 @@ export function mountDeskCalendarCard(root, { onOpenCalendar } = {}) {
     const wd = WEEKDAYS[now.getDay()];
     const weekNum = isoWeekNumber(now);
     const lunar = formatLunar(now);
-    const holiday = nextHolidayInfo(now);
+    const holiday = nextHolidayInfo(now, holidays);
 
     root.innerHTML = `<button class="tear-cal-btn" type="button" aria-label="展开桌面月历">
       <div class="tear-cal-top">
@@ -104,4 +87,11 @@ export function mountDeskCalendarCard(root, { onOpenCalendar } = {}) {
 
   render();
   root.addEventListener("click", () => onOpenCalendar?.());
+
+  return {
+    setHolidays(next) {
+      holidays = Array.isArray(next) ? [...next] : [];
+      render();
+    },
+  };
 }
