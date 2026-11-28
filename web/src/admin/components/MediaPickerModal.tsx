@@ -11,6 +11,7 @@ import { AdminIcon } from "./AdminIcons.tsx";
 import { pushToast } from "./Toast.tsx";
 
 const STAGE_LABEL: Record<UploadProgress["stage"], string> = {
+  optimizing: "优化图片",
   hashing: "准备文件",
   preparing: "请求上传",
   uploading: "上传中",

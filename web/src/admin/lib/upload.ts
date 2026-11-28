@@ -1,14 +1,15 @@
 /**
  * Cloudflare R2 / S3Mock 三步预签名直传模块：
- * 1. 浏览器端通过 WebCrypto 计算文件 SHA-256；
+ * 1. 浏览器端预处理图片，再通过 WebCrypto 计算最终上传文件的 SHA-256；
  * 2. 调用 MediaAdminService.BeginUpload 登记上传意图并获取暂存 PUT 目标与受控请求头；
  * 3. 通过 XHR 直传对象存储（支持进度与取消），再调用 CompleteUpload 触发服务端内容校验与转存。
  */
 import { AssetState, type Asset } from "../../gen/closuredesk/media/v1/admin_pb.ts";
+import { prepareImageUpload } from "./image-upload.ts";
 import { makeMutation, mediaAdminClient } from "./rpc.ts";
 
 export interface UploadProgress {
-  stage: "hashing" | "preparing" | "uploading" | "verifying";
+  stage: "optimizing" | "hashing" | "preparing" | "uploading" | "verifying";
   percent: number;
 }
 
@@ -104,17 +105,24 @@ export async function uploadMediaAsset(
   } = {},
 ): Promise<Asset> {
   const { onProgress, signal } = options;
+  const contentType = inferContentType(file);
+  let uploadFile = file;
+  if (contentType.startsWith("image/")) {
+    onProgress?.({ stage: "optimizing", percent: 0 });
+    uploadFile = await prepareImageUpload(file, contentType, signal);
+  }
+  signal?.throwIfAborted();
   onProgress?.({ stage: "hashing", percent: 0 });
-  const sha256Hex = await computeSha256Hex(file);
+  const sha256Hex = await computeSha256Hex(uploadFile);
   if (signal?.aborted) throw new DOMException("上传已取消", "AbortError");
 
   onProgress?.({ stage: "preparing", percent: 5 });
   const beginRes = await mediaAdminClient.beginUpload(
     {
       mutation: makeMutation(),
-      filename: file.name,
-      contentType: inferContentType(file),
-      sizeBytes: BigInt(file.size),
+      filename: uploadFile.name,
+      contentType: uploadFile.type || contentType,
+      sizeBytes: BigInt(uploadFile.size),
       sha256Hex,
     },
     { signal },
@@ -130,7 +138,7 @@ export async function uploadMediaAsset(
   await putPresigned(
     target.url,
     target.headers ?? {},
-    file,
+    uploadFile,
     (pct) => onProgress?.({ stage: "uploading", percent: Math.max(10, Math.min(92, 10 + Math.round(pct * 0.82))) }),
     signal,
   );

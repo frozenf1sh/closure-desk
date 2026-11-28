@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2m8AAAAASUVORK5CYII=",
@@ -109,7 +110,8 @@ async function installAdminMock(page) {
   await page.route("**/media/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG }));
   await page.route("**/auth/media/**", (route) => route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG }));
   await page.route("**/presigned-upload/**", (route) => {
-    calls.push({ kind: "presigned-put", headers: route.request().headers() });
+    const request = route.request();
+    calls.push({ kind: "presigned-put", headers: request.headers(), body: request.postDataBuffer() });
     return route.fulfill({ status: 200, body: "" });
   });
 
@@ -428,12 +430,15 @@ async function installAdminMock(page) {
           },
         });
       case "closuredesk.media.v1.MediaAdminService/CompleteUpload": {
+        const { filename, contentType, sizeBytes, sha256Hex } = calls.findLast(
+          (call) => call.procedure?.endsWith("/BeginUpload"),
+        ).payload;
         const ready = {
           id: payload.assetId,
-          filename: "sample.png",
-          contentType: "image/png",
-          sizeBytes: String(TINY_PNG.length),
-          sha256Hex: "b".repeat(64),
+          filename,
+          contentType,
+          sizeBytes,
+          sha256Hex,
           state: "ASSET_STATE_READY",
           etag: "2",
           createdAt: "2026-11-27T09:10:01Z",
@@ -580,9 +585,70 @@ test("文章自动 slug、结构化写作台预览缓存、发布与存储自定
   await expect(page.locator('[data-asset-card="asset-in-use"]')).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({ name: "sample.png", mimeType: "image/png", buffer: TINY_PNG });
   await expect(page.locator('[data-asset-card="asset-new-1"]')).toBeVisible();
+  const originalUpload = calls.find((call) => call.kind === "presigned-put");
+  expect(originalUpload.headers["content-type"]).toBe("image/png");
+  expect(originalUpload.body).toEqual(TINY_PNG);
 
   await page.locator('[data-delete-asset="asset-in-use"]').click();
   await expect(page.locator("[data-confirm-dialog]")).toBeVisible();
   await page.locator("[data-confirm-accept]").click();
   await expect(page.locator(".adm-alert.is-danger")).toContainText("正被其他内容引用");
+});
+
+test("存储上传将 PNG 优化为 WebP 并按转换后的文件签名", async ({ page }) => {
+  const calls = await installAdminMock(page);
+  await page.goto("/admin/");
+  await page.locator("[data-dev-login]").click();
+  await page.locator('[data-admin-nav="settings"]').click();
+  await page.locator('[data-settings-tab="media"]').click();
+  const pngBase64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const context = canvas.getContext("2d");
+    const gradient = context.createLinearGradient(0, 0, 640, 480);
+    gradient.addColorStop(0, "#ff5733");
+    gradient.addColorStop(0.4, "#19467f");
+    gradient.addColorStop(1, "#85cc31");
+    context.fillStyle = gradient;
+    context.fillRect(20, 20, 600, 440);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const png = Buffer.from(pngBase64, "base64");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "画廊 Sample 01.PNG",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(page.locator('[data-asset-card="asset-new-1"]')).toContainText("画廊-sample-01.webp");
+
+  const { payload } = calls.find((call) => call.procedure?.endsWith("/BeginUpload"));
+  const { headers, body } = calls.find((call) => call.kind === "presigned-put");
+  expect(body.length).toBeLessThan(png.length);
+  expect(headers["content-type"]).toBe("image/webp");
+  expect(headers["x-signed-check"]).toBe("ok");
+  expect(payload).toMatchObject({
+    filename: "画廊-sample-01.webp",
+    contentType: "image/webp",
+    sizeBytes: String(body.length),
+    sha256Hex: createHash("sha256").update(body).digest("hex"),
+  });
+
+  const image = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/webp" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      cornerAlpha: context.getImageData(0, 0, 1, 1).data[3],
+      centerAlpha: context.getImageData(320, 240, 1, 1).data[3],
+    };
+  }, body.toString("base64"));
+  expect(image).toEqual({ width: 640, height: 480, cornerAlpha: 0, centerAlpha: 255 });
 });

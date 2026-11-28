@@ -814,7 +814,9 @@ export function PostEditorPage({ id }: { id: string }) {
       <ConflictBanner message={conflictMsg} onReload={() => void loadPost()} onDismiss={() => setConflictMsg("")} />
       {error && <div class="adm-alert is-danger">{error}</div>}
       {uploadState && (
-        <div class="adm-alert is-info">正在上传插图（{uploadState.percent}%）…</div>
+        <div class="adm-alert is-info">
+          正在{uploadState.stage === "optimizing" ? "优化" : "上传"}插图（{uploadState.percent}%）…
+        </div>
       )}
 
       {pendingBackup && (

@@ -60,7 +60,8 @@ export function MediaPage({ embedded = false }: { embedded?: boolean }) {
       try {
         const uploaded = await uploadMediaAsset(file, {
           onProgress: (p: UploadProgress) => {
-            setUploadQueueMsg(`(${i + 1}/${files.length}) 上传 ${file.name} (${p.percent}%)…`);
+            const action = p.stage === "optimizing" ? "优化图片" : "上传";
+            setUploadQueueMsg(`(${i + 1}/${files.length}) ${action} ${file.name} (${p.percent}%)…`);
           },
         });
         setAssets((prev) => [uploaded, ...prev.filter((x) => x.id !== uploaded.id)]);

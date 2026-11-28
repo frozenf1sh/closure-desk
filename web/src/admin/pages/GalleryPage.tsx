@@ -180,7 +180,9 @@ export function GalleryPage() {
       const file = list[0];
       try {
         const asset = await uploadMediaAsset(file, {
-          onProgress: (p: UploadProgress) => setUploadMsg(`正在上传 ${file.name} (${p.percent}%)…`),
+          onProgress: (p: UploadProgress) => setUploadMsg(
+            `正在${p.stage === "optimizing" ? "优化" : "上传"} ${file.name} (${p.percent}%)…`,
+          ),
         });
         const preview = await resolveAdminAssetPreview(asset.id).catch(() => "");
         const blank = {
@@ -208,7 +210,9 @@ export function GalleryPage() {
       const file = list[i];
       try {
         const asset = await uploadMediaAsset(file, {
-          onProgress: (p: UploadProgress) => setUploadMsg(`(${i + 1}/${list.length}) 上传 ${file.name} (${p.percent}%)…`),
+          onProgress: (p: UploadProgress) => setUploadMsg(
+            `(${i + 1}/${list.length}) ${p.stage === "optimizing" ? "优化" : "上传"} ${file.name} (${p.percent}%)…`,
+          ),
         });
         const res = await galleryAdminClient.createArtwork({
           mutation: makeMutation(),
