@@ -9,7 +9,7 @@ WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN npm install --global pnpm@12.16.1 && pnpm install --frozen-lockfile
 
-COPY web/index.html web/vite.config.js ./
+COPY web/index.html web/vite.config.js web/tsconfig.json ./
 COPY web/admin/ ./admin/
 COPY web/content/ ./content/
 COPY web/public/ ./public/

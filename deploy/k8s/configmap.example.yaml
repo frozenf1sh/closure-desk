@@ -1,0 +1,14 @@
+# 生产 ConfigMap 示例模板（首次初始化集群时复制并填写真实值后手动 apply，不要提交真实账号信息）
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: closure-desk-config
+  namespace: closure-desk
+data:
+  LISTEN_ADDR: "0.0.0.0:8081"
+  METRICS_LISTEN_ADDR: "127.0.0.1:9090"
+  SITE_URL: "https://blog.example.com/"
+  DATABASE_MAX_CONNS: "8"
+  R2_ENDPOINT: "https://<cloudflare-account-id>.r2.cloudflarestorage.com"
+  R2_BUCKET: "closure-desk"
+  ADMIN_USERNAME: "<admin-username>"

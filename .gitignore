@@ -6,4 +6,5 @@ playwright-report/
 .env
 .env.*
 .dev/
+scripts/*.local.sh
 *.log

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: closure-desk
+  labels:
+    app.kubernetes.io/part-of: closure-desk
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: closure-desk
+  namespace: closure-desk
+automountServiceAccountToken: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: closure-desk
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
