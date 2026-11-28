@@ -6,7 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Mutation } from "../../common/v1/common_pb";
 import { file_closuredesk_common_v1_common } from "../../common/v1/common_pb";
-import type { DeskNote, HolidayCalendar, Profile } from "./site_pb";
+import type { DeskNote, Profile } from "./site_pb";
 import { file_closuredesk_site_v1_site } from "./site_pb";
 import type { FieldMask } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_field_mask } from "@bufbuild/protobuf/wkt";
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file closuredesk/site/v1/admin.proto.
  */
 export const file_closuredesk_site_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbG9zdXJlZGVzay9zaXRlL3YxL2FkbWluLnByb3RvEhNjbG9zdXJlZGVzay5zaXRlLnYxIqkBChRVcGRhdGVQcm9maWxlUmVxdWVzdBIxCghtdXRhdGlvbhgBIAEoCzIfLmNsb3N1cmVkZXNrLmNvbW1vbi52MS5NdXRhdGlvbhItCgdwcm9maWxlGAIgASgLMhwuY2xvc3VyZWRlc2suc2l0ZS52MS5Qcm9maWxlEi8KC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJUChVVcGRhdGVQcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzIcLmNsb3N1cmVkZXNrLnNpdGUudjEuUHJvZmlsZRIMCgRldGFnGAIgASgJIqgBChVVcGRhdGVEZXNrTm90ZVJlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SKwoEbm90ZRgCIAEoCzIdLmNsb3N1cmVkZXNrLnNpdGUudjEuRGVza05vdGUSLwoLdXBkYXRlX21hc2sYAyABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIlMKFlVwZGF0ZURlc2tOb3RlUmVzcG9uc2USKwoEbm90ZRgBIAEoCzIdLmNsb3N1cmVkZXNrLnNpdGUudjEuRGVza05vdGUSDAoEZXRhZxgCIAEoCSKJAQocVXBkYXRlSG9saWRheUNhbGVuZGFyUmVxdWVzdBIxCghtdXRhdGlvbhgBIAEoCzIfLmNsb3N1cmVkZXNrLmNvbW1vbi52MS5NdXRhdGlvbhI2CghjYWxlbmRhchgCIAEoCzIkLmNsb3N1cmVkZXNrLnNpdGUudjEuSG9saWRheUNhbGVuZGFyImUKHVVwZGF0ZUhvbGlkYXlDYWxlbmRhclJlc3BvbnNlEjYKCGNhbGVuZGFyGAEgASgLMiQuY2xvc3VyZWRlc2suc2l0ZS52MS5Ib2xpZGF5Q2FsZW5kYXISDAoEZXRhZxgCIAEoCTLlAgoQU2l0ZUFkbWluU2VydmljZRJmCg1VcGRhdGVQcm9maWxlEikuY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBoqLmNsb3N1cmVkZXNrLnNpdGUudjEuVXBkYXRlUHJvZmlsZVJlc3BvbnNlEmkKDlVwZGF0ZURlc2tOb3RlEiouY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVEZXNrTm90ZVJlcXVlc3QaKy5jbG9zdXJlZGVzay5zaXRlLnYxLlVwZGF0ZURlc2tOb3RlUmVzcG9uc2USfgoVVXBkYXRlSG9saWRheUNhbGVuZGFyEjEuY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVIb2xpZGF5Q2FsZW5kYXJSZXF1ZXN0GjIuY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVIb2xpZGF5Q2FsZW5kYXJSZXNwb25zZUJKWkhnaXRodWIuY29tL2Zyb3plbmYxc2gvY2xvc3VyZS1kZXNrL3NlcnZlci9nZW4vY2xvc3VyZWRlc2svc2l0ZS92MTtzaXRldjFiBnByb3RvMw", [file_closuredesk_common_v1_common, file_closuredesk_site_v1_site, file_google_protobuf_field_mask]);
+  fileDesc("Ch9jbG9zdXJlZGVzay9zaXRlL3YxL2FkbWluLnByb3RvEhNjbG9zdXJlZGVzay5zaXRlLnYxIqkBChRVcGRhdGVQcm9maWxlUmVxdWVzdBIxCghtdXRhdGlvbhgBIAEoCzIfLmNsb3N1cmVkZXNrLmNvbW1vbi52MS5NdXRhdGlvbhItCgdwcm9maWxlGAIgASgLMhwuY2xvc3VyZWRlc2suc2l0ZS52MS5Qcm9maWxlEi8KC3VwZGF0ZV9tYXNrGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLkZpZWxkTWFzayJUChVVcGRhdGVQcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzIcLmNsb3N1cmVkZXNrLnNpdGUudjEuUHJvZmlsZRIMCgRldGFnGAIgASgJIqgBChVVcGRhdGVEZXNrTm90ZVJlcXVlc3QSMQoIbXV0YXRpb24YASABKAsyHy5jbG9zdXJlZGVzay5jb21tb24udjEuTXV0YXRpb24SKwoEbm90ZRgCIAEoCzIdLmNsb3N1cmVkZXNrLnNpdGUudjEuRGVza05vdGUSLwoLdXBkYXRlX21hc2sYAyABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIlMKFlVwZGF0ZURlc2tOb3RlUmVzcG9uc2USKwoEbm90ZRgBIAEoCzIdLmNsb3N1cmVkZXNrLnNpdGUudjEuRGVza05vdGUSDAoEZXRhZxgCIAEoCTLlAQoQU2l0ZUFkbWluU2VydmljZRJmCg1VcGRhdGVQcm9maWxlEikuY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBoqLmNsb3N1cmVkZXNrLnNpdGUudjEuVXBkYXRlUHJvZmlsZVJlc3BvbnNlEmkKDlVwZGF0ZURlc2tOb3RlEiouY2xvc3VyZWRlc2suc2l0ZS52MS5VcGRhdGVEZXNrTm90ZVJlcXVlc3QaKy5jbG9zdXJlZGVzay5zaXRlLnYxLlVwZGF0ZURlc2tOb3RlUmVzcG9uc2VCSlpIZ2l0aHViLmNvbS9mcm96ZW5mMXNoL2Nsb3N1cmUtZGVzay9zZXJ2ZXIvZ2VuL2Nsb3N1cmVkZXNrL3NpdGUvdjE7c2l0ZXYxYgZwcm90bzM", [file_closuredesk_common_v1_common, file_closuredesk_site_v1_site, file_google_protobuf_field_mask]);
 
 /**
  * @generated from message closuredesk.site.v1.UpdateProfileRequest
@@ -117,50 +117,6 @@ export const UpdateDeskNoteResponseSchema: GenMessage<UpdateDeskNoteResponse> = 
   messageDesc(file_closuredesk_site_v1_admin, 3);
 
 /**
- * @generated from message closuredesk.site.v1.UpdateHolidayCalendarRequest
- */
-export type UpdateHolidayCalendarRequest = Message<"closuredesk.site.v1.UpdateHolidayCalendarRequest"> & {
-  /**
-   * @generated from field: closuredesk.common.v1.Mutation mutation = 1;
-   */
-  mutation?: Mutation | undefined;
-
-  /**
-   * @generated from field: closuredesk.site.v1.HolidayCalendar calendar = 2;
-   */
-  calendar?: HolidayCalendar | undefined;
-};
-
-/**
- * Describes the message closuredesk.site.v1.UpdateHolidayCalendarRequest.
- * Use `create(UpdateHolidayCalendarRequestSchema)` to create a new message.
- */
-export const UpdateHolidayCalendarRequestSchema: GenMessage<UpdateHolidayCalendarRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_admin, 4);
-
-/**
- * @generated from message closuredesk.site.v1.UpdateHolidayCalendarResponse
- */
-export type UpdateHolidayCalendarResponse = Message<"closuredesk.site.v1.UpdateHolidayCalendarResponse"> & {
-  /**
-   * @generated from field: closuredesk.site.v1.HolidayCalendar calendar = 1;
-   */
-  calendar?: HolidayCalendar | undefined;
-
-  /**
-   * @generated from field: string etag = 2;
-   */
-  etag: string;
-};
-
-/**
- * Describes the message closuredesk.site.v1.UpdateHolidayCalendarResponse.
- * Use `create(UpdateHolidayCalendarResponseSchema)` to create a new message.
- */
-export const UpdateHolidayCalendarResponseSchema: GenMessage<UpdateHolidayCalendarResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_admin, 5);
-
-/**
  * @generated from service closuredesk.site.v1.SiteAdminService
  */
 export const SiteAdminService: GenService<{
@@ -179,14 +135,6 @@ export const SiteAdminService: GenService<{
     methodKind: "unary";
     input: typeof UpdateDeskNoteRequestSchema;
     output: typeof UpdateDeskNoteResponseSchema;
-  },
-  /**
-   * @generated from rpc closuredesk.site.v1.SiteAdminService.UpdateHolidayCalendar
-   */
-  updateHolidayCalendar: {
-    methodKind: "unary";
-    input: typeof UpdateHolidayCalendarRequestSchema;
-    output: typeof UpdateHolidayCalendarResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_closuredesk_site_v1_admin, 0);

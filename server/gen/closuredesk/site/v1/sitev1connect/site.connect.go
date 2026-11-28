@@ -37,16 +37,12 @@ const (
 	SiteServiceGetProfileProcedure = "/closuredesk.site.v1.SiteService/GetProfile"
 	// SiteServiceGetDeskNoteProcedure is the fully-qualified name of the SiteService's GetDeskNote RPC.
 	SiteServiceGetDeskNoteProcedure = "/closuredesk.site.v1.SiteService/GetDeskNote"
-	// SiteServiceGetHolidayCalendarProcedure is the fully-qualified name of the SiteService's
-	// GetHolidayCalendar RPC.
-	SiteServiceGetHolidayCalendarProcedure = "/closuredesk.site.v1.SiteService/GetHolidayCalendar"
 )
 
 // SiteServiceClient is a client for the closuredesk.site.v1.SiteService service.
 type SiteServiceClient interface {
 	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
 	GetDeskNote(context.Context, *connect.Request[v1.GetDeskNoteRequest]) (*connect.Response[v1.GetDeskNoteResponse], error)
-	GetHolidayCalendar(context.Context, *connect.Request[v1.GetHolidayCalendarRequest]) (*connect.Response[v1.GetHolidayCalendarResponse], error)
 }
 
 // NewSiteServiceClient constructs a client for the closuredesk.site.v1.SiteService service. By
@@ -74,21 +70,13 @@ func NewSiteServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		getHolidayCalendar: connect.NewClient[v1.GetHolidayCalendarRequest, v1.GetHolidayCalendarResponse](
-			httpClient,
-			baseURL+SiteServiceGetHolidayCalendarProcedure,
-			connect.WithSchema(siteServiceMethods.ByName("GetHolidayCalendar")),
-			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // siteServiceClient implements SiteServiceClient.
 type siteServiceClient struct {
-	getProfile         *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
-	getDeskNote        *connect.Client[v1.GetDeskNoteRequest, v1.GetDeskNoteResponse]
-	getHolidayCalendar *connect.Client[v1.GetHolidayCalendarRequest, v1.GetHolidayCalendarResponse]
+	getProfile  *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
+	getDeskNote *connect.Client[v1.GetDeskNoteRequest, v1.GetDeskNoteResponse]
 }
 
 // GetProfile calls closuredesk.site.v1.SiteService.GetProfile.
@@ -101,16 +89,10 @@ func (c *siteServiceClient) GetDeskNote(ctx context.Context, req *connect.Reques
 	return c.getDeskNote.CallUnary(ctx, req)
 }
 
-// GetHolidayCalendar calls closuredesk.site.v1.SiteService.GetHolidayCalendar.
-func (c *siteServiceClient) GetHolidayCalendar(ctx context.Context, req *connect.Request[v1.GetHolidayCalendarRequest]) (*connect.Response[v1.GetHolidayCalendarResponse], error) {
-	return c.getHolidayCalendar.CallUnary(ctx, req)
-}
-
 // SiteServiceHandler is an implementation of the closuredesk.site.v1.SiteService service.
 type SiteServiceHandler interface {
 	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
 	GetDeskNote(context.Context, *connect.Request[v1.GetDeskNoteRequest]) (*connect.Response[v1.GetDeskNoteResponse], error)
-	GetHolidayCalendar(context.Context, *connect.Request[v1.GetHolidayCalendarRequest]) (*connect.Response[v1.GetHolidayCalendarResponse], error)
 }
 
 // NewSiteServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -134,21 +116,12 @@ func NewSiteServiceHandler(svc SiteServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	siteServiceGetHolidayCalendarHandler := connect.NewUnaryHandler(
-		SiteServiceGetHolidayCalendarProcedure,
-		svc.GetHolidayCalendar,
-		connect.WithSchema(siteServiceMethods.ByName("GetHolidayCalendar")),
-		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/closuredesk.site.v1.SiteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SiteServiceGetProfileProcedure:
 			siteServiceGetProfileHandler.ServeHTTP(w, r)
 		case SiteServiceGetDeskNoteProcedure:
 			siteServiceGetDeskNoteHandler.ServeHTTP(w, r)
-		case SiteServiceGetHolidayCalendarProcedure:
-			siteServiceGetHolidayCalendarHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -164,8 +137,4 @@ func (UnimplementedSiteServiceHandler) GetProfile(context.Context, *connect.Requ
 
 func (UnimplementedSiteServiceHandler) GetDeskNote(context.Context, *connect.Request[v1.GetDeskNoteRequest]) (*connect.Response[v1.GetDeskNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.site.v1.SiteService.GetDeskNote is not implemented"))
-}
-
-func (UnimplementedSiteServiceHandler) GetHolidayCalendar(context.Context, *connect.Request[v1.GetHolidayCalendarRequest]) (*connect.Response[v1.GetHolidayCalendarResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.site.v1.SiteService.GetHolidayCalendar is not implemented"))
 }

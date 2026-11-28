@@ -312,8 +312,6 @@ async function installAdminMock(page) {
         profile = { ...profile, ...(payload.profile ?? {}) };
         profileVer += 1;
         return ok({ profile, etag: String(profileVer) });
-      case "closuredesk.site.v1.SiteService/GetHolidayCalendar":
-        return ok({ calendar: { holidays: [{ name: "元旦", startDate: "2027-01-01", endDate: "2027-01-03" }] }, etag: "1" });
       case "closuredesk.activity.v1.ActivityAdminService/GetGithubSyncStatus":
         return ok({ status: { login: "frozenf1sh", running: false } });
       case "closuredesk.portfolio.v1.PortfolioService/ListProjects":

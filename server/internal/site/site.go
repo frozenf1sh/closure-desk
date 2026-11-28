@@ -1,4 +1,4 @@
-// Package site 管理站点公开资料、近况和假期三个独立聚合。
+// Package site 管理站点公开资料与近况两个独立聚合。
 package site
 
 import (
@@ -47,31 +47,18 @@ type Note struct {
 	DisplayDate string   `json:"display_date"`
 }
 
-// Holiday 是首尾均包含的公历日期区间。
-type Holiday struct {
-	Name  string `json:"name"`
-	Start string `json:"start_date"`
-	End   string `json:"end_date"`
-}
-
-// Calendar 保存管理员指定顺序的假期区间。
-type Calendar struct {
-	Holidays []Holiday `json:"holidays"`
-}
-
 var githubLogin = regexp.MustCompile(`^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$`)
 var username = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$`)
 
-// Service 管理站点下三个具有独立 etag 的聚合。
+// Service 管理站点下两个具有独立 etag 的聚合。
 type Service struct {
-	profile  settings.Store[Profile]
-	note     settings.Store[Note]
-	calendar settings.Store[Calendar]
+	profile settings.Store[Profile]
+	note    settings.Store[Note]
 }
 
 // New 装配各自独立的站点资料存储。
-func New(profile settings.Store[Profile], note settings.Store[Note], calendar settings.Store[Calendar]) *Service {
-	return &Service{profile, note, calendar}
+func New(profile settings.Store[Profile], note settings.Store[Note]) *Service {
+	return &Service{profile, note}
 }
 
 // Profile 读取当前的作者资料。
@@ -82,11 +69,6 @@ func (s *Service) Profile(ctx context.Context) (settings.Value[Profile], error) 
 // Note 读取当前近况便签。
 func (s *Service) Note(ctx context.Context) (settings.Value[Note], error) {
 	return s.note.Get(ctx)
-}
-
-// Calendar 读取当前有序假期清单。
-func (s *Service) Calendar(ctx context.Context) (settings.Value[Calendar], error) {
-	return s.calendar.Get(ctx)
 }
 
 // UpdateProfile 合并字段后检查完整的社交目标及账号格式。
@@ -109,14 +91,6 @@ func (s *Service) UpdateNote(ctx context.Context, cmd edit.Command, patch edit.P
 		}
 		return note, err
 	})
-}
-
-// ReplaceCalendar 整体替换不重叠的有序日期区间。
-func (s *Service) ReplaceCalendar(ctx context.Context, cmd edit.Command, input Calendar) (settings.Value[Calendar], error) {
-	if err := input.Validate(); err != nil {
-		return settings.Value[Calendar]{}, err
-	}
-	return s.calendar.Change(ctx, cmd, func(Calendar) (Calendar, error) { return input, nil })
 }
 
 // Validate 校验可用账号、邮箱、键、图标、色调和链接目标。
@@ -146,19 +120,6 @@ func (p Profile) Validate() error {
 			(link.Contact == nil && link.LinkURL == nil && link.CopyText != nil && *link.CopyText != "")
 		if !valid {
 			return fmt.Errorf("%w：社交链接需要唯一的有效目标", edit.ErrInvalid)
-		}
-	}
-	return nil
-}
-
-// Validate 拒绝非法日期、逆序区间和任意相互重叠的假期。
-func (c Calendar) Validate() error {
-	ordered := slices.Clone(c.Holidays)
-	slices.SortFunc(ordered, func(a, b Holiday) int { return strings.Compare(a.Start, b.Start) })
-	for i, holiday := range ordered {
-		if strings.TrimSpace(holiday.Name) == "" || !ValidDate(holiday.Start) || !ValidDate(holiday.End) || holiday.Start > holiday.End ||
-			(i > 0 && ordered[i-1].End >= holiday.Start) {
-			return fmt.Errorf("%w：假期需要有效名称和互不重叠的日期区间", edit.ErrInvalid)
 		}
 	}
 	return nil

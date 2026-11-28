@@ -247,110 +247,6 @@ func (x *UpdateDeskNoteResponse) GetEtag() string {
 	return ""
 }
 
-type UpdateHolidayCalendarRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mutation      *v1.Mutation           `protobuf:"bytes,1,opt,name=mutation,proto3" json:"mutation,omitempty"`
-	Calendar      *HolidayCalendar       `protobuf:"bytes,2,opt,name=calendar,proto3" json:"calendar,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateHolidayCalendarRequest) Reset() {
-	*x = UpdateHolidayCalendarRequest{}
-	mi := &file_closuredesk_site_v1_admin_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateHolidayCalendarRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateHolidayCalendarRequest) ProtoMessage() {}
-
-func (x *UpdateHolidayCalendarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_admin_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateHolidayCalendarRequest.ProtoReflect.Descriptor instead.
-func (*UpdateHolidayCalendarRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_admin_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *UpdateHolidayCalendarRequest) GetMutation() *v1.Mutation {
-	if x != nil {
-		return x.Mutation
-	}
-	return nil
-}
-
-func (x *UpdateHolidayCalendarRequest) GetCalendar() *HolidayCalendar {
-	if x != nil {
-		return x.Calendar
-	}
-	return nil
-}
-
-type UpdateHolidayCalendarResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Calendar      *HolidayCalendar       `protobuf:"bytes,1,opt,name=calendar,proto3" json:"calendar,omitempty"`
-	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateHolidayCalendarResponse) Reset() {
-	*x = UpdateHolidayCalendarResponse{}
-	mi := &file_closuredesk_site_v1_admin_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateHolidayCalendarResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateHolidayCalendarResponse) ProtoMessage() {}
-
-func (x *UpdateHolidayCalendarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_admin_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateHolidayCalendarResponse.ProtoReflect.Descriptor instead.
-func (*UpdateHolidayCalendarResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_admin_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *UpdateHolidayCalendarResponse) GetCalendar() *HolidayCalendar {
-	if x != nil {
-		return x.Calendar
-	}
-	return nil
-}
-
-func (x *UpdateHolidayCalendarResponse) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
 var File_closuredesk_site_v1_admin_proto protoreflect.FileDescriptor
 
 const file_closuredesk_site_v1_admin_proto_rawDesc = "" +
@@ -371,17 +267,10 @@ const file_closuredesk_site_v1_admin_proto_rawDesc = "" +
 	"updateMask\"_\n" +
 	"\x16UpdateDeskNoteResponse\x121\n" +
 	"\x04note\x18\x01 \x01(\v2\x1d.closuredesk.site.v1.DeskNoteR\x04note\x12\x12\n" +
-	"\x04etag\x18\x02 \x01(\tR\x04etag\"\x9d\x01\n" +
-	"\x1cUpdateHolidayCalendarRequest\x12;\n" +
-	"\bmutation\x18\x01 \x01(\v2\x1f.closuredesk.common.v1.MutationR\bmutation\x12@\n" +
-	"\bcalendar\x18\x02 \x01(\v2$.closuredesk.site.v1.HolidayCalendarR\bcalendar\"u\n" +
-	"\x1dUpdateHolidayCalendarResponse\x12@\n" +
-	"\bcalendar\x18\x01 \x01(\v2$.closuredesk.site.v1.HolidayCalendarR\bcalendar\x12\x12\n" +
-	"\x04etag\x18\x02 \x01(\tR\x04etag2\xe5\x02\n" +
+	"\x04etag\x18\x02 \x01(\tR\x04etag2\xe5\x01\n" +
 	"\x10SiteAdminService\x12f\n" +
 	"\rUpdateProfile\x12).closuredesk.site.v1.UpdateProfileRequest\x1a*.closuredesk.site.v1.UpdateProfileResponse\x12i\n" +
-	"\x0eUpdateDeskNote\x12*.closuredesk.site.v1.UpdateDeskNoteRequest\x1a+.closuredesk.site.v1.UpdateDeskNoteResponse\x12~\n" +
-	"\x15UpdateHolidayCalendar\x121.closuredesk.site.v1.UpdateHolidayCalendarRequest\x1a2.closuredesk.site.v1.UpdateHolidayCalendarResponseBJZHgithub.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1b\x06proto3"
+	"\x0eUpdateDeskNote\x12*.closuredesk.site.v1.UpdateDeskNoteRequest\x1a+.closuredesk.site.v1.UpdateDeskNoteResponseBJZHgithub.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1b\x06proto3"
 
 var (
 	file_closuredesk_site_v1_admin_proto_rawDescOnce sync.Once
@@ -395,43 +284,35 @@ func file_closuredesk_site_v1_admin_proto_rawDescGZIP() []byte {
 	return file_closuredesk_site_v1_admin_proto_rawDescData
 }
 
-var file_closuredesk_site_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_closuredesk_site_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_closuredesk_site_v1_admin_proto_goTypes = []any{
-	(*UpdateProfileRequest)(nil),          // 0: closuredesk.site.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),         // 1: closuredesk.site.v1.UpdateProfileResponse
-	(*UpdateDeskNoteRequest)(nil),         // 2: closuredesk.site.v1.UpdateDeskNoteRequest
-	(*UpdateDeskNoteResponse)(nil),        // 3: closuredesk.site.v1.UpdateDeskNoteResponse
-	(*UpdateHolidayCalendarRequest)(nil),  // 4: closuredesk.site.v1.UpdateHolidayCalendarRequest
-	(*UpdateHolidayCalendarResponse)(nil), // 5: closuredesk.site.v1.UpdateHolidayCalendarResponse
-	(*v1.Mutation)(nil),                   // 6: closuredesk.common.v1.Mutation
-	(*Profile)(nil),                       // 7: closuredesk.site.v1.Profile
-	(*fieldmaskpb.FieldMask)(nil),         // 8: google.protobuf.FieldMask
-	(*DeskNote)(nil),                      // 9: closuredesk.site.v1.DeskNote
-	(*HolidayCalendar)(nil),               // 10: closuredesk.site.v1.HolidayCalendar
+	(*UpdateProfileRequest)(nil),   // 0: closuredesk.site.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),  // 1: closuredesk.site.v1.UpdateProfileResponse
+	(*UpdateDeskNoteRequest)(nil),  // 2: closuredesk.site.v1.UpdateDeskNoteRequest
+	(*UpdateDeskNoteResponse)(nil), // 3: closuredesk.site.v1.UpdateDeskNoteResponse
+	(*v1.Mutation)(nil),            // 4: closuredesk.common.v1.Mutation
+	(*Profile)(nil),                // 5: closuredesk.site.v1.Profile
+	(*fieldmaskpb.FieldMask)(nil),  // 6: google.protobuf.FieldMask
+	(*DeskNote)(nil),               // 7: closuredesk.site.v1.DeskNote
 }
 var file_closuredesk_site_v1_admin_proto_depIdxs = []int32{
-	6,  // 0: closuredesk.site.v1.UpdateProfileRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	7,  // 1: closuredesk.site.v1.UpdateProfileRequest.profile:type_name -> closuredesk.site.v1.Profile
-	8,  // 2: closuredesk.site.v1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
-	7,  // 3: closuredesk.site.v1.UpdateProfileResponse.profile:type_name -> closuredesk.site.v1.Profile
-	6,  // 4: closuredesk.site.v1.UpdateDeskNoteRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	9,  // 5: closuredesk.site.v1.UpdateDeskNoteRequest.note:type_name -> closuredesk.site.v1.DeskNote
-	8,  // 6: closuredesk.site.v1.UpdateDeskNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
-	9,  // 7: closuredesk.site.v1.UpdateDeskNoteResponse.note:type_name -> closuredesk.site.v1.DeskNote
-	6,  // 8: closuredesk.site.v1.UpdateHolidayCalendarRequest.mutation:type_name -> closuredesk.common.v1.Mutation
-	10, // 9: closuredesk.site.v1.UpdateHolidayCalendarRequest.calendar:type_name -> closuredesk.site.v1.HolidayCalendar
-	10, // 10: closuredesk.site.v1.UpdateHolidayCalendarResponse.calendar:type_name -> closuredesk.site.v1.HolidayCalendar
-	0,  // 11: closuredesk.site.v1.SiteAdminService.UpdateProfile:input_type -> closuredesk.site.v1.UpdateProfileRequest
-	2,  // 12: closuredesk.site.v1.SiteAdminService.UpdateDeskNote:input_type -> closuredesk.site.v1.UpdateDeskNoteRequest
-	4,  // 13: closuredesk.site.v1.SiteAdminService.UpdateHolidayCalendar:input_type -> closuredesk.site.v1.UpdateHolidayCalendarRequest
-	1,  // 14: closuredesk.site.v1.SiteAdminService.UpdateProfile:output_type -> closuredesk.site.v1.UpdateProfileResponse
-	3,  // 15: closuredesk.site.v1.SiteAdminService.UpdateDeskNote:output_type -> closuredesk.site.v1.UpdateDeskNoteResponse
-	5,  // 16: closuredesk.site.v1.SiteAdminService.UpdateHolidayCalendar:output_type -> closuredesk.site.v1.UpdateHolidayCalendarResponse
-	14, // [14:17] is the sub-list for method output_type
-	11, // [11:14] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	4,  // 0: closuredesk.site.v1.UpdateProfileRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	5,  // 1: closuredesk.site.v1.UpdateProfileRequest.profile:type_name -> closuredesk.site.v1.Profile
+	6,  // 2: closuredesk.site.v1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 3: closuredesk.site.v1.UpdateProfileResponse.profile:type_name -> closuredesk.site.v1.Profile
+	4,  // 4: closuredesk.site.v1.UpdateDeskNoteRequest.mutation:type_name -> closuredesk.common.v1.Mutation
+	7,  // 5: closuredesk.site.v1.UpdateDeskNoteRequest.note:type_name -> closuredesk.site.v1.DeskNote
+	6,  // 6: closuredesk.site.v1.UpdateDeskNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
+	7,  // 7: closuredesk.site.v1.UpdateDeskNoteResponse.note:type_name -> closuredesk.site.v1.DeskNote
+	0,  // 8: closuredesk.site.v1.SiteAdminService.UpdateProfile:input_type -> closuredesk.site.v1.UpdateProfileRequest
+	2,  // 9: closuredesk.site.v1.SiteAdminService.UpdateDeskNote:input_type -> closuredesk.site.v1.UpdateDeskNoteRequest
+	1,  // 10: closuredesk.site.v1.SiteAdminService.UpdateProfile:output_type -> closuredesk.site.v1.UpdateProfileResponse
+	3,  // 11: closuredesk.site.v1.SiteAdminService.UpdateDeskNote:output_type -> closuredesk.site.v1.UpdateDeskNoteResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_closuredesk_site_v1_admin_proto_init() }
@@ -446,7 +327,7 @@ func file_closuredesk_site_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_closuredesk_site_v1_admin_proto_rawDesc), len(file_closuredesk_site_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

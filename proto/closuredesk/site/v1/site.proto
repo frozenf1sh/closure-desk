@@ -46,24 +46,11 @@ message DeskNote {
   string display_date = 4; // YYYY-MM-DD, independent of the edit time.
 }
 
-message Holiday {
-  string name = 1;
-  string start_date = 2;
-  string end_date = 3; // Inclusive.
-}
-
-message HolidayCalendar {
-  repeated Holiday holidays = 1;
-}
-
 service SiteService {
   rpc GetProfile(GetProfileRequest) returns (GetProfileResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc GetDeskNote(GetDeskNoteRequest) returns (GetDeskNoteResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-  rpc GetHolidayCalendar(GetHolidayCalendarRequest) returns (GetHolidayCalendarResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -80,12 +67,5 @@ message GetDeskNoteRequest {}
 
 message GetDeskNoteResponse {
   DeskNote note = 1;
-  string etag = 2;
-}
-
-message GetHolidayCalendarRequest {}
-
-message GetHolidayCalendarResponse {
-  HolidayCalendar calendar = 1;
   string etag = 2;
 }

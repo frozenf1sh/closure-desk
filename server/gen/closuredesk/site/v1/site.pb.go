@@ -387,110 +387,6 @@ func (x *DeskNote) GetDisplayDate() string {
 	return ""
 }
 
-type Holiday struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	StartDate     string                 `protobuf:"bytes,2,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate       string                 `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"` // Inclusive.
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Holiday) Reset() {
-	*x = Holiday{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Holiday) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Holiday) ProtoMessage() {}
-
-func (x *Holiday) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Holiday.ProtoReflect.Descriptor instead.
-func (*Holiday) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *Holiday) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Holiday) GetStartDate() string {
-	if x != nil {
-		return x.StartDate
-	}
-	return ""
-}
-
-func (x *Holiday) GetEndDate() string {
-	if x != nil {
-		return x.EndDate
-	}
-	return ""
-}
-
-type HolidayCalendar struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Holidays      []*Holiday             `protobuf:"bytes,1,rep,name=holidays,proto3" json:"holidays,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *HolidayCalendar) Reset() {
-	*x = HolidayCalendar{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *HolidayCalendar) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*HolidayCalendar) ProtoMessage() {}
-
-func (x *HolidayCalendar) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use HolidayCalendar.ProtoReflect.Descriptor instead.
-func (*HolidayCalendar) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *HolidayCalendar) GetHolidays() []*Holiday {
-	if x != nil {
-		return x.Holidays
-	}
-	return nil
-}
-
 type GetProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -499,7 +395,7 @@ type GetProfileRequest struct {
 
 func (x *GetProfileRequest) Reset() {
 	*x = GetProfileRequest{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[5]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -511,7 +407,7 @@ func (x *GetProfileRequest) String() string {
 func (*GetProfileRequest) ProtoMessage() {}
 
 func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[5]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -524,7 +420,7 @@ func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{5}
+	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{3}
 }
 
 type GetProfileResponse struct {
@@ -538,7 +434,7 @@ type GetProfileResponse struct {
 
 func (x *GetProfileResponse) Reset() {
 	*x = GetProfileResponse{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[6]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -550,7 +446,7 @@ func (x *GetProfileResponse) String() string {
 func (*GetProfileResponse) ProtoMessage() {}
 
 func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[6]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -563,7 +459,7 @@ func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetProfileResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{6}
+	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetProfileResponse) GetProfile() *Profile {
@@ -595,7 +491,7 @@ type GetDeskNoteRequest struct {
 
 func (x *GetDeskNoteRequest) Reset() {
 	*x = GetDeskNoteRequest{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[7]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +503,7 @@ func (x *GetDeskNoteRequest) String() string {
 func (*GetDeskNoteRequest) ProtoMessage() {}
 
 func (x *GetDeskNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[7]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +516,7 @@ func (x *GetDeskNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeskNoteRequest.ProtoReflect.Descriptor instead.
 func (*GetDeskNoteRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{7}
+	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{5}
 }
 
 type GetDeskNoteResponse struct {
@@ -633,7 +529,7 @@ type GetDeskNoteResponse struct {
 
 func (x *GetDeskNoteResponse) Reset() {
 	*x = GetDeskNoteResponse{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[8]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -645,7 +541,7 @@ func (x *GetDeskNoteResponse) String() string {
 func (*GetDeskNoteResponse) ProtoMessage() {}
 
 func (x *GetDeskNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[8]
+	mi := &file_closuredesk_site_v1_site_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -658,7 +554,7 @@ func (x *GetDeskNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeskNoteResponse.ProtoReflect.Descriptor instead.
 func (*GetDeskNoteResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{8}
+	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetDeskNoteResponse) GetNote() *DeskNote {
@@ -669,94 +565,6 @@ func (x *GetDeskNoteResponse) GetNote() *DeskNote {
 }
 
 func (x *GetDeskNoteResponse) GetEtag() string {
-	if x != nil {
-		return x.Etag
-	}
-	return ""
-}
-
-type GetHolidayCalendarRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetHolidayCalendarRequest) Reset() {
-	*x = GetHolidayCalendarRequest{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetHolidayCalendarRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetHolidayCalendarRequest) ProtoMessage() {}
-
-func (x *GetHolidayCalendarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetHolidayCalendarRequest.ProtoReflect.Descriptor instead.
-func (*GetHolidayCalendarRequest) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{9}
-}
-
-type GetHolidayCalendarResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Calendar      *HolidayCalendar       `protobuf:"bytes,1,opt,name=calendar,proto3" json:"calendar,omitempty"`
-	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetHolidayCalendarResponse) Reset() {
-	*x = GetHolidayCalendarResponse{}
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetHolidayCalendarResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetHolidayCalendarResponse) ProtoMessage() {}
-
-func (x *GetHolidayCalendarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_closuredesk_site_v1_site_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetHolidayCalendarResponse.ProtoReflect.Descriptor instead.
-func (*GetHolidayCalendarResponse) Descriptor() ([]byte, []int) {
-	return file_closuredesk_site_v1_site_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *GetHolidayCalendarResponse) GetCalendar() *HolidayCalendar {
-	if x != nil {
-		return x.Calendar
-	}
-	return nil
-}
-
-func (x *GetHolidayCalendarResponse) GetEtag() string {
 	if x != nil {
 		return x.Etag
 	}
@@ -795,14 +603,7 @@ const file_closuredesk_site_v1_site_proto_rawDesc = "" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
 	"\x05items\x18\x02 \x03(\tR\x05items\x12\x16\n" +
 	"\x06footer\x18\x03 \x01(\tR\x06footer\x12!\n" +
-	"\fdisplay_date\x18\x04 \x01(\tR\vdisplayDate\"W\n" +
-	"\aHoliday\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
-	"\n" +
-	"start_date\x18\x02 \x01(\tR\tstartDate\x12\x19\n" +
-	"\bend_date\x18\x03 \x01(\tR\aendDate\"K\n" +
-	"\x0fHolidayCalendar\x128\n" +
-	"\bholidays\x18\x01 \x03(\v2\x1c.closuredesk.site.v1.HolidayR\bholidays\"\x13\n" +
+	"\fdisplay_date\x18\x04 \x01(\tR\vdisplayDate\"\x13\n" +
 	"\x11GetProfileRequest\"{\n" +
 	"\x12GetProfileResponse\x126\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1c.closuredesk.site.v1.ProfileR\aprofile\x12\x12\n" +
@@ -811,21 +612,16 @@ const file_closuredesk_site_v1_site_proto_rawDesc = "" +
 	"\x12GetDeskNoteRequest\"\\\n" +
 	"\x13GetDeskNoteResponse\x121\n" +
 	"\x04note\x18\x01 \x01(\v2\x1d.closuredesk.site.v1.DeskNoteR\x04note\x12\x12\n" +
-	"\x04etag\x18\x02 \x01(\tR\x04etag\"\x1b\n" +
-	"\x19GetHolidayCalendarRequest\"r\n" +
-	"\x1aGetHolidayCalendarResponse\x12@\n" +
-	"\bcalendar\x18\x01 \x01(\v2$.closuredesk.site.v1.HolidayCalendarR\bcalendar\x12\x12\n" +
 	"\x04etag\x18\x02 \x01(\tR\x04etag*\x93\x01\n" +
 	"\rContactTarget\x12\x1e\n" +
 	"\x1aCONTACT_TARGET_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dCONTACT_TARGET_GITHUB_PROFILE\x10\x01\x12\x1d\n" +
 	"\x19CONTACT_TARGET_COPY_EMAIL\x10\x02\x12 \n" +
-	"\x1cCONTACT_TARGET_COPY_FEED_URL\x10\x032\xd4\x02\n" +
+	"\x1cCONTACT_TARGET_COPY_FEED_URL\x10\x032\xd8\x01\n" +
 	"\vSiteService\x12b\n" +
 	"\n" +
 	"GetProfile\x12&.closuredesk.site.v1.GetProfileRequest\x1a'.closuredesk.site.v1.GetProfileResponse\"\x03\x90\x02\x01\x12e\n" +
-	"\vGetDeskNote\x12'.closuredesk.site.v1.GetDeskNoteRequest\x1a(.closuredesk.site.v1.GetDeskNoteResponse\"\x03\x90\x02\x01\x12z\n" +
-	"\x12GetHolidayCalendar\x12..closuredesk.site.v1.GetHolidayCalendarRequest\x1a/.closuredesk.site.v1.GetHolidayCalendarResponse\"\x03\x90\x02\x01BJZHgithub.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1b\x06proto3"
+	"\vGetDeskNote\x12'.closuredesk.site.v1.GetDeskNoteRequest\x1a(.closuredesk.site.v1.GetDeskNoteResponse\"\x03\x90\x02\x01BJZHgithub.com/frozenf1sh/closure-desk/server/gen/closuredesk/site/v1;sitev1b\x06proto3"
 
 var (
 	file_closuredesk_site_v1_site_proto_rawDescOnce sync.Once
@@ -840,39 +636,31 @@ func file_closuredesk_site_v1_site_proto_rawDescGZIP() []byte {
 }
 
 var file_closuredesk_site_v1_site_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_closuredesk_site_v1_site_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_closuredesk_site_v1_site_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_closuredesk_site_v1_site_proto_goTypes = []any{
-	(ContactTarget)(0),                 // 0: closuredesk.site.v1.ContactTarget
-	(*SocialLink)(nil),                 // 1: closuredesk.site.v1.SocialLink
-	(*Profile)(nil),                    // 2: closuredesk.site.v1.Profile
-	(*DeskNote)(nil),                   // 3: closuredesk.site.v1.DeskNote
-	(*Holiday)(nil),                    // 4: closuredesk.site.v1.Holiday
-	(*HolidayCalendar)(nil),            // 5: closuredesk.site.v1.HolidayCalendar
-	(*GetProfileRequest)(nil),          // 6: closuredesk.site.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),         // 7: closuredesk.site.v1.GetProfileResponse
-	(*GetDeskNoteRequest)(nil),         // 8: closuredesk.site.v1.GetDeskNoteRequest
-	(*GetDeskNoteResponse)(nil),        // 9: closuredesk.site.v1.GetDeskNoteResponse
-	(*GetHolidayCalendarRequest)(nil),  // 10: closuredesk.site.v1.GetHolidayCalendarRequest
-	(*GetHolidayCalendarResponse)(nil), // 11: closuredesk.site.v1.GetHolidayCalendarResponse
+	(ContactTarget)(0),          // 0: closuredesk.site.v1.ContactTarget
+	(*SocialLink)(nil),          // 1: closuredesk.site.v1.SocialLink
+	(*Profile)(nil),             // 2: closuredesk.site.v1.Profile
+	(*DeskNote)(nil),            // 3: closuredesk.site.v1.DeskNote
+	(*GetProfileRequest)(nil),   // 4: closuredesk.site.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),  // 5: closuredesk.site.v1.GetProfileResponse
+	(*GetDeskNoteRequest)(nil),  // 6: closuredesk.site.v1.GetDeskNoteRequest
+	(*GetDeskNoteResponse)(nil), // 7: closuredesk.site.v1.GetDeskNoteResponse
 }
 var file_closuredesk_site_v1_site_proto_depIdxs = []int32{
-	0,  // 0: closuredesk.site.v1.SocialLink.contact:type_name -> closuredesk.site.v1.ContactTarget
-	1,  // 1: closuredesk.site.v1.Profile.social_links:type_name -> closuredesk.site.v1.SocialLink
-	4,  // 2: closuredesk.site.v1.HolidayCalendar.holidays:type_name -> closuredesk.site.v1.Holiday
-	2,  // 3: closuredesk.site.v1.GetProfileResponse.profile:type_name -> closuredesk.site.v1.Profile
-	3,  // 4: closuredesk.site.v1.GetDeskNoteResponse.note:type_name -> closuredesk.site.v1.DeskNote
-	5,  // 5: closuredesk.site.v1.GetHolidayCalendarResponse.calendar:type_name -> closuredesk.site.v1.HolidayCalendar
-	6,  // 6: closuredesk.site.v1.SiteService.GetProfile:input_type -> closuredesk.site.v1.GetProfileRequest
-	8,  // 7: closuredesk.site.v1.SiteService.GetDeskNote:input_type -> closuredesk.site.v1.GetDeskNoteRequest
-	10, // 8: closuredesk.site.v1.SiteService.GetHolidayCalendar:input_type -> closuredesk.site.v1.GetHolidayCalendarRequest
-	7,  // 9: closuredesk.site.v1.SiteService.GetProfile:output_type -> closuredesk.site.v1.GetProfileResponse
-	9,  // 10: closuredesk.site.v1.SiteService.GetDeskNote:output_type -> closuredesk.site.v1.GetDeskNoteResponse
-	11, // 11: closuredesk.site.v1.SiteService.GetHolidayCalendar:output_type -> closuredesk.site.v1.GetHolidayCalendarResponse
-	9,  // [9:12] is the sub-list for method output_type
-	6,  // [6:9] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	0, // 0: closuredesk.site.v1.SocialLink.contact:type_name -> closuredesk.site.v1.ContactTarget
+	1, // 1: closuredesk.site.v1.Profile.social_links:type_name -> closuredesk.site.v1.SocialLink
+	2, // 2: closuredesk.site.v1.GetProfileResponse.profile:type_name -> closuredesk.site.v1.Profile
+	3, // 3: closuredesk.site.v1.GetDeskNoteResponse.note:type_name -> closuredesk.site.v1.DeskNote
+	4, // 4: closuredesk.site.v1.SiteService.GetProfile:input_type -> closuredesk.site.v1.GetProfileRequest
+	6, // 5: closuredesk.site.v1.SiteService.GetDeskNote:input_type -> closuredesk.site.v1.GetDeskNoteRequest
+	5, // 6: closuredesk.site.v1.SiteService.GetProfile:output_type -> closuredesk.site.v1.GetProfileResponse
+	7, // 7: closuredesk.site.v1.SiteService.GetDeskNote:output_type -> closuredesk.site.v1.GetDeskNoteResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_closuredesk_site_v1_site_proto_init() }
@@ -891,7 +679,7 @@ func file_closuredesk_site_v1_site_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_closuredesk_site_v1_site_proto_rawDesc), len(file_closuredesk_site_v1_site_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

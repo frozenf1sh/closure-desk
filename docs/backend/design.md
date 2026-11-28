@@ -10,7 +10,7 @@
 | 无 JS 直达、标题、描述、RSS | [Vite 插件](../../web/src/blog/vite-blog.js) 为三个空间及每篇文章输出 HTML。[链接板](../../web/src/profile.js) 给出 `rss.xml`，当前仓库没有对应产物 | HTML、RSS、RPC 读取同一发布快照。改简介或发布文章后，直达页也随之更新 |
 | 终端和欢迎命令 | [终端](../../web/src/terminal/view.js) 把文章源码和项目介绍投影为 `文章/<slug>.md`、`项目/<slug>.md`，还会读 [interests.json](../../web/public/interests.json) 和模拟 Pod 简介 | `ls`、补全、`search` 使用公开索引，`cat` 按需取已发布源码，项目 Markdown 由项目字段格式化，兴趣来自 Profile。命令、当前目录和历史在浏览器执行 |
 | 站名、社交板、近况 | [个人资料](../../web/src/profile.js) 包含终端用户名、联系方式、链接/复制动作及 Now 便签。[首页](../../web/index.html) 和 [浮窗](../../web/src/main.js) 也写死了站名或终端标题 | `site` 管 Profile 与有序链接、兴趣，DeskNote 单独保存。两个标题栏、页面元数据和终端都使用同一份资料 |
-| 顶栏月历、桌历和倒计时 | [月历](../../web/src/desk/calendar.js) 需要 42 个格子范围内的全部文章日期与标题。[桌历](../../web/src/desk/desk-widgets.js) 内置跨年的假期区间，浏览器计算农历、周数、倒数 | 当月用 `ListPosts` 的闭区间过滤；假期区间由管理员维护。浏览器继续负责时钟、农历、倒计时和面板交互 |
+| 顶栏月历与桌历 | [月历](../../web/src/desk/calendar.js) 需要 42 个格子范围内的全部文章日期与标题。[桌历](../../web/src/desk/desk-widgets.js) 由浏览器自动计算农历、周数、临近节气与最新文章更新天数 | 当月用 `ListPosts` 的闭区间过滤；最新文章日期复用公开文章列表，无需后台单独维护日历配置 |
 | 项目展板与履历 | [项目数据](../../web/src/projects/data.js) 有 4 个项目、4 段履历。[展板](../../web/src/projects/view.js) 展示规格、状态、封面或内置示意画、仓库、演示与关联文章 | `portfolio` 管项目和独立的有序履历，按状态查项目，关联文章只投影公开的标题与 slug |
 | 相片叠和灯箱 | [图库](../../web/src/desk/photos.js) 有 9 张 WebP，已有署名、出处、角色和百分比焦点字段 | `gallery` 管作品和展陈顺序，引用 `media` 管的图片。首页卡片与灯箱共享同一条作品记录 |
 | CD 播放器 | [曲库](../../web/src/music/library.js) 以文件夹组歌单，包含 2 个精选歌单、16 个来源描述，也支持本地音频；[适配器](../../web/src/music/adapters/monster-siren.js) 按需获取播放地址、专辑、封面和 LRC | `music` 管曲目来源与歌单成员，`ResolveTrack` 单独解析选中的曲目。模式、队列历史、歌词时间匹配、拖动与音量在浏览器 |
@@ -39,7 +39,7 @@
 ### 站点、项目与履历 · site / portfolio
 
 - **Profile** 是单作者资料。`site_url` 从部署配置取得；主机名、GitHub URL、RSS 地址、终端 home、Pod namespace 及 about 注解可确定地派生。可编辑的 Pod role/status 只是自我介绍。SocialLink 的 `oneof` 区分普通链接、复制任意文本、引用账号/邮箱/RSS。图标和色调使用前端支持的键；展示 handle 可自定义，缺省从目标生成。
-- **DeskNote** 有标题、有序文本项、落款和展示日期，单独持有 etag。旧数据只有 `11-26`，首次导入需指定种子年份并在报告中列出推断值。**HolidayCalendar** 有序保存假期起止日期，允许跨年，校验首日不晚于末日、区间互不重叠。导入的是现有前端的展示数据，其未来日期仍可由站主核订。
+- **DeskNote** 有标题、有序文本项、落款和展示日期，单独持有 etag。旧数据只有 `11-26`，首次导入需指定种子年份并在报告中列出推断值。
 - **Project** 的生命周期状态是 active、wip 或 archived，三种均可展示。独立保存稳定 slug、展示编号、徽章、标题/副标题、说明、年份、有序技术栈和规格、仓库/演示链接、精选标记、示意画键、展陈顺序。可选封面引用媒体 ID；可选关联引用文章 ID。读取时一次关联到 live 快照；撤回会隐藏链接，再发布可恢复。后台表单通过 `GetManagedProject` 看到原始关联。提交项目即生效。
 - **Timeline** 是独立有序集合，条目有稳定 key、原样展示的 period、类型、标题、组织、摘要和色调。间隔文本可表示 `NOW`。排序由管理员决定，更新整个列表时带集合 etag，调序与内容一次提交。
 
@@ -64,7 +64,7 @@
 | 领域 | 访客读取 | 管理员操作和编辑入口 |
 | --- | --- | --- |
 | [publishing](../../proto/closuredesk/publishing/v1/publishing.proto) | ListPosts、ListTags、GetPost、GetPostSource | [EditorialAdminService](../../proto/closuredesk/publishing/v1/editorial.proto) 列表/详情包含草稿，支持创建、保存、预览、发布、撤回、删除 |
-| [site](../../proto/closuredesk/site/v1/site.proto) | GetProfile、GetDeskNote、GetHolidayCalendar | [SiteAdminService](../../proto/closuredesk/site/v1/admin.proto) 分别更新三个单例，读接口返回编辑所需 etag |
+| [site](../../proto/closuredesk/site/v1/site.proto) | GetProfile、GetDeskNote | [SiteAdminService](../../proto/closuredesk/site/v1/admin.proto) 分别更新两个单例，读接口返回编辑所需 etag |
 | [portfolio](../../proto/closuredesk/portfolio/v1/portfolio.proto) | ListProjects、GetProject、GetTimeline | [PortfolioAdminService](../../proto/closuredesk/portfolio/v1/admin.proto) 读取编辑详情，增改删项目，替换履历 |
 | [gallery](../../proto/closuredesk/gallery/v1/gallery.proto) | ListArtworks、GetArtwork | [GalleryAdminService](../../proto/closuredesk/gallery/v1/admin.proto) 增改删作品；详情提供 etag 与原图 ID |
 | [music](../../proto/closuredesk/music/v1/music.proto) | ListTracks、ListPlaylists、GetPlaylist、ResolveTrack | [MusicAdminService](../../proto/closuredesk/music/v1/admin.proto) 读取曲目来源，增改删曲目及歌单。更新 `track_ids` 调整成员和播放顺序 |
@@ -75,8 +75,8 @@
 
 1. **标识与时间。** 服务端签发持久资源 ID（UUID），客户端按不透明字符串保存；自然键只有文章/项目 slug 等明确声明的字段。展示日期走严格 `YYYY-MM-DD`，编辑/同步/到期时刻走 `google.protobuf.Timestamp`。站点编辑时区约定 Asia/Shanghai，GitHub 的 date 直接保留上游日期。时区切换不应令同一篇文章在日历上移一天。
 2. **分页。** [PageRequest](../../proto/closuredesk/common/v1/common.proto) 默认 30、最大 100。下一页传回不透明 token，空串表示结束。token 签名并绑定领域、筛选条件和末项完整排序键；不合法返回 `invalid_argument`。项目、作品、曲目、歌单均按 `sort_order ASC, id ASC`；后台文章按 `updated_at DESC, id ASC`，媒体按 `created_at DESC, id ASC`。分页提供逐页的已提交视图，并发改序后需要重新从首页读取。单例内的有序子项一次返回。
-3. **并发。** `Mutation.request_id` 每次逻辑写入使用一个 UUID，网络重试复用。创建、BeginUpload 和请求同步时 expected_etag 留空；编辑、完成上传、发布、撤回、删除均须传读取到的 etag。缺失必需值为 `invalid_argument`，版本冲突为 `aborted`，前端重读并呈现本地改动。初始化迁移创建资料、便签、履历和假期四个单例及其版本，包括空集合。
-4. **局部更新。** 带 `update_mask` 的方法必须给非空路径，相对 `spec`、`profile` 或 `note`，如 `details.tagline`。标量按显式掩码可设为空/零；repeated 字段按整列替换，空列表表示清除。允许嵌套叶字段；`TrackSpec.source` 的 oneof 作为完整值切换。拒绝未知路径、父子重叠、`*`、按数组下标修改或更新服务端字段。履历、假期和草稿是固定语义的整值保存命令。旧客户端不认识的新字段默认保留在局部更新之外；改变整值命令的含义需新方法或新版本。
+3. **并发。** `Mutation.request_id` 每次逻辑写入使用一个 UUID，网络重试复用。创建、BeginUpload 和请求同步时 expected_etag 留空；编辑、完成上传、发布、撤回、删除均须传读取到的 etag。缺失必需值为 `invalid_argument`，版本冲突为 `aborted`，前端重读并呈现本地改动。初始化迁移创建资料、便签和履历单例及其版本，包括空集合。
+4. **局部更新。** 带 `update_mask` 的方法必须给非空路径，相对 `spec`、`profile` 或 `note`，如 `details.tagline`。标量按显式掩码可设为空/零；repeated 字段按整列替换，空列表表示清除。允许嵌套叶字段；`TrackSpec.source` 的 oneof 作为完整值切换。拒绝未知路径、父子重叠、`*`、按数组下标修改或更新服务端字段。履历和草稿是固定语义的整值保存命令。旧客户端不认识的新字段默认保留在局部更新之外；改变整值命令的含义需新方法或新版本。
 5. **读取与缓存。** 标有 `NO_SIDE_EFFECTS` 的访客查询可以用 Connect GET。所有管理接口、预览和播放解析使用 `Cache-Control: no-store`。会随发布/撤回改变的公开内容要求重新验证，缓存键覆盖过滤或路径和公开版本。不可见文章的详情、源码和文件使用 `not_found`。普通 HTML 直达遵循相同可见性。[Connect GET 与缓存](https://connectrpc.com/docs/go/get-requests-and-caching/)
 6. **错误。** slug 已占用为 `already_exists`，引用仍在使用、引用资源类型不符、状态不可转换为 `failed_precondition`，匿名/无权限分别为 `unauthenticated` / `permission_denied`，暂时无法访问供应商为 `unavailable`，超出配额为 `resource_exhausted`。参数错误可携带字段路径和原因。客户端按 Connect Code 分支，错误文案用于展示。合法 etag 下重复发布同一稿或撤回已撤回文章可直接返回现状。
 7. **演进。** 每个 RPC 有独立的请求与响应消息。枚举保留 `UNSPECIFIED = 0` 用于未选择；写入业务状态时校验，读取遇到新增枚举有显示兜底。删除字段时同时 reserved 编号与名称。对 JSON 字段名、Go 导入路径和生成客户端的破坏性变更走新方法或 v2，并维持 v1 迁移窗口。[Protobuf 演进约定](https://protobuf.dev/best-practices/dos-donts/) · [Buf 配置](https://buf.build/docs/configuration/v2/buf-yaml/)

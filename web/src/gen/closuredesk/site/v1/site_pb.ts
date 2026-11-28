@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file closuredesk/site/v1/site.proto.
  */
 export const file_closuredesk_site_v1_site: GenFile = /*@__PURE__*/
-  fileDesc("Ch5jbG9zdXJlZGVzay9zaXRlL3YxL3NpdGUucHJvdG8SE2Nsb3N1cmVkZXNrLnNpdGUudjEivAEKClNvY2lhbExpbmsSDQoFbGFiZWwYAiABKAkSDgoGaGFuZGxlGAMgASgJEgwKBGljb24YBCABKAkSDAoEdG9uZRgFIAEoCRI1Cgdjb250YWN0GAYgASgOMiIuY2xvc3VyZWRlc2suc2l0ZS52MS5Db250YWN0VGFyZ2V0SAASEgoIbGlua191cmwYByABKAlIABITCgljb3B5X3RleHQYCCABKAlIAEIICgZ0YXJnZXRKBAgBEAJSA2tleSLoAQoHUHJvZmlsZRIRCglzaXRlX25hbWUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBWVtYWlsGAUgASgJEhQKDGdpdGh1Yl9sb2dpbhgGIAEoCRIRCglpbnRlcmVzdHMYByADKAkSNQoMc29jaWFsX2xpbmtzGAggAygLMh8uY2xvc3VyZWRlc2suc2l0ZS52MS5Tb2NpYWxMaW5rEhAKCHBvZF9yb2xlGAkgASgJEhIKCnBvZF9zdGF0dXMYCiABKAkiTgoIRGVza05vdGUSDQoFbGFiZWwYASABKAkSDQoFaXRlbXMYAiADKAkSDgoGZm9vdGVyGAMgASgJEhQKDGRpc3BsYXlfZGF0ZRgEIAEoCSI9CgdIb2xpZGF5EgwKBG5hbWUYASABKAkSEgoKc3RhcnRfZGF0ZRgCIAEoCRIQCghlbmRfZGF0ZRgDIAEoCSJBCg9Ib2xpZGF5Q2FsZW5kYXISLgoIaG9saWRheXMYASADKAsyHC5jbG9zdXJlZGVzay5zaXRlLnYxLkhvbGlkYXkiEwoRR2V0UHJvZmlsZVJlcXVlc3QiYwoSR2V0UHJvZmlsZVJlc3BvbnNlEi0KB3Byb2ZpbGUYASABKAsyHC5jbG9zdXJlZGVzay5zaXRlLnYxLlByb2ZpbGUSDAoEZXRhZxgCIAEoCRIQCghzaXRlX3VybBgDIAEoCSIUChJHZXREZXNrTm90ZVJlcXVlc3QiUAoTR2V0RGVza05vdGVSZXNwb25zZRIrCgRub3RlGAEgASgLMh0uY2xvc3VyZWRlc2suc2l0ZS52MS5EZXNrTm90ZRIMCgRldGFnGAIgASgJIhsKGUdldEhvbGlkYXlDYWxlbmRhclJlcXVlc3QiYgoaR2V0SG9saWRheUNhbGVuZGFyUmVzcG9uc2USNgoIY2FsZW5kYXIYASABKAsyJC5jbG9zdXJlZGVzay5zaXRlLnYxLkhvbGlkYXlDYWxlbmRhchIMCgRldGFnGAIgASgJKpMBCg1Db250YWN0VGFyZ2V0Eh4KGkNPTlRBQ1RfVEFSR0VUX1VOU1BFQ0lGSUVEEAASIQodQ09OVEFDVF9UQVJHRVRfR0lUSFVCX1BST0ZJTEUQARIdChlDT05UQUNUX1RBUkdFVF9DT1BZX0VNQUlMEAISIAocQ09OVEFDVF9UQVJHRVRfQ09QWV9GRUVEX1VSTBADMtQCCgtTaXRlU2VydmljZRJiCgpHZXRQcm9maWxlEiYuY2xvc3VyZWRlc2suc2l0ZS52MS5HZXRQcm9maWxlUmVxdWVzdBonLmNsb3N1cmVkZXNrLnNpdGUudjEuR2V0UHJvZmlsZVJlc3BvbnNlIgOQAgESZQoLR2V0RGVza05vdGUSJy5jbG9zdXJlZGVzay5zaXRlLnYxLkdldERlc2tOb3RlUmVxdWVzdBooLmNsb3N1cmVkZXNrLnNpdGUudjEuR2V0RGVza05vdGVSZXNwb25zZSIDkAIBEnoKEkdldEhvbGlkYXlDYWxlbmRhchIuLmNsb3N1cmVkZXNrLnNpdGUudjEuR2V0SG9saWRheUNhbGVuZGFyUmVxdWVzdBovLmNsb3N1cmVkZXNrLnNpdGUudjEuR2V0SG9saWRheUNhbGVuZGFyUmVzcG9uc2UiA5ACAUJKWkhnaXRodWIuY29tL2Zyb3plbmYxc2gvY2xvc3VyZS1kZXNrL3NlcnZlci9nZW4vY2xvc3VyZWRlc2svc2l0ZS92MTtzaXRldjFiBnByb3RvMw");
+  fileDesc("Ch5jbG9zdXJlZGVzay9zaXRlL3YxL3NpdGUucHJvdG8SE2Nsb3N1cmVkZXNrLnNpdGUudjEivAEKClNvY2lhbExpbmsSDQoFbGFiZWwYAiABKAkSDgoGaGFuZGxlGAMgASgJEgwKBGljb24YBCABKAkSDAoEdG9uZRgFIAEoCRI1Cgdjb250YWN0GAYgASgOMiIuY2xvc3VyZWRlc2suc2l0ZS52MS5Db250YWN0VGFyZ2V0SAASEgoIbGlua191cmwYByABKAlIABITCgljb3B5X3RleHQYCCABKAlIAEIICgZ0YXJnZXRKBAgBEAJSA2tleSLoAQoHUHJvZmlsZRIRCglzaXRlX25hbWUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWFib3V0GAQgASgJEg0KBWVtYWlsGAUgASgJEhQKDGdpdGh1Yl9sb2dpbhgGIAEoCRIRCglpbnRlcmVzdHMYByADKAkSNQoMc29jaWFsX2xpbmtzGAggAygLMh8uY2xvc3VyZWRlc2suc2l0ZS52MS5Tb2NpYWxMaW5rEhAKCHBvZF9yb2xlGAkgASgJEhIKCnBvZF9zdGF0dXMYCiABKAkiTgoIRGVza05vdGUSDQoFbGFiZWwYASABKAkSDQoFaXRlbXMYAiADKAkSDgoGZm9vdGVyGAMgASgJEhQKDGRpc3BsYXlfZGF0ZRgEIAEoCSITChFHZXRQcm9maWxlUmVxdWVzdCJjChJHZXRQcm9maWxlUmVzcG9uc2USLQoHcHJvZmlsZRgBIAEoCzIcLmNsb3N1cmVkZXNrLnNpdGUudjEuUHJvZmlsZRIMCgRldGFnGAIgASgJEhAKCHNpdGVfdXJsGAMgASgJIhQKEkdldERlc2tOb3RlUmVxdWVzdCJQChNHZXREZXNrTm90ZVJlc3BvbnNlEisKBG5vdGUYASABKAsyHS5jbG9zdXJlZGVzay5zaXRlLnYxLkRlc2tOb3RlEgwKBGV0YWcYAiABKAkqkwEKDUNvbnRhY3RUYXJnZXQSHgoaQ09OVEFDVF9UQVJHRVRfVU5TUEVDSUZJRUQQABIhCh1DT05UQUNUX1RBUkdFVF9HSVRIVUJfUFJPRklMRRABEh0KGUNPTlRBQ1RfVEFSR0VUX0NPUFlfRU1BSUwQAhIgChxDT05UQUNUX1RBUkdFVF9DT1BZX0ZFRURfVVJMEAMy2AEKC1NpdGVTZXJ2aWNlEmIKCkdldFByb2ZpbGUSJi5jbG9zdXJlZGVzay5zaXRlLnYxLkdldFByb2ZpbGVSZXF1ZXN0GicuY2xvc3VyZWRlc2suc2l0ZS52MS5HZXRQcm9maWxlUmVzcG9uc2UiA5ACARJlCgtHZXREZXNrTm90ZRInLmNsb3N1cmVkZXNrLnNpdGUudjEuR2V0RGVza05vdGVSZXF1ZXN0GiguY2xvc3VyZWRlc2suc2l0ZS52MS5HZXREZXNrTm90ZVJlc3BvbnNlIgOQAgFCSlpIZ2l0aHViLmNvbS9mcm96ZW5mMXNoL2Nsb3N1cmUtZGVzay9zZXJ2ZXIvZ2VuL2Nsb3N1cmVkZXNrL3NpdGUvdjE7c2l0ZXYxYgZwcm90bzM");
 
 /**
  * @generated from message closuredesk.site.v1.SocialLink
@@ -164,52 +164,6 @@ export const DeskNoteSchema: GenMessage<DeskNote> = /*@__PURE__*/
   messageDesc(file_closuredesk_site_v1_site, 2);
 
 /**
- * @generated from message closuredesk.site.v1.Holiday
- */
-export type Holiday = Message<"closuredesk.site.v1.Holiday"> & {
-  /**
-   * @generated from field: string name = 1;
-   */
-  name: string;
-
-  /**
-   * @generated from field: string start_date = 2;
-   */
-  startDate: string;
-
-  /**
-   * Inclusive.
-   *
-   * @generated from field: string end_date = 3;
-   */
-  endDate: string;
-};
-
-/**
- * Describes the message closuredesk.site.v1.Holiday.
- * Use `create(HolidaySchema)` to create a new message.
- */
-export const HolidaySchema: GenMessage<Holiday> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 3);
-
-/**
- * @generated from message closuredesk.site.v1.HolidayCalendar
- */
-export type HolidayCalendar = Message<"closuredesk.site.v1.HolidayCalendar"> & {
-  /**
-   * @generated from field: repeated closuredesk.site.v1.Holiday holidays = 1;
-   */
-  holidays: Holiday[];
-};
-
-/**
- * Describes the message closuredesk.site.v1.HolidayCalendar.
- * Use `create(HolidayCalendarSchema)` to create a new message.
- */
-export const HolidayCalendarSchema: GenMessage<HolidayCalendar> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 4);
-
-/**
  * @generated from message closuredesk.site.v1.GetProfileRequest
  */
 export type GetProfileRequest = Message<"closuredesk.site.v1.GetProfileRequest"> & {
@@ -220,7 +174,7 @@ export type GetProfileRequest = Message<"closuredesk.site.v1.GetProfileRequest">
  * Use `create(GetProfileRequestSchema)` to create a new message.
  */
 export const GetProfileRequestSchema: GenMessage<GetProfileRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 5);
+  messageDesc(file_closuredesk_site_v1_site, 3);
 
 /**
  * @generated from message closuredesk.site.v1.GetProfileResponse
@@ -247,7 +201,7 @@ export type GetProfileResponse = Message<"closuredesk.site.v1.GetProfileResponse
  * Use `create(GetProfileResponseSchema)` to create a new message.
  */
 export const GetProfileResponseSchema: GenMessage<GetProfileResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 6);
+  messageDesc(file_closuredesk_site_v1_site, 4);
 
 /**
  * @generated from message closuredesk.site.v1.GetDeskNoteRequest
@@ -260,7 +214,7 @@ export type GetDeskNoteRequest = Message<"closuredesk.site.v1.GetDeskNoteRequest
  * Use `create(GetDeskNoteRequestSchema)` to create a new message.
  */
 export const GetDeskNoteRequestSchema: GenMessage<GetDeskNoteRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 7);
+  messageDesc(file_closuredesk_site_v1_site, 5);
 
 /**
  * @generated from message closuredesk.site.v1.GetDeskNoteResponse
@@ -282,42 +236,7 @@ export type GetDeskNoteResponse = Message<"closuredesk.site.v1.GetDeskNoteRespon
  * Use `create(GetDeskNoteResponseSchema)` to create a new message.
  */
 export const GetDeskNoteResponseSchema: GenMessage<GetDeskNoteResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 8);
-
-/**
- * @generated from message closuredesk.site.v1.GetHolidayCalendarRequest
- */
-export type GetHolidayCalendarRequest = Message<"closuredesk.site.v1.GetHolidayCalendarRequest"> & {
-};
-
-/**
- * Describes the message closuredesk.site.v1.GetHolidayCalendarRequest.
- * Use `create(GetHolidayCalendarRequestSchema)` to create a new message.
- */
-export const GetHolidayCalendarRequestSchema: GenMessage<GetHolidayCalendarRequest> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 9);
-
-/**
- * @generated from message closuredesk.site.v1.GetHolidayCalendarResponse
- */
-export type GetHolidayCalendarResponse = Message<"closuredesk.site.v1.GetHolidayCalendarResponse"> & {
-  /**
-   * @generated from field: closuredesk.site.v1.HolidayCalendar calendar = 1;
-   */
-  calendar?: HolidayCalendar | undefined;
-
-  /**
-   * @generated from field: string etag = 2;
-   */
-  etag: string;
-};
-
-/**
- * Describes the message closuredesk.site.v1.GetHolidayCalendarResponse.
- * Use `create(GetHolidayCalendarResponseSchema)` to create a new message.
- */
-export const GetHolidayCalendarResponseSchema: GenMessage<GetHolidayCalendarResponse> = /*@__PURE__*/
-  messageDesc(file_closuredesk_site_v1_site, 10);
+  messageDesc(file_closuredesk_site_v1_site, 6);
 
 /**
  * @generated from enum closuredesk.site.v1.ContactTarget
@@ -369,14 +288,6 @@ export const SiteService: GenService<{
     methodKind: "unary";
     input: typeof GetDeskNoteRequestSchema;
     output: typeof GetDeskNoteResponseSchema;
-  },
-  /**
-   * @generated from rpc closuredesk.site.v1.SiteService.GetHolidayCalendar
-   */
-  getHolidayCalendar: {
-    methodKind: "unary";
-    input: typeof GetHolidayCalendarRequestSchema;
-    output: typeof GetHolidayCalendarResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_closuredesk_site_v1_site, 0);

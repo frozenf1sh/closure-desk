@@ -311,17 +311,6 @@ async function installRpcMock(page, overrides = {}) {
           },
           etag: "etag-note",
         });
-      case "closuredesk.site.v1.SiteService/GetHolidayCalendar":
-        return ok({
-          calendar: {
-            holidays: [
-              { name: "端午节", startDate: "2026-06-19", endDate: "2026-06-21" },
-              { name: "国庆节", startDate: "2026-10-01", endDate: "2026-10-07" },
-              { name: "元旦", startDate: "2027-01-01", endDate: "2027-01-03" },
-            ],
-          },
-          etag: "etag-holiday",
-        });
       case "closuredesk.publishing.v1.PublishingService/ListPosts": {
         const q = (payload.query || "").trim().toLowerCase();
         const tag = payload.tag || "";
@@ -508,9 +497,9 @@ test("书桌相片叠、音乐歌单歌词、月历日期范围、GitHub 贡献�
   await page.locator("#music-modal [data-mm-close]").click();
   await expect(page.locator("#music-modal")).toBeHidden();
 
-  // 近况便利贴与月历日期范围请求
+  // 近况便利贴、最近更新日历卡与月历日期范围请求
   await expect(page.locator("#desk-sticky-slot .sticky-list li")).toHaveCount(3);
-  await expect(page.locator("#desk-calendar-slot [data-holiday-countdown]")).toContainText(/距|假期中|假期安排/);
+  await expect(page.locator("#desk-calendar-slot [data-latest-update]")).toContainText(/今日更新|最近更新 \d+ 天前/);
   await page.locator("#desk-calendar-slot").click();
   await expect(page.locator("#calendar-modal")).toBeVisible();
   await expect.poll(() => calls.some((c) => c.procedure.endsWith("/ListPosts") && c.payload.dateFrom && c.payload.dateThrough)).toBeTruthy();

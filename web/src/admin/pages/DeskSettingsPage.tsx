@@ -1,13 +1,14 @@
 /**
  * 书桌布置（/admin/desk）—— 所见即所得工作台：
- * - 左侧实时渲染游客同款书桌组件（冰蓝便利贴、挂绳社媒板、机械翻页日历、GitHub 同步状态）；
- * - 点击任意预览卡片，右侧即刻切换至对应聚焦编辑区，改动逐字实时反映在左侧预览中；
+ * - 左侧实时渲染游客同款书桌组件（冰蓝便利贴、挂绳社媒板、自动翻页日历、GitHub 同步状态）；
+ * - 点击可编辑预览卡片（便利贴、社媒板），右侧即刻切换至对应聚焦编辑区，改动逐字实时反映在左侧预览中；
  * - 彻底移除手填社媒唯一键（key）、ETag 与 FieldMask 工程噪音，支持社媒频道拖拽排序。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { SyncStatus } from "../../gen/closuredesk/activity/v1/admin_pb.ts";
 import { ContactTarget, type SocialLink } from "../../gen/closuredesk/site/v1/site_pb.ts";
+import { upcomingSolarTerm } from "../../desk/desk-widgets.js";
 import { AdminIcon } from "../components/AdminIcons.tsx";
 import { ConflictBanner } from "../components/ConflictBanner.tsx";
 import { pushToast } from "../components/Toast.tsx";
@@ -24,7 +25,7 @@ import {
   siteReadClient,
 } from "../lib/rpc.ts";
 
-type DeskFocus = "note" | "social" | "calendar";
+type DeskFocus = "note" | "social";
 
 const SOCIAL_ICONS = [
   { id: "github", label: "GitHub" },
@@ -61,12 +62,6 @@ interface SocialFormItem {
   contact: ContactTarget;
   linkUrl: string;
   copyText: string;
-}
-
-interface HolidayFormItem {
-  name: string;
-  startDate: string;
-  endDate: string;
 }
 
 function toSocialForm(link: SocialLink): SocialFormItem {
@@ -124,28 +119,6 @@ function toProtoSocialLinks(items: SocialFormItem[]) {
   });
 }
 
-function nextHolidayPreview(holidays: HolidayFormItem[]): string {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const valid = holidays
-    .filter((h) => h.name.trim() && /^\d{4}-\d{2}-\d{2}$/.test(h.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(h.endDate))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
-  for (const h of valid) {
-    const [sy, sm, sd] = h.startDate.split("-").map(Number);
-    const [ey, em, ed] = h.endDate.split("-").map(Number);
-    const start = new Date(sy, sm - 1, sd);
-    const end = new Date(ey, em - 1, ed);
-    if (today >= start && today <= end) return `${h.name}假期中`;
-    if (start > today) {
-      const days = Math.round((start.getTime() - today.getTime()) / 86400000);
-      return `距${h.name} ${days} 天`;
-    }
-  }
-  const nextNewYear = new Date(now.getFullYear() + 1, 0, 1);
-  const days = Math.max(1, Math.round((nextNewYear.getTime() - today.getTime()) / 86400000));
-  return `距元旦 ${days} 天`;
-}
-
 function formatShortDate(iso: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.slice(5) : iso;
 }
@@ -165,13 +138,7 @@ export function DeskSettingsPage() {
   const [socialLoaded, setSocialLoaded] = useState(false);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
-  // 3. 假期日历
-  const [calEtag, setCalEtag] = useState("");
-  const [calInit, setCalInit] = useState<HolidayFormItem[]>([]);
-  const [calForm, setCalForm] = useState<HolidayFormItem[]>([]);
-  const [calLoaded, setCalLoaded] = useState(false);
-
-  // 4. GitHub 同步小卡
+  // 3. GitHub 同步小卡
   const [ghStatus, setGhStatus] = useState<SyncStatus | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,8 +150,7 @@ export function DeskSettingsPage() {
 
   const noteDirty = Boolean(noteInit && noteForm && !deepEqual(noteInit, noteForm));
   const socialDirty = socialLoaded && !deepEqual(toProtoSocialLinks(socialInit), toProtoSocialLinks(socialForm));
-  const calDirty = calLoaded && !deepEqual(calInit, calForm);
-  const anyDirty = noteDirty || socialDirty || calDirty;
+  const anyDirty = noteDirty || socialDirty;
 
   useEffect(() => {
     return registerNavigationGuard(() => (anyDirty ? "书桌布置尚有未保存改动，确认放弃并离开吗？" : null));
@@ -195,10 +161,9 @@ export function DeskSettingsPage() {
     setError("");
     setConflictMsg("");
     try {
-      const [noteRes, profileRes, calRes, ghRes] = await Promise.all([
+      const [noteRes, profileRes, ghRes] = await Promise.all([
         siteReadClient.getDeskNote({}, { signal }),
         siteReadClient.getProfile({}, { signal }),
-        siteReadClient.getHolidayCalendar({}, { signal }),
         activityAdminClient.getGithubSyncStatus({}, { signal }).catch(() => null),
       ]);
 
@@ -218,16 +183,6 @@ export function DeskSettingsPage() {
       setSocialInit(links);
       setSocialForm(links.map((x) => ({ ...x })));
       setSocialLoaded(true);
-
-      const holidays = (calRes.calendar?.holidays ?? []).map((h) => ({
-        name: h.name,
-        startDate: h.startDate,
-        endDate: h.endDate,
-      }));
-      setCalEtag(calRes.etag);
-      setCalInit(holidays);
-      setCalForm(holidays.map((x) => ({ ...x })));
-      setCalLoaded(true);
 
       if (ghRes?.status) setGhStatus(ghRes.status);
     } catch (err) {
@@ -335,42 +290,6 @@ export function DeskSettingsPage() {
     }
   }
 
-  async function saveCalendar(e: Event) {
-    e.preventDefault();
-    if (!calDirty) return;
-    setSaving(true);
-    setError("");
-    setConflictMsg("");
-    try {
-      const res = await siteAdminClient.updateHolidayCalendar({
-        mutation: makeMutation(calEtag),
-        calendar: {
-          holidays: calForm.map((h) => ({
-            name: h.name.trim(),
-            startDate: h.startDate.trim(),
-            endDate: h.endDate.trim(),
-          })),
-        },
-      });
-      const updated = (res.calendar?.holidays ?? []).map((h) => ({
-        name: h.name,
-        startDate: h.startDate,
-        endDate: h.endDate,
-      }));
-      setCalEtag(res.etag);
-      setCalInit(updated);
-      setCalForm(updated.map((x) => ({ ...x })));
-      invalidatePublicCache(["site:holidays"]);
-      pushToast("假期日历已更新", "success");
-    } catch (err) {
-      const info = formatAdminError(err, "保存假期日历失败");
-      if (info.isConflict) setConflictMsg(info.message);
-      else setError(info.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function triggerGithubSync() {
     setGhBusy(true);
     setError("");
@@ -398,6 +317,7 @@ export function DeskSettingsPage() {
   const calYm = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}`;
   const calDay = String(now.getDate()).padStart(2, "0");
   const calWeekday = WEEKDAYS[now.getDay()];
+  const calSolarTerm = upcomingSolarTerm(now, 3);
 
   return (
     <section>
@@ -429,17 +349,6 @@ export function DeskSettingsPage() {
             >
               <AdminIcon name="link" size={14} />
               <span>社媒板{socialDirty ? " ·" : ""}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={focus === "calendar"}
-              class={`adm-seg-btn${focus === "calendar" ? " is-active" : ""}`}
-              data-desk-tab="calendar"
-              onClick={() => setFocus("calendar")}
-            >
-              <AdminIcon name="calendar" size={14} />
-              <span>假期日历{calDirty ? " ·" : ""}</span>
             </button>
           </div>
         </div>
@@ -521,28 +430,24 @@ export function DeskSettingsPage() {
                   </button>
                 )}
 
-                {/* 3. 翻页日历预览 */}
-                <button
-                  type="button"
-                  class={`adm-widget-pick${focus === "calendar" ? " is-selected" : ""}`}
-                  onClick={() => setFocus("calendar")}
-                >
-                  <span class="adm-widget-badge">正在编辑</span>
-                  <div class="adm-live-cal">
-                    <div class="adm-live-cal-top">
-                      <span>{calYm}</span>
-                      <span>假期倒计时</span>
-                    </div>
-                    <div class="adm-live-cal-day">
-                      <strong>{calDay}</strong>
+                {/* 3. 自动翻页日历轻卡（随文章更新与节气自动渲染，无需后台维护） */}
+                <div class="adm-live-cal">
+                  <div class="adm-live-cal-top">
+                    <span>{calYm}</span>
+                    <span>自动日历</span>
+                  </div>
+                  <div class="adm-live-cal-day">
+                    <strong>{calDay}</strong>
+                    <div class="adm-live-cal-meta">
                       <span>{calWeekday}</span>
-                    </div>
-                    <div class="adm-live-cal-pill">
-                      <i aria-hidden="true" />
-                      <span>{nextHolidayPreview(calForm)}</span>
+                      {calSolarTerm && <small class={`adm-live-cal-term is-${calSolarTerm.season}`}>✦ {calSolarTerm.label}</small>}
                     </div>
                   </div>
-                </button>
+                  <div class="adm-live-cal-pill">
+                    <i aria-hidden="true" />
+                    <span>随最新文章自动更新</span>
+                  </div>
+                </div>
 
                 {/* 4. GitHub 贡献状态轻卡 */}
                 <div class="adm-live-gh">
@@ -866,93 +771,6 @@ export function DeskSettingsPage() {
                     </button>
                   </div>
                 </div>
-              </form>
-            )}
-
-            {focus === "calendar" && (
-              <form class="adm-card" onSubmit={(e) => void saveCalendar(e)}>
-                <div class="adm-card-head">
-                  <div>
-                    <h3>假期倒计时表</h3>
-                    <span class="adm-subtle">桌面翻页日历会自动推算最近的假期天数</span>
-                  </div>
-                  <div class="adm-row">
-                    <button
-                      type="button"
-                      class="adm-btn is-sm"
-                      onClick={() => setCalForm([...calForm, { name: "", startDate: "", endDate: "" }])}
-                    >
-                      <AdminIcon name="plus" size={14} />
-                      <span>新增假期</span>
-                    </button>
-                    <button type="submit" class="adm-btn is-primary" disabled={!calDirty || saving} data-save-calendar>
-                      {saving ? "保存中…" : "保存日历"}
-                    </button>
-                  </div>
-                </div>
-
-                <table class="adm-table">
-                  <thead>
-                    <tr>
-                      <th>假期名称</th>
-                      <th>开始日期</th>
-                      <th>结束日期</th>
-                      <th style="width:44px" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {calForm.map((h, idx) => (
-                      <tr key={idx}>
-                        <td>
-                          <input
-                            class="adm-input"
-                            placeholder="如 春节"
-                            value={h.name}
-                            onInput={(e) => {
-                              const next = [...calForm];
-                              next[idx] = { ...h, name: (e.currentTarget as HTMLInputElement).value };
-                              setCalForm(next);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="date"
-                            class="adm-input"
-                            value={h.startDate}
-                            onInput={(e) => {
-                              const next = [...calForm];
-                              next[idx] = { ...h, startDate: (e.currentTarget as HTMLInputElement).value };
-                              setCalForm(next);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="date"
-                            class="adm-input"
-                            value={h.endDate}
-                            onInput={(e) => {
-                              const next = [...calForm];
-                              next[idx] = { ...h, endDate: (e.currentTarget as HTMLInputElement).value };
-                              setCalForm(next);
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            class="adm-icon-btn is-danger"
-                            aria-label="删除假期"
-                            onClick={() => setCalForm(calForm.filter((_, i) => i !== idx))}
-                          >
-                            <AdminIcon name="trash" size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </form>
             )}
           </div>

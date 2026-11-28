@@ -2653,7 +2653,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   align-items: stretch;
 }
 
-/* 右上紧凑克制翻页机械日历卡（更窄更简洁，突出双位翻页板与下一次假期倒数） */
+/* 右上紧凑克制翻页机械日历卡（突出双位翻页板、临近节气与最近更新） */
 .tear-calendar {
   position: relative;
   border: 1.5px solid var(--line-strong);
@@ -2696,8 +2696,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 10px 8px 8px;
+  gap: 5px;
+  padding: 9px 8px 7px;
 }
 
 /* 干净无框的醒目排版日历主数字 */
@@ -2719,7 +2719,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: var(--muted);
   white-space: nowrap;
 }
-.tear-cal-holiday {
+.tear-cal-term {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  color: var(--term-color, var(--accent));
+}
+.tear-cal-term::before {
+  content: "✦";
+  font-size: 8.5px;
+  opacity: .85;
+}
+.tear-cal-term.is-spring { --term-color: #059669; }
+.tear-cal-term.is-summer { --term-color: #e11d74; }
+.tear-cal-term.is-autumn { --term-color: #d97706; }
+.tear-cal-term.is-winter { --term-color: #0284c7; }
+:root[data-mode="dark"] .tear-cal-term.is-spring { --term-color: #34d399; }
+:root[data-mode="dark"] .tear-cal-term.is-summer { --term-color: #ff5ca8; }
+:root[data-mode="dark"] .tear-cal-term.is-autumn { --term-color: #fbbf24; }
+:root[data-mode="dark"] .tear-cal-term.is-winter { --term-color: #38bdf8; }
+.tear-cal-status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2734,12 +2758,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: var(--accent);
   white-space: nowrap;
 }
-.tear-cal-holiday i {
+.tear-cal-status i {
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--closure-cyan);
   flex: none;
+}
+.tear-cal-status.is-today {
+  border-color: color-mix(in srgb, var(--closure-pink) 36%, var(--line));
+  color: var(--closure-pink);
+}
+.tear-cal-status.is-today i {
+  background: var(--closure-pink);
+}
+.tear-cal-status.is-empty {
+  color: var(--muted);
+}
+.tear-cal-status.is-empty i {
+  background: var(--subtle);
 }
 
 /* 可露希尔主题 GitHub 提交热力图卡（自动联动浅纸/夜墨与阿米娅/特蕾西娅色阶） */

@@ -50,7 +50,7 @@ func resourceAPI(t *testing.T) resourceTest {
 	return resourceTest{pool, site, origin, csrfToken(t, browser, site.String()), browser, anonymous}
 }
 
-// TestSiteSettings 核对独立 etag、显式清除、掩码校验和假期冲突。
+// TestSiteSettings 核对独立 etag、显式清除、掩码校验和便签日期检验。
 func TestSiteSettings(t *testing.T) {
 	api := resourceAPI(t)
 	base := api.site.String() + "rpc"
@@ -93,13 +93,14 @@ func TestSiteSettings(t *testing.T) {
 	if note.Msg.Etag != "1" {
 		t.Fatal("资料更新修改了便签版本")
 	}
-	calendar := &pb.UpdateHolidayCalendarRequest{Mutation: mutation("1"), Calendar: &pb.HolidayCalendar{
-		Holidays: []*pb.Holiday{{Name: "元旦", StartDate: "2026-12-31", EndDate: "2027-01-02"},
-			{Name: "重叠", StartDate: "2027-01-02", EndDate: "2027-01-04"}},
-	}}
-	_, err = admin.UpdateHolidayCalendar(ctx, writeRequest(calendar, api.origin, api.csrf))
+	noteReq := &pb.UpdateDeskNoteRequest{
+		Mutation:   mutation(note.Msg.Etag),
+		Note:       &pb.DeskNote{DisplayDate: "2026-02-30"},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"display_date"}},
+	}
+	_, err = admin.UpdateDeskNote(ctx, writeRequest(noteReq, api.origin, api.csrf))
 	requireCode(t, err, connect.CodeInvalidArgument)
-	calendar.Calendar.Holidays = calendar.Calendar.Holidays[:1]
-	_, err = admin.UpdateHolidayCalendar(ctx, writeRequest(calendar, api.origin, api.csrf))
+	noteReq.Note.DisplayDate = "2026-11-28"
+	_, err = admin.UpdateDeskNote(ctx, writeRequest(noteReq, api.origin, api.csrf))
 	requireOK(t, err)
 }

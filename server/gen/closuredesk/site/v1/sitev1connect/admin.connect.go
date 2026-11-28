@@ -39,16 +39,12 @@ const (
 	// SiteAdminServiceUpdateDeskNoteProcedure is the fully-qualified name of the SiteAdminService's
 	// UpdateDeskNote RPC.
 	SiteAdminServiceUpdateDeskNoteProcedure = "/closuredesk.site.v1.SiteAdminService/UpdateDeskNote"
-	// SiteAdminServiceUpdateHolidayCalendarProcedure is the fully-qualified name of the
-	// SiteAdminService's UpdateHolidayCalendar RPC.
-	SiteAdminServiceUpdateHolidayCalendarProcedure = "/closuredesk.site.v1.SiteAdminService/UpdateHolidayCalendar"
 )
 
 // SiteAdminServiceClient is a client for the closuredesk.site.v1.SiteAdminService service.
 type SiteAdminServiceClient interface {
 	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
 	UpdateDeskNote(context.Context, *connect.Request[v1.UpdateDeskNoteRequest]) (*connect.Response[v1.UpdateDeskNoteResponse], error)
-	UpdateHolidayCalendar(context.Context, *connect.Request[v1.UpdateHolidayCalendarRequest]) (*connect.Response[v1.UpdateHolidayCalendarResponse], error)
 }
 
 // NewSiteAdminServiceClient constructs a client for the closuredesk.site.v1.SiteAdminService
@@ -74,20 +70,13 @@ func NewSiteAdminServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(siteAdminServiceMethods.ByName("UpdateDeskNote")),
 			connect.WithClientOptions(opts...),
 		),
-		updateHolidayCalendar: connect.NewClient[v1.UpdateHolidayCalendarRequest, v1.UpdateHolidayCalendarResponse](
-			httpClient,
-			baseURL+SiteAdminServiceUpdateHolidayCalendarProcedure,
-			connect.WithSchema(siteAdminServiceMethods.ByName("UpdateHolidayCalendar")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // siteAdminServiceClient implements SiteAdminServiceClient.
 type siteAdminServiceClient struct {
-	updateProfile         *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
-	updateDeskNote        *connect.Client[v1.UpdateDeskNoteRequest, v1.UpdateDeskNoteResponse]
-	updateHolidayCalendar *connect.Client[v1.UpdateHolidayCalendarRequest, v1.UpdateHolidayCalendarResponse]
+	updateProfile  *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
+	updateDeskNote *connect.Client[v1.UpdateDeskNoteRequest, v1.UpdateDeskNoteResponse]
 }
 
 // UpdateProfile calls closuredesk.site.v1.SiteAdminService.UpdateProfile.
@@ -100,16 +89,10 @@ func (c *siteAdminServiceClient) UpdateDeskNote(ctx context.Context, req *connec
 	return c.updateDeskNote.CallUnary(ctx, req)
 }
 
-// UpdateHolidayCalendar calls closuredesk.site.v1.SiteAdminService.UpdateHolidayCalendar.
-func (c *siteAdminServiceClient) UpdateHolidayCalendar(ctx context.Context, req *connect.Request[v1.UpdateHolidayCalendarRequest]) (*connect.Response[v1.UpdateHolidayCalendarResponse], error) {
-	return c.updateHolidayCalendar.CallUnary(ctx, req)
-}
-
 // SiteAdminServiceHandler is an implementation of the closuredesk.site.v1.SiteAdminService service.
 type SiteAdminServiceHandler interface {
 	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
 	UpdateDeskNote(context.Context, *connect.Request[v1.UpdateDeskNoteRequest]) (*connect.Response[v1.UpdateDeskNoteResponse], error)
-	UpdateHolidayCalendar(context.Context, *connect.Request[v1.UpdateHolidayCalendarRequest]) (*connect.Response[v1.UpdateHolidayCalendarResponse], error)
 }
 
 // NewSiteAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -131,20 +114,12 @@ func NewSiteAdminServiceHandler(svc SiteAdminServiceHandler, opts ...connect.Han
 		connect.WithSchema(siteAdminServiceMethods.ByName("UpdateDeskNote")),
 		connect.WithHandlerOptions(opts...),
 	)
-	siteAdminServiceUpdateHolidayCalendarHandler := connect.NewUnaryHandler(
-		SiteAdminServiceUpdateHolidayCalendarProcedure,
-		svc.UpdateHolidayCalendar,
-		connect.WithSchema(siteAdminServiceMethods.ByName("UpdateHolidayCalendar")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/closuredesk.site.v1.SiteAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SiteAdminServiceUpdateProfileProcedure:
 			siteAdminServiceUpdateProfileHandler.ServeHTTP(w, r)
 		case SiteAdminServiceUpdateDeskNoteProcedure:
 			siteAdminServiceUpdateDeskNoteHandler.ServeHTTP(w, r)
-		case SiteAdminServiceUpdateHolidayCalendarProcedure:
-			siteAdminServiceUpdateHolidayCalendarHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -160,8 +135,4 @@ func (UnimplementedSiteAdminServiceHandler) UpdateProfile(context.Context, *conn
 
 func (UnimplementedSiteAdminServiceHandler) UpdateDeskNote(context.Context, *connect.Request[v1.UpdateDeskNoteRequest]) (*connect.Response[v1.UpdateDeskNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.site.v1.SiteAdminService.UpdateDeskNote is not implemented"))
-}
-
-func (UnimplementedSiteAdminServiceHandler) UpdateHolidayCalendar(context.Context, *connect.Request[v1.UpdateHolidayCalendarRequest]) (*connect.Response[v1.UpdateHolidayCalendarResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("closuredesk.site.v1.SiteAdminService.UpdateHolidayCalendar is not implemented"))
 }

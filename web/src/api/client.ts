@@ -248,28 +248,6 @@ export function fetchDeskNote(signal?: AbortSignal): Promise<DeskNoteData> {
   );
 }
 
-export interface HolidayRange {
-  name: string;
-  start: string;
-  end: string;
-}
-
-/** 读取管理员维护的假期区间列表，供桌面翻页日历卡计算倒计时。 */
-export function fetchHolidayCalendar(signal?: AbortSignal): Promise<HolidayRange[]> {
-  return apiCache.getOrFetch(
-    "site:holidays",
-    async (reqSignal) => {
-      const res = await siteClient.getHolidayCalendar({}, { signal: reqSignal });
-      return (res.calendar?.holidays ?? []).map((h) => ({
-        name: h.name,
-        start: h.startDate,
-        end: h.endDate,
-      }));
-    },
-    { memoryTtlMs: LONG_TTL, persistTtlMs: LONG_TTL, signal },
-  );
-}
-
 export interface PostSummaryItem {
   id: string;
   slug: string;

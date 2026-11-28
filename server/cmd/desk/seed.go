@@ -24,11 +24,10 @@ import (
 // legacySite 对应 web/content/legacy-site.json 的旧站迁移清单结构。
 type legacySite struct {
 	Profile site.Profile
-	Note    struct {
+	Note struct {
 		site.Note
 		MonthDay string `json:"month_day"`
 	}
-	Calendar site.Calendar
 	Timeline portfolio.Timeline
 	Projects []struct {
 		Slug        string
@@ -144,8 +143,8 @@ func importSite(ctx context.Context, args []string) error {
 	if err := importContent(ctx, []string{"-dir", postsDir, "-assets-dir", assetsDir, "-dry-run"}); err != nil {
 		return err
 	}
-	fmt.Printf("站点资料校验通过，%d 假期、%d 项目、%d 履历、%d 作品、%d 友链、%d 曲目、%d 歌单\n",
-		len(legacy.Calendar.Holidays), len(legacy.Projects), len(legacy.Timeline.Entries), len(legacy.Artworks), len(legacy.Friends), len(legacy.Tracks), len(legacy.Playlists))
+	fmt.Printf("站点资料校验通过，%d 项目、%d 履历、%d 作品、%d 友链、%d 曲目、%d 歌单\n",
+		len(legacy.Projects), len(legacy.Timeline.Entries), len(legacy.Artworks), len(legacy.Friends), len(legacy.Tracks), len(legacy.Playlists))
 	if *dry {
 		return nil
 	}
@@ -241,9 +240,6 @@ func (b legacySite) validate() error {
 	}
 	if !site.ValidDate(b.Note.DisplayDate) {
 		return errors.New("旧便签日期无效")
-	}
-	if err := b.Calendar.Validate(); err != nil {
-		return err
 	}
 	if err := b.Timeline.Validate(); err != nil {
 		return err

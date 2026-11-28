@@ -7,12 +7,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// siteService 将站点三个独立聚合绑定到各自的数据库单例。
+// siteService 将站点两个独立聚合绑定到各自的数据库单例。
 func siteService(db *pgxpool.Pool) *site.Service {
 	return site.New(
 		pgsettings.New[site.Profile](db, "profile"),
 		pgsettings.New[site.Note](db, "desk_note"),
-		pgsettings.New[site.Calendar](db, "holiday_calendar"),
 	)
 }
 

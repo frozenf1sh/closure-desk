@@ -131,7 +131,7 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	}
 
 	// 通过公开和管理 RPC 逐项核对阶段 3 验收清单：
-	// 3 篇文章（同日 ASCII 排序）、4 项目、4 履历、9 作品、16 曲目（前导零 CID）、2 歌单（「塞壬唱片」首位）、16 假期。
+	// 3 篇文章（同日 ASCII 排序）、4 项目、4 履历、9 作品、16 曲目（前导零 CID）、2 歌单（「塞壬唱片」首位）。
 	anonymous, browser := testClient(t, app), testClient(t, app)
 	loginAs(t, browser, siteURL.String(), pending, "owner", http.StatusSeeOther)
 	csrf := csrfToken(t, browser, siteURL.String())
@@ -155,11 +155,6 @@ func TestImportSiteEndToEnd(t *testing.T) {
 	requireOK(t, err)
 	if note.Msg.Note.DisplayDate != "2026-11-26" || len(note.Msg.Note.Items) != 3 {
 		t.Fatalf("导入的 DeskNote 不符：%+v", note.Msg.Note)
-	}
-	cal, err := siteClient.GetHolidayCalendar(ctx, connect.NewRequest(&sitepb.GetHolidayCalendarRequest{}))
-	requireOK(t, err)
-	if len(cal.Msg.Calendar.Holidays) != 16 {
-		t.Fatalf("假期数量 = %d，期望 16", len(cal.Msg.Calendar.Holidays))
 	}
 
 	postList, err := postClient.ListPosts(ctx, connect.NewRequest(&postpb.ListPostsRequest{}))

@@ -40,7 +40,7 @@ closure-desk/
       publishing/           # 文章值对象、用例、消费方所需的存储与渲染接口
         postgres/           # pgx 查询与事务实现
         markdown/           # 发布及预览的同一渲染器
-      site/                 # 资料、近况、假期
+      site/                 # 资料、近况
       portfolio/            # 项目、履历
       gallery/              # 作品
       music/                # 曲库、歌单、播放解析
@@ -76,7 +76,7 @@ closure-desk/
 | 聚合 | 主要关系和约束 | 主要读路径 |
 | --- | --- | --- |
 | 文章 | `posts(id, slug UNIQUE, version, draft_revision, …)`；`post_drafts` 存源码，`post_snapshots` 存 source revision、源码、HTML、目录和统计；`published_posts` 一行代表一篇当前公开文章，以复合外键确保快照属于同篇文章。草稿/快照附件各有绑定表，`(owner_id, path)` 唯一 | 公开摘要投影索引 `(date DESC, slug ASC)`。摘要、标签、搜索和上下篇共享该投影。当前规模可先用参数化子串搜索，转义 SQL 通配符，实测后再加 trigram 索引 |
-| 站点 | `site_profiles`、`desk_notes`、`holiday_calendars` 各有固定单例键和独立版本。无跨聚合引用的有序链接、兴趣、便签行和区间可放显式定义形状的 JSONB | 按单例键读；校验链接类型、允许的 URL scheme、展示键、日历日期和重叠区间 |
+| 站点 | `desk_settings` 中 `profile`、`desk_note` 各有固定单例键和独立版本。无跨聚合引用的有序链接、兴趣和便签行可放显式定义形状的 JSONB | 按单例键读；校验链接类型、允许的 URL scheme 与展示日期 |
 | 展板 | `projects` 有唯一 slug、状态、sort_order、可空封面 FK 和关联文章 FK。技术栈/规格是项目内有序值。`timelines` 独立保存有序条目和版本 | `(sort_order,id)`，筛选多时补 `(status,sort_order,id)`；一次查询取得可见文章链接和封面 |
 | 图库 | `artworks` 强制图片 FK、焦点区间约束、可空署名/来源，作品本身持有版本 | `(sort_order,id)`；连媒体元数据避免逐张查库 |
 | 音乐 | `tracks` 用 CHECK 约束 CID 与音频 FK 恰有一个；`playlists`、`playlist_tracks` 以 `(playlist_id,position)` 和 `(playlist_id,track_id)` 唯一，FK 保证曲目存在 | 曲目/歌单按展示顺序查询，按歌单成批读成员。成员增删改序与歌单版本同一事务 |

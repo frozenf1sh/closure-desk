@@ -105,37 +105,3 @@ func (h *siteHandler) UpdateDeskNote(ctx context.Context, req *connect.Request[p
 	}
 	return connect.NewResponse(&pb.UpdateDeskNoteResponse{Note: body, Etag: etag(v.Version)}), nil
 }
-
-// GetHolidayCalendar 读取公开值和当前编辑版本。
-func (h *siteHandler) GetHolidayCalendar(ctx context.Context, _ *connect.Request[pb.GetHolidayCalendarRequest]) (*connect.Response[pb.GetHolidayCalendarResponse], error) {
-	v, err := h.service.Calendar(ctx)
-	if err != nil {
-		return nil, err
-	}
-	body, err := responseValue(v.Data, &pb.HolidayCalendar{})
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.GetHolidayCalendarResponse{Calendar: body, Etag: etag(v.Version)}), nil
-}
-
-// UpdateHolidayCalendar 保存通过校验的站点设置。
-func (h *siteHandler) UpdateHolidayCalendar(ctx context.Context, req *connect.Request[pb.UpdateHolidayCalendarRequest]) (*connect.Response[pb.UpdateHolidayCalendarResponse], error) {
-	input, err := domainValue[site.Calendar](req.Msg.GetCalendar())
-	if err != nil {
-		return nil, err
-	}
-	command, err := resourceCommand(ctx, req.Spec().Procedure, req.Msg.GetMutation(), true, input)
-	if err != nil {
-		return nil, err
-	}
-	v, err := h.service.ReplaceCalendar(ctx, command, input)
-	if err != nil {
-		return nil, err
-	}
-	body, err := responseValue(v.Data, &pb.HolidayCalendar{})
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&pb.UpdateHolidayCalendarResponse{Calendar: body, Etag: etag(v.Version)}), nil
-}

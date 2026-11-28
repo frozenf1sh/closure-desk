@@ -5,7 +5,6 @@ import {
   fetchDeskNote,
   fetchFriends,
   fetchGithubActivity,
-  fetchHolidayCalendar,
   fetchMusicLibrary,
   fetchOwnerPass,
   fetchPost,
@@ -284,10 +283,9 @@ socialBoard.addEventListener("click", async (event) => {
 });
 renderSocialBoard(fallbackSocialLinks);
 
-// 桌面撕页日历卡（假期区间由 SiteService.GetHolidayCalendar 注入）
+// 桌面撕页日历卡（底部胶囊随最新文章发布日期自动更新）
 const deskCalSlot = $("#desk-calendar-slot");
 const deskCalCard = mountDeskCalendarCard(deskCalSlot, {
-  holidays: [],
   onOpenCalendar: () => calendar.open(deskCalSlot),
 });
 
@@ -618,6 +616,7 @@ function ensureTerminalPosts() {
       latestPosts = firstPage.posts;
       totalPostCount = firstPage.totalMatches;
       renderNotesCard(latestPosts, totalPostCount);
+      deskCalCard.setLatestPostDate(latestPosts[0]?.date ?? null);
       terminal.setPosts(latestPosts);
       // 若文章超过首页分页上限，仅从 nextPageToken 续拉后续页，避免重复请求第 1 页。
       if (firstPage.nextPageToken) {
@@ -630,6 +629,7 @@ function ensureTerminalPosts() {
     () => {
       postsHydrated = false;
       renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
+      deskCalCard.setLatestPostDate(null);
       return false;
     },
   );
@@ -639,10 +639,9 @@ function ensureTerminalPosts() {
 function ensureDeskHydrated() {
   if (deskHydratePromise) return deskHydratePromise;
   deskHydratePromise = (async () => {
-    const [profileOk, noteRes, holidayRes, postsOk, artworksRes, _musicOk, githubRes] = await Promise.all([
+    const [profileOk, noteRes, postsOk, artworksRes, _musicOk, githubRes] = await Promise.all([
       hydrateCore(),
       fetchDeskNote().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
-      fetchHolidayCalendar().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
       ensureTerminalPosts(),
       fetchArtworks().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
       ensureMusicLoaded(),
@@ -653,10 +652,6 @@ function ensureDeskHydrated() {
       mountStickyNote($("#desk-sticky-slot"), noteRes.value);
     } else {
       mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
-    }
-
-    if (holidayRes.status === "fulfilled") {
-      deskCalCard.setHolidays(holidayRes.value);
     }
 
     if (artworksRes.status === "fulfilled") {

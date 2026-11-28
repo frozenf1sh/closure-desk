@@ -59,7 +59,6 @@ export function clearAdminSessionCaches(): void {
 export type PublicCacheDomain =
   | "site:profile"
   | "site:desk-note"
-  | "site:holidays"
   | "posts:"
   | "portfolio:projects:"
   | "portfolio:timeline"

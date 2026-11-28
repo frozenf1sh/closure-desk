@@ -62,9 +62,6 @@ func (w *seedWriter) importAll(ctx context.Context, b legacySite, files *os.Root
 	if err := seedSetting(ctx, w.db, "desk_note", b.Note.Note); err != nil {
 		return prefs, err
 	}
-	if err := seedSetting(ctx, w.db, "holiday_calendar", b.Calendar); err != nil {
-		return prefs, err
-	}
 	if err := seedSetting(ctx, w.db, "timeline", b.Timeline); err != nil {
 		return prefs, err
 	}
