@@ -262,7 +262,7 @@ func (p *pages) friendsPage(w http.ResponseWriter, r *http.Request) {
 
 // interests 将 Profile 中的兴趣列表投影为 JSON 数组，兼容旧版 /interests.json 直链。
 func (p *pages) interests(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
 	profile, err := p.loadProfile(r.Context())
 	if err != nil {
 		p.fail(w, r, err)
@@ -308,7 +308,7 @@ type feedGUID struct {
 
 // rss 从同一份公开归档读取最近三十篇，使用站点实时资料与文章 UUID 作为稳定条目标识。
 func (p *pages) rss(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
 	profile, err := p.loadProfile(r.Context())
 	if err != nil {
 		p.fail(w, r, err)

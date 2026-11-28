@@ -8,17 +8,22 @@ import (
 	"strings"
 )
 
-const maxETagBodyBytes = 4 << 20
+const (
+	maxETagBodyBytes = 4 << 20
+	// 公开只读 GET RPC 允许浏览器短期复用并在后台按 ETag/304 静默校验，避免每次刷新串行等待跨洋往返。
+	publicReadCacheControl = "public, max-age=30, stale-while-revalidate=300"
+)
 
-// publicCache 为公开只读 RPC 注入 no-cache，并对 GET/HEAD 200 响应生成内容 ETag 与条件 304，
-// 既保证撤稿/编辑后立即生效，又让浏览器 HTTP 缓存避免重复传输未变更的响应体。
+// publicCache 为公开只读 GET/HEAD RPC 注入短期可复用 + SWR 缓存策略与内容 ETag/304，
+// 既让重复刷新与切页近乎零延迟，又能在后台或硬刷新时按内容摘要增量校验。
 func publicCache(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Cache-Control", "no-cache")
 			next.ServeHTTP(w, r)
 			return
 		}
+		w.Header().Set("Cache-Control", publicReadCacheControl)
 		rec := &etagRecorder{target: w, header: make(http.Header)}
 		next.ServeHTTP(rec, r)
 		if rec.bypassed {

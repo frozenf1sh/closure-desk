@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -50,9 +51,27 @@ func main() {
 // run 根据子命令装配实际需要的数据库和外部依赖。
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if len(args) == 0 {
-		return errors.New("用法：desk serve | migrate | import-content | import-site")
+		return errors.New("用法：desk serve | migrate | hash-password | import-content | import-site")
 	}
 	switch args[0] {
+	case "hash-password":
+		if len(args) != 1 {
+			return errors.New("hash-password 不接受位置参数，请通过 ADMIN_PASSWORD 环境变量或标准输入传入密码")
+		}
+		raw := os.Getenv("ADMIN_PASSWORD")
+		if raw == "" {
+			data, err := io.ReadAll(io.LimitReader(os.Stdin, 4096))
+			if err != nil {
+				return err
+			}
+			raw = strings.TrimRight(string(data), "\r\n")
+		}
+		hash, err := auth.HashPassword(raw)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(os.Stdout, hash)
+		return err
 	case "import-content":
 		return importContent(ctx, args[1:])
 	case "import-site":
@@ -103,6 +122,11 @@ func serve(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		sessions, err = auth.New(startup, config.Auth, pool, logger, &http.Client{Timeout: 8 * time.Second})
 		if err != nil {
 			return fmt.Errorf("初始化 OIDC 失败：%w", err)
+		}
+	} else if config.Auth.AdminUsername != "" {
+		sessions, err = auth.NewPassword(config.Auth, pool, logger)
+		if err != nil {
+			return fmt.Errorf("初始化账号密码鉴权失败：%w", err)
 		}
 	} else if config.DevAdminAuth {
 		sessions, err = auth.NewDev(config.Auth, pool, logger)

@@ -38,20 +38,40 @@ func loadConfig() (config, error) {
 	if err != nil || len(key) != 32 {
 		return config{}, errors.New("DESK_SECRET_KEY 需要 32 字节十六进制密钥")
 	}
-	oidc := auth.Config{
+	authCfg := auth.Config{
 		SiteURL: site, Key: key, Issuer: os.Getenv("OIDC_ISSUER"), Subject: os.Getenv("OIDC_SUBJECT"),
 		ClientID: os.Getenv("OIDC_CLIENT_ID"), ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
+		AdminUsername: os.Getenv("ADMIN_USERNAME"), AdminPasswordHash: os.Getenv("ADMIN_PASSWORD_HASH"),
 	}
 	devAuth := os.Getenv("DEV_ADMIN_AUTH") == "1" || strings.EqualFold(os.Getenv("DEV_ADMIN_AUTH"), "true")
-	if oidc.Issuer != "" || oidc.Subject != "" || oidc.ClientID != "" || oidc.ClientSecret != "" {
-		if devAuth {
-			return config{}, errors.New("DEV_ADMIN_AUTH 与 OIDC 配置互斥，不能同时启用")
-		}
-		issuer, err := url.Parse(oidc.Issuer)
+	hasOIDC := authCfg.Issuer != "" || authCfg.Subject != "" || authCfg.ClientID != "" || authCfg.ClientSecret != ""
+	hasPassword := authCfg.AdminUsername != "" || authCfg.AdminPasswordHash != ""
+	modes := 0
+	if hasOIDC {
+		modes++
+	}
+	if hasPassword {
+		modes++
+	}
+	if devAuth {
+		modes++
+	}
+	if modes > 1 {
+		return config{}, errors.New("OIDC、账号密码与 DEV_ADMIN_AUTH 鉴权模式互斥，只能启用其中一种")
+	}
+	if hasOIDC {
+		issuer, err := url.Parse(authCfg.Issuer)
 		if err != nil || issuer.Scheme != "https" || issuer.Hostname() == "" || issuer.User != nil ||
 			issuer.RawQuery != "" || issuer.ForceQuery || issuer.Fragment != "" ||
-			oidc.Subject == "" || oidc.ClientID == "" || site.Scheme != "https" {
+			authCfg.Subject == "" || authCfg.ClientID == "" || site.Scheme != "https" {
 			return config{}, errors.New("启用 OIDC 需要 HTTPS 的 SITE_URL、OIDC_ISSUER，及 OIDC_SUBJECT、OIDC_CLIENT_ID")
+		}
+	} else if hasPassword {
+		if authCfg.AdminUsername == "" || authCfg.AdminPasswordHash == "" {
+			return config{}, errors.New("启用账号密码鉴权需要同时配置 ADMIN_USERNAME 和 ADMIN_PASSWORD_HASH")
+		}
+		if site.Scheme != "https" && !auth.IsLoopbackHost(site.Hostname()) {
+			return config{}, errors.New("启用账号密码鉴权需要 HTTPS 的 SITE_URL（仅本地回环允许 HTTP）")
 		}
 	} else if devAuth && !auth.IsLoopbackHost(site.Hostname()) {
 		return config{}, errors.New("DEV_ADMIN_AUTH 仅允许用于 localhost / 127.0.0.1 / ::1 的本地开发 SITE_URL")
@@ -70,7 +90,7 @@ func loadConfig() (config, error) {
 	return config{
 		Listen:        setting("LISTEN_ADDR", "127.0.0.1:8081"),
 		MetricsListen: os.Getenv("METRICS_LISTEN_ADDR"),
-		Auth:          oidc,
+		Auth:          authCfg,
 		DevAdminAuth:  devAuth,
 		Shell:         shell,
 	}, nil

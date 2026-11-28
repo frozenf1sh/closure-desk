@@ -35,3 +35,42 @@ func TestNewDevRejectsUnsafeConfig(t *testing.T) {
 		t.Fatal("缺少数据库连接池时应拒绝初始化")
 	}
 }
+
+func TestPasswordHashAndVerify(t *testing.T) {
+	hash, err := HashPassword("test-secret-123")
+	if err != nil {
+		t.Fatalf("生成密码摘要失败：%v", err)
+	}
+	if !VerifyPassword("test-secret-123", hash) {
+		t.Fatal("正确密码应通过校验")
+	}
+	if VerifyPassword("wrong-secret-123", hash) {
+		t.Fatal("错误密码不应通过校验")
+	}
+	if _, err := HashPassword("short"); err == nil {
+		t.Fatal("过短密码应被拒绝")
+	}
+}
+
+func TestNewPasswordRejectsUnsafeConfig(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	hash, err := HashPassword("valid-secret-123")
+	if err != nil {
+		t.Fatalf("生成密码摘要失败：%v", err)
+	}
+	httpPublic, _ := url.Parse("http://blog.frozenf1sh.top/")
+	httpsPublic, _ := url.Parse("https://blog.frozenf1sh.top/")
+
+	if _, err := NewPassword(Config{SiteURL: httpPublic, AdminUsername: "f1sh", AdminPasswordHash: hash}, nil, logger); err == nil {
+		t.Fatal("公网明文 HTTP 不应允许启用账号密码鉴权")
+	}
+	if _, err := NewPassword(Config{SiteURL: httpsPublic, Issuer: "https://idp.example.com", AdminUsername: "f1sh", AdminPasswordHash: hash}, nil, logger); err == nil {
+		t.Fatal("同时配置 OIDC 与账号密码鉴权应被拒绝")
+	}
+	if _, err := NewPassword(Config{SiteURL: httpsPublic, AdminUsername: "f1sh", AdminPasswordHash: "invalid"}, nil, logger); err == nil {
+		t.Fatal("非法密码摘要应被拒绝")
+	}
+	if _, err := NewPassword(Config{SiteURL: httpsPublic, AdminUsername: "f1sh", AdminPasswordHash: hash}, nil, logger); err == nil {
+		t.Fatal("缺少数据库连接池时应拒绝初始化")
+	}
+}

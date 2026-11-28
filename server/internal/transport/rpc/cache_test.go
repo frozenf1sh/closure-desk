@@ -17,14 +17,14 @@ func TestPublicCacheETagAnd304(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 
-	// 1. 首次 GET 返回 200 + no-cache + ETag。
+	// 1. 首次 GET 返回 200 + 短期公开缓存/SWR + ETag。
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/rpc/test", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("首次状态码 = %d，期望 200", rec.Code)
 	}
-	if rec.Header().Get("Cache-Control") != "no-cache" {
-		t.Fatalf("Cache-Control = %q，期望 no-cache", rec.Header().Get("Cache-Control"))
+	if rec.Header().Get("Cache-Control") != publicReadCacheControl {
+		t.Fatalf("Cache-Control = %q，期望 %q", rec.Header().Get("Cache-Control"), publicReadCacheControl)
 	}
 	etag := rec.Header().Get("ETag")
 	if etag == "" || rec.Body.String() != body {
@@ -39,7 +39,7 @@ func TestPublicCacheETagAnd304(t *testing.T) {
 	if rec304.Code != http.StatusNotModified || rec304.Body.Len() != 0 {
 		t.Fatalf("条件请求 = %d / %q，期望 304 空体", rec304.Code, rec304.Body.String())
 	}
-	if rec304.Header().Get("ETag") != etag || rec304.Header().Get("Cache-Control") != "no-cache" {
+	if rec304.Header().Get("ETag") != etag || rec304.Header().Get("Cache-Control") != publicReadCacheControl {
 		t.Fatalf("304 缺少 ETag 或 Cache-Control：%v", rec304.Header())
 	}
 
@@ -63,13 +63,25 @@ func TestPublicCacheETagAnd304(t *testing.T) {
 		t.Fatalf("404 响应异常：code=%d etag=%q", rec404.Code, rec404.Header().Get("ETag"))
 	}
 
-	// 5. POST 请求透传，不触发 304。
+	// 5. POST 请求透传，保留 no-cache 且不触发 304。
 	status = http.StatusOK
 	reqPost := httptest.NewRequest(http.MethodPost, "/rpc/test", nil)
 	reqPost.Header.Set("If-None-Match", etag)
 	recPost := httptest.NewRecorder()
 	handler.ServeHTTP(recPost, reqPost)
-	if recPost.Code != http.StatusOK || recPost.Body.String() != body {
-		t.Fatalf("POST 透传异常：code=%d body=%q", recPost.Code, recPost.Body.String())
+	if recPost.Code != http.StatusOK || recPost.Body.String() != body || recPost.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("POST 透传异常：code=%d cc=%q body=%q", recPost.Code, recPost.Header().Get("Cache-Control"), recPost.Body.String())
+	}
+
+	// 6. 下游显式声明 no-store 时覆盖默认缓存策略且不生成 ETag。
+	noStoreHandler := publicCache(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	recNoStore := httptest.NewRecorder()
+	noStoreHandler.ServeHTTP(recNoStore, httptest.NewRequest(http.MethodGet, "/rpc/no-store", nil))
+	if recNoStore.Code != http.StatusOK || recNoStore.Header().Get("Cache-Control") != "no-store" || recNoStore.Header().Get("ETag") != "" {
+		t.Fatalf("no-store 覆盖异常：code=%d cc=%q etag=%q", recNoStore.Code, recNoStore.Header().Get("Cache-Control"), recNoStore.Header().Get("ETag"))
 	}
 }

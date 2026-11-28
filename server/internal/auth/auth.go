@@ -39,14 +39,15 @@ var (
 
 var attemptPurpose = []byte("closuredesk:oidc-login:v1")
 
-// Config 指定唯一受信的 OIDC 发行者、站主和外部站点地址。
+// Config 指定唯一受信的 OIDC 发行者、站主、可选密码配置和外部站点地址。
 type Config struct {
 	Issuer, Subject, ClientID, ClientSecret string
+	AdminUsername, AdminPasswordHash        string
 	SiteURL                                 *url.URL
 	Key                                     []byte
 }
 
-// Service 处理 OIDC 授权回调（或仅限本地回环的开发登录），并在数据库中保存可撤销的短期会话。
+// Service 处理 OIDC 授权回调、单管理员密码登录（或仅限本地回环的开发登录），并在数据库中保存可撤销的短期会话。
 type Service struct {
 	oauth        oauth2.Config
 	verifier     *oidc.IDTokenVerifier
@@ -59,6 +60,9 @@ type Service struct {
 	basePath     string
 	origin       string
 	devMode      bool
+	passwordMode bool
+	passwordHash string
+	loginLimit   *loginLimiter
 	secureCookie bool
 }
 
@@ -141,9 +145,12 @@ func NewDev(config Config, pool *pgxpool.Pool, logger *slog.Logger) (*Service, e
 
 // Mount 注册普通 HTTP 登录、回调、会话和登出入口。
 func (s *Service) Mount(mux *http.ServeMux) {
-	if s.devMode {
+	switch {
+	case s.devMode:
 		mux.HandleFunc("POST /auth/dev-login", s.devLogin)
-	} else {
+	case s.passwordMode:
+		mux.HandleFunc("POST /auth/password-login", s.passwordLogin)
+	default:
 		mux.HandleFunc("GET /auth/login", s.login)
 		mux.HandleFunc("GET /auth/callback", s.callback)
 	}
@@ -389,10 +396,14 @@ func (s *Service) actor() string {
 
 // authMode 返回当前激活的认证模式标识，便于前端一次请求识别登录入口。
 func (s *Service) authMode() string {
-	if s.devMode {
+	switch {
+	case s.devMode:
 		return "dev"
+	case s.passwordMode:
+		return "password"
+	default:
+		return "oidc"
 	}
-	return "oidc"
 }
 
 // cookie 生成仅在站点对应路径发送的会话 Cookie；生产 OIDC 恒定要求 Secure=true。
