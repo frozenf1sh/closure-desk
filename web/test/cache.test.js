@@ -84,3 +84,39 @@ test("createApiCache 跨实例复用 localStorage 持久化缓存", async () => 
     restore();
   }
 });
+
+test("createApiCache 在刷新场景下通过 peekStale 返回本地快照并保留后台重验能力", async () => {
+  const restore = installMockStorage();
+  const prevPerf = globalThis.performance;
+  Object.defineProperty(globalThis, "performance", {
+    value: { getEntriesByType: () => [{ type: "reload" }] },
+    configurable: true,
+    writable: true,
+  });
+  try {
+    const c1 = createApiCache("unit-swr");
+    await c1.getOrFetch(
+      "desk:note",
+      async () => ({ items: ["old"] }),
+      { memoryTtlMs: 60_000, persistTtlMs: 60_000 },
+    );
+
+    // 模拟 F5 刷新后的新实例：peekStale 秒出旧快照，getOrFetch 仍触发后端校验并更新缓存
+    const c2 = createApiCache("unit-swr");
+    assert.deepEqual(c2.peek("desk:note"), undefined);
+    assert.deepEqual(c2.peekStale("desk:note"), { items: ["old"] });
+
+    let calls = 0;
+    const fresh = await c2.getOrFetch(
+      "desk:note",
+      async () => ({ items: [`fresh-${++calls}`] }),
+      { memoryTtlMs: 60_000, persistTtlMs: 60_000 },
+    );
+    assert.equal(calls, 1);
+    assert.deepEqual(fresh, { items: ["fresh-1"] });
+    assert.deepEqual(c2.peekStale("desk:note"), { items: ["fresh-1"] });
+  } finally {
+    Object.defineProperty(globalThis, "performance", { value: prevPerf, configurable: true, writable: true });
+    restore();
+  }
+});

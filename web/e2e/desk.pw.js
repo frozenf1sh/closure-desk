@@ -819,3 +819,62 @@ test("阅览室多标签索引舱：按热度排序、分割线动态下推展�
   await page.locator("#tag-active-pill").click();
   await expect(page.locator(".archive-entry")).toHaveCount(14);
 });
+
+test("刷新无静态回退页闪屏、SWR 本地快照秒开与无脚本回退保留", async ({ page, browser }) => {
+  let noteItems = ["初始近况：缓存首帧秒开"];
+  let holdRpc = false;
+  const pendingResolvers = [];
+
+  await installRpcMock(page);
+  // 包装一层可暂停的 /rpc 拦截，用于模拟慢网络刷新并核验首帧不闪静态回退页
+  await page.route("**/rpc/**", async (route) => {
+    const url = route.request().url();
+    if (holdRpc) {
+      await new Promise((resolve) => pendingResolvers.push(resolve));
+    }
+    if (url.includes("SiteService/GetDeskNote")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          note: { label: "NOW // 近况", items: noteItems, footer: "RODOS", displayDate: "2026-11-28" },
+        }),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  // 1. 首次访问写入 localStorage 持久化快照
+  await page.goto("/");
+  await expect(page.locator("#desk-sticky-slot")).toContainText("初始近况：缓存首帧秒开");
+  await expect(page.locator("#desk-notes-slot")).toContainText("把博客做成一个桌面");
+
+  // 2. 刷新期间挂起全部 RPC：静态回退页全程隐藏，书桌直接用本地快照秒开
+  noteItems = ["刷新后后台重验的新近况"];
+  holdRpc = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+
+  await expect(page.locator("#static-page")).toBeHidden();
+  await expect(page.locator("#space-desk")).toBeVisible();
+  await expect(page.locator("#brand-home span")).toHaveText("冻鱼的小站");
+  await expect(page.locator("#desk-sticky-slot")).toContainText("初始近况：缓存首帧秒开");
+  await expect(page.locator("#desk-notes-slot")).toContainText("把博客做成一个桌面");
+
+  // 3. 放行后台重验请求：便签静默更新为最新内容并清理静态回退节点
+  holdRpc = false;
+  while (pendingResolvers.length) pendingResolvers.shift()();
+  await expect(page.locator("#desk-sticky-slot")).toContainText("刷新后后台重验的新近况");
+  await expect(page.locator("#static-page")).toHaveCount(0);
+
+  // 4. 禁用 JS 时仍完整展示静态回退页（保证 SEO 与无脚本可读性）
+  const noJsContext = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const noJsPage = await noJsContext.newPage();
+    await noJsPage.goto("/");
+    await expect(noJsPage.locator("#static-page")).toBeVisible();
+    await expect(noJsPage.locator("#static-page .static-nav")).toContainText("书桌");
+  } finally {
+    await noJsContext.close();
+  }
+});

@@ -107,6 +107,11 @@ export interface SiteProfileData {
   etag: string;
 }
 
+/** 从本地持久化缓存同步窥视站主公开资料快照（含刷新期 SWR 复用）。 */
+export function peekSiteProfile(): SiteProfileData | undefined {
+  return apiCache.peekStale<SiteProfileData>("site:profile");
+}
+
 /** 读取站主公开资料，并按设计确定性地派生主机名、GitHub、RSS、终端路径与社交链接。 */
 export function fetchSiteProfile(signal?: AbortSignal): Promise<SiteProfileData> {
   return apiCache.getOrFetch(
@@ -227,6 +232,11 @@ export interface DeskNoteData {
   updatedAt: string;
 }
 
+/** 从本地持久化缓存同步窥视近况便利贴快照。 */
+export function peekDeskNote(): DeskNoteData | undefined {
+  return apiCache.peekStale<DeskNoteData>("site:desk-note");
+}
+
 /** 读取站主近况便利贴，并将展示日期压缩为便签右上角常用的 MM-DD 形式。 */
 export function fetchDeskNote(signal?: AbortSignal): Promise<DeskNoteData> {
   return apiCache.getOrFetch(
@@ -289,6 +299,26 @@ function mapPostSummary(item: {
     readingMinutes: item.readingMinutes,
     archivePosition: item.archivePosition,
   };
+}
+
+/** 从本地持久化缓存同步窥视指定条件的公开文章分页快照。 */
+export function peekPostsPage(options: {
+  pageSize?: number;
+  pageToken?: string;
+  query?: string;
+  tag?: string;
+  dateFrom?: string;
+  dateThrough?: string;
+} = {}): { posts: PostSummaryItem[]; nextPageToken: string; totalMatches: number } | undefined {
+  const pageSize = options.pageSize ?? 30;
+  const pageToken = options.pageToken ?? "";
+  const query = options.query ?? "";
+  const tag = options.tag ?? "";
+  const dateFrom = options.dateFrom ?? "";
+  const dateThrough = options.dateThrough ?? "";
+  if (query) return undefined;
+  const key = `posts:page:${JSON.stringify([pageSize, pageToken, query, tag, dateFrom, dateThrough])}`;
+  return apiCache.peekStale(key);
 }
 
 /** 分页查询公开文章摘要，支持关键词、精确标签与闭区间日期过滤。 */
@@ -572,6 +602,11 @@ export interface ArtworkItem {
   url: string;
 }
 
+/** 从本地持久化缓存同步窥视图库作品列表快照。 */
+export function peekArtworks(): ArtworkItem[] | undefined {
+  return apiCache.peekStale<ArtworkItem[]>("gallery:artworks");
+}
+
 /** 按展陈顺序分页拉取全部图库作品及其公开媒体地址。 */
 export function fetchArtworks(signal?: AbortSignal): Promise<ArtworkItem[]> {
   return apiCache.getOrFetch(
@@ -686,6 +721,11 @@ export interface ResolvedPlayback {
   expiresAtMs: number;
 }
 
+/** 从本地持久化缓存同步窥视曲库与歌单快照。 */
+export function peekMusicLibrary(): { tracks: MusicTrackItem[]; playlists: MusicPlaylistItem[] } | undefined {
+  return apiCache.peekStale("music:library");
+}
+
 /** 并行分页拉取曲目与歌单，多于一张歌单时按设计动态生成虚拟「全部曲目」合集。 */
 export function fetchMusicLibrary(signal?: AbortSignal): Promise<{
   tracks: MusicTrackItem[];
@@ -783,6 +823,20 @@ export interface GithubActivityData {
   weeks: Array<{ days: Array<{ date: string; count: number; level: number }> }>;
 }
 
+function reviveGithubActivity(raw: unknown): GithubActivityData | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as GithubActivityData & { fetchedAt?: string | null };
+  return {
+    ...obj,
+    fetchedAt: obj.fetchedAt ? new Date(obj.fetchedAt) : null,
+  };
+}
+
+/** 从本地持久化缓存同步窥视 GitHub 贡献热力图快照。 */
+export function peekGithubActivity(): GithubActivityData | null | undefined {
+  return apiCache.peekStale<GithubActivityData | null>("activity:github", reviveGithubActivity);
+}
+
 /** 读取最近一次完整的 168 天 GitHub 贡献快照；尚未同步过时返回 null 呈现空态。 */
 export function fetchGithubActivity(signal?: AbortSignal): Promise<GithubActivityData | null> {
   return apiCache.getOrFetch(
@@ -817,14 +871,7 @@ export function fetchGithubActivity(signal?: AbortSignal): Promise<GithubActivit
       memoryTtlMs: SHORT_TTL,
       persistTtlMs: SHORT_TTL,
       signal,
-      revive: (raw) => {
-        if (!raw || typeof raw !== "object") return null;
-        const obj = raw as GithubActivityData & { fetchedAt?: string | null };
-        return {
-          ...obj,
-          fetchedAt: obj.fetchedAt ? new Date(obj.fetchedAt) : null,
-        };
-      },
+      revive: reviveGithubActivity,
     },
   );
 }

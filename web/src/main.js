@@ -15,6 +15,12 @@ import {
   fetchTags,
   fetchTimeline,
   isAbortError,
+  peekArtworks,
+  peekDeskNote,
+  peekGithubActivity,
+  peekMusicLibrary,
+  peekPostsPage,
+  peekSiteProfile,
   resolveTrackPlayback,
 } from "./api/client.ts";
 import { hrefFor, postHref, siteBase } from "./blog/content.ts";
@@ -73,8 +79,30 @@ if (CSS.supports("transition-timing-function", springCurve)) {
   root.style.setProperty("--spring", springCurve);
 }
 
-// 运行期实时站点资料，启动后由 SiteService.GetProfile 填充并同步所有写死文案位置。
-let liveProfile = {
+function payloadSignature(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
+}
+
+const cachedProfile = peekSiteProfile();
+const cachedDeskNote = peekDeskNote();
+const cachedPostsPage = peekPostsPage({ pageSize: 30 });
+const cachedArtworks = peekArtworks();
+const cachedMusicLibrary = peekMusicLibrary();
+const cachedGithubActivity = peekGithubActivity();
+
+let appliedProfileSig = "";
+let appliedDeskNoteSig = "";
+let appliedPostsSig = "";
+let appliedArtworksSig = "";
+let appliedMusicSig = "";
+let appliedGithubSig = "";
+
+// 运行期实时站点资料，优先复用本地持久化快照秒开，启动后由 SiteService.GetProfile 后台校验更新。
+let liveProfile = cachedProfile ?? {
   siteName: fallbackProfile.siteName || "Closure Desk",
   name: fallbackProfile.name || "Closure Desk",
   username: fallbackProfile.username || "felix",
@@ -152,11 +180,17 @@ function ensureMusicLoaded({ autoplay = false, deferResolve = false } = {}) {
   if (!musicLoadPromise) {
     musicLoadPromise = fetchMusicLibrary()
       .then((lib) => {
-        cdPlayer.setLibrary(lib, { autoplay, deferResolve: deferResolve && !autoplay });
+        const sig = payloadSignature(lib);
+        if (sig !== appliedMusicSig || autoplay) {
+          appliedMusicSig = sig;
+          cdPlayer.setLibrary(lib, { autoplay, deferResolve: deferResolve && !autoplay });
+        }
         return true;
       })
       .catch(() => {
-        cdPlayer.setLibrary({ playlists: [], tracks: [] });
+        if (!appliedMusicSig) {
+          cdPlayer.setLibrary({ playlists: [], tracks: [] });
+        }
         return false;
       });
   } else if (autoplay) {
@@ -175,10 +209,18 @@ const cdPlayer = mountCdPlayer({
   resolveTrack: (id, signal) => resolveTrackPlayback(id, signal),
   ensureLibrary: (opts) => ensureMusicLoaded(opts),
 });
+if (cachedMusicLibrary) {
+  appliedMusicSig = payloadSignature(cachedMusicLibrary);
+  cdPlayer.setLibrary(cachedMusicLibrary, { autoplay: false, deferResolve: true });
+}
 
 // 零跳变方舟相片叠（常驻可露希尔蓝紫主题，由后端 GalleryService 注入）
 root.dataset.accent = "amiya";
 const photoStack = mountPhotoStack($("#desk-photo-slot"), $("#photo-lightbox"));
+if (cachedArtworks) {
+  appliedArtworksSig = payloadSignature(cachedArtworks);
+  photoStack.setPhotos(cachedArtworks, "暂无展示作品");
+}
 
 /** 渲染首页最新文章手账档案叠（仅需前 4 篇摘要及全站总数）。 */
 function renderNotesCard(items, total, { emptyText = "暂无已发布文章" } = {}) {
@@ -217,7 +259,14 @@ function renderNotesCard(items, total, { emptyText = "暂无已发布文章" } =
       <span>${String(count).padStart(2, "0")} ENTRIES</span>
     </div>`;
 }
-renderNotesCard([], 0, { emptyText: "正在加载最新文章…" });
+if (cachedPostsPage) {
+  latestPosts = cachedPostsPage.posts;
+  totalPostCount = cachedPostsPage.totalMatches;
+  appliedPostsSig = payloadSignature({ posts: latestPosts, total: totalPostCount });
+  renderNotesCard(latestPosts, totalPostCount);
+} else {
+  renderNotesCard([], 0, { emptyText: "正在加载最新文章…" });
+}
 
 /** 渲染拟物挂绳社媒账号与通讯频道链接板（简洁大字模式：Email 已迁至终端 Pod，原位替换为友链入口）。 */
 const socialBoard = $("#desk-card-slot");
@@ -281,16 +330,32 @@ socialBoard.addEventListener("click", async (event) => {
     if (actEl) actEl.textContent = "⧉";
   }, 1800);
 });
-renderSocialBoard(fallbackSocialLinks);
+renderSocialBoard(liveProfile.socialLinks);
 
 // 桌面撕页日历卡（底部胶囊随最新文章发布日期自动更新）
 const deskCalSlot = $("#desk-calendar-slot");
 const deskCalCard = mountDeskCalendarCard(deskCalSlot, {
   onOpenCalendar: () => calendar.open(deskCalSlot),
 });
+if (latestPosts[0]?.date) {
+  deskCalCard.setLatestPostDate(latestPosts[0].date);
+}
 
-// 24 周 GitHub 贡献热力图卡（初始空态，由 ActivityService.GetGithubActivity 填充）
-mountGithubCard($("#desk-github-slot"), null, { statusText: "正在读取 GitHub 贡献快照…" });
+// 站主近况便利贴（优先渲染本地快照，无缓存时给出轻量占位）
+if (cachedDeskNote) {
+  appliedDeskNoteSig = payloadSignature(cachedDeskNote);
+  mountStickyNote($("#desk-sticky-slot"), cachedDeskNote);
+} else {
+  mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["正在读取近况…"], footer: "" });
+}
+
+// 24 周 GitHub 贡献热力图卡（优先渲染本地快照，无缓存时由 ActivityService.GetGithubActivity 渐进填充）
+if (cachedGithubActivity !== undefined) {
+  appliedGithubSig = payloadSignature(cachedGithubActivity);
+  mountGithubCard($("#desk-github-slot"), cachedGithubActivity, liveProfile);
+} else {
+  mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "正在读取 GitHub 贡献快照…" });
+}
 
 // 阅览室与项目展板（均为按需异步加载）
 const reader = mountReadingRoom({
@@ -328,6 +393,7 @@ const friendsSpace = mountFriendsSpace(spaceEls.friends, {
 const terminal = mountTerminal($("#desk-terminal-body"), {
   baseUrl: siteBase,
   profile: liveProfile,
+  posts: latestPosts,
   loadPostSource: (slug) => fetchPostSource(slug),
   loadProjects: () => fetchProjects(""),
   postHref,
@@ -416,6 +482,11 @@ function applyLiveProfile(profile) {
   projectsSpace.refreshFallbackLinks();
   friendsSpace.refreshProfile();
   document.title = pageTitle(currentRoute, reader.currentPost, liveProfile);
+}
+
+if (cachedProfile) {
+  appliedProfileSig = payloadSignature(cachedProfile);
+  applyLiveProfile(cachedProfile);
 }
 
 function returnShellToDesk() {
@@ -510,6 +581,7 @@ async function commitSpace(spaceId, route, { snapshot, fragment = "", animateSec
   const reqId = ++activeRouteSeq;
   activeSpace = spaceId in spaceEls ? spaceId : "desk";
   currentRoute = route;
+  delete root.dataset.bootSpace;
   for (const [id, el] of Object.entries(spaceEls)) {
     const isOn = id === activeSpace;
     el.classList.toggle("is-active", isOn);
@@ -595,11 +667,15 @@ function hydrateCore() {
   if (!corePromise) {
     corePromise = fetchSiteProfile().then(
       (profile) => {
-        applyLiveProfile(profile);
+        const sig = payloadSignature(profile);
+        if (sig !== appliedProfileSig) {
+          appliedProfileSig = sig;
+          applyLiveProfile(profile);
+        }
         return true;
       },
       () => {
-        terminal.startWelcome();
+        if (!appliedProfileSig) terminal.startWelcome();
         return false;
       },
     );
@@ -615,9 +691,13 @@ function ensureTerminalPosts() {
     (firstPage) => {
       latestPosts = firstPage.posts;
       totalPostCount = firstPage.totalMatches;
-      renderNotesCard(latestPosts, totalPostCount);
-      deskCalCard.setLatestPostDate(latestPosts[0]?.date ?? null);
-      terminal.setPosts(latestPosts);
+      const sig = payloadSignature({ posts: latestPosts, total: totalPostCount });
+      if (sig !== appliedPostsSig) {
+        appliedPostsSig = sig;
+        renderNotesCard(latestPosts, totalPostCount);
+        deskCalCard.setLatestPostDate(latestPosts[0]?.date ?? null);
+        terminal.setPosts(latestPosts);
+      }
       // 若文章超过首页分页上限，仅从 nextPageToken 续拉后续页，避免重复请求第 1 页。
       if (firstPage.nextPageToken) {
         fetchAllPosts({ initialPage: firstPage }).then((all) => {
@@ -628,43 +708,83 @@ function ensureTerminalPosts() {
     },
     () => {
       postsHydrated = false;
-      renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
-      deskCalCard.setLatestPostDate(null);
+      if (!appliedPostsSig) {
+        renderNotesCard([], 0, { emptyText: "文章列表暂时不可用" });
+        deskCalCard.setLatestPostDate(null);
+      }
       return false;
     },
   );
 }
 
-/** 按需并行加载全部书桌卡片数据：直达文章/项目页时不提前下载书桌图库与卡片接口，进入书桌再触发。 */
+/** 按需并行渐进加载全部书桌卡片数据：每张卡片在各自接口返回后独立更新，不互相阻塞首屏。 */
 function ensureDeskHydrated() {
   if (deskHydratePromise) return deskHydratePromise;
   deskHydratePromise = (async () => {
-    const [profileOk, noteRes, postsOk, artworksRes, _musicOk, githubRes] = await Promise.all([
-      hydrateCore(),
-      fetchDeskNote().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
-      ensureTerminalPosts(),
-      fetchArtworks().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
-      ensureMusicLoaded(),
-      fetchGithubActivity().then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+    const profileTask = hydrateCore();
+    const postsTask = ensureTerminalPosts();
+
+    const noteTask = fetchDeskNote().then(
+      (note) => {
+        const sig = payloadSignature(note);
+        if (sig !== appliedDeskNoteSig) {
+          appliedDeskNoteSig = sig;
+          mountStickyNote($("#desk-sticky-slot"), note);
+        }
+        return true;
+      },
+      () => {
+        if (!appliedDeskNoteSig) {
+          mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
+        }
+        return false;
+      },
+    );
+
+    const artworksTask = fetchArtworks().then(
+      (artworks) => {
+        const sig = payloadSignature(artworks);
+        if (sig !== appliedArtworksSig) {
+          appliedArtworksSig = sig;
+          photoStack.setPhotos(artworks, "暂无展示作品");
+        }
+        return true;
+      },
+      () => {
+        if (!appliedArtworksSig) {
+          photoStack.setPhotos([], "图库暂时不可用");
+        }
+        return false;
+      },
+    );
+
+    const musicTask = ensureMusicLoaded();
+
+    const githubTask = fetchGithubActivity().then(
+      (activity) => {
+        const sig = payloadSignature(activity);
+        if (sig !== appliedGithubSig) {
+          appliedGithubSig = sig;
+          mountGithubCard($("#desk-github-slot"), activity, liveProfile);
+        }
+        return true;
+      },
+      () => {
+        if (!appliedGithubSig) {
+          mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "GitHub 贡献数据暂时不可用" });
+        }
+        return false;
+      },
+    );
+
+    const [profileOk, postsOk] = await Promise.all([
+      profileTask,
+      postsTask,
+      noteTask,
+      artworksTask,
+      musicTask,
+      githubTask,
     ]);
-
-    if (noteRes.status === "fulfilled") {
-      mountStickyNote($("#desk-sticky-slot"), noteRes.value);
-    } else {
-      mountStickyNote($("#desk-sticky-slot"), { label: "NOW // 近况", items: ["暂未能获取近况"], footer: "" });
-    }
-
-    if (artworksRes.status === "fulfilled") {
-      photoStack.setPhotos(artworksRes.value, "暂无展示作品");
-    } else {
-      photoStack.setPhotos([], "图库暂时不可用");
-    }
-
-    if (githubRes.status === "fulfilled") {
-      mountGithubCard($("#desk-github-slot"), githubRes.value, liveProfile);
-    } else {
-      mountGithubCard($("#desk-github-slot"), null, { ...liveProfile, statusText: "GitHub 贡献数据暂时不可用" });
-    }
 
     return profileOk || postsOk;
   })();
@@ -676,8 +796,17 @@ function dismissStaticPage() {
   document.body.classList.remove("has-static-page");
 }
 
-// 启动初始路由接管：仅在路由加载成功后才移除静态首屏，API 故障时保留无 JS 首屏可读。
+function restoreStaticPage() {
+  if (!$("#static-page")) return;
+  delete root.dataset.js;
+  delete root.dataset.bootSpace;
+}
+
+// 启动初始路由接管：启用 JS 时首帧已直接显示应用壳，接口完成后清理静态节点；仅在彻底故障时回退静态页。
 const initialRoute = readRoute(location.pathname, siteBase.pathname) ?? { space: "desk" };
+const hasDeskCache = Boolean(
+  cachedProfile || cachedPostsPage || cachedDeskNote || cachedArtworks || cachedMusicLibrary || cachedGithubActivity,
+);
 hydrateCore();
 (async () => {
   try {
@@ -685,14 +814,17 @@ hydrateCore();
       const deskReady = ensureDeskHydrated();
       await displayRoute(initialRoute, { fragment: location.hash, instant: true });
       const ok = await deskReady;
-      if (ok || !$("#static-page")) dismissStaticPage();
+      if (ok || hasDeskCache || !$("#static-page")) dismissStaticPage();
+      else restoreStaticPage();
     } else {
       const ok = await displayRoute(initialRoute, { fragment: location.hash, instant: true });
-      if (ok) dismissStaticPage();
+      if (ok || !$("#static-page")) dismissStaticPage();
+      else restoreStaticPage();
     }
   } catch (err) {
     if (!isAbortError(err)) {
       console.warn("初始路由接管失败，保留静态首屏", err);
+      restoreStaticPage();
     }
   }
 })();

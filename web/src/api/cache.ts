@@ -8,6 +8,7 @@
 const STORAGE_VERSION = "v1";
 const MAX_PERSISTED_ENTRIES = 48;
 const MAX_ENTRY_BYTES = 180_000;
+const STALE_MAX_AGE_MS = 24 * 60 * 60_000;
 
 interface MemoryEntry<T> {
   value: T;
@@ -77,16 +78,25 @@ export function createApiCache(namespace: string) {
     return `${prefix}${key}`;
   }
 
-  function readPersisted<T>(key: string, revive?: (raw: unknown) => T): T | undefined {
-    if (bypassPersistOnReload && !revalidatedKeys.has(key)) return undefined;
+  function readPersisted<T>(key: string, revive?: (raw: unknown) => T, { allowStale = false } = {}): T | undefined {
+    if (!allowStale && bypassPersistOnReload && !revalidatedKeys.has(key)) return undefined;
     const store = getStorage("local");
     if (!store) return undefined;
     try {
       const raw = store.getItem(storageKey(key));
       if (!raw) return undefined;
       const parsed = JSON.parse(raw) as PersistedEntry;
-      if (!parsed || typeof parsed.expiresAt !== "number" || Date.now() >= parsed.expiresAt) {
+      if (!parsed || typeof parsed.expiresAt !== "number") {
         store.removeItem(storageKey(key));
+        return undefined;
+      }
+      const now = Date.now();
+      const staleDeadline = Math.max(parsed.expiresAt, (parsed.savedAt || parsed.expiresAt) + STALE_MAX_AGE_MS);
+      if (now >= staleDeadline) {
+        store.removeItem(storageKey(key));
+        return undefined;
+      }
+      if (!allowStale && now >= parsed.expiresAt) {
         return undefined;
       }
       return revive ? revive(parsed.value) : (parsed.value as T);
@@ -103,7 +113,10 @@ export function createApiCache(namespace: string) {
       if (!k || !k.startsWith(prefix)) continue;
       try {
         const parsed = JSON.parse(store.getItem(k) || "") as PersistedEntry;
-        if (!parsed || typeof parsed.expiresAt !== "number" || now >= parsed.expiresAt) {
+        const staleDeadline = parsed && typeof parsed.expiresAt === "number"
+          ? Math.max(parsed.expiresAt, (parsed.savedAt || parsed.expiresAt) + STALE_MAX_AGE_MS)
+          : 0;
+        if (!parsed || typeof parsed.expiresAt !== "number" || now >= staleDeadline) {
           store.removeItem(k);
           continue;
         }
@@ -155,6 +168,13 @@ export function createApiCache(namespace: string) {
       memory.set(key, { value: persisted, expiresAt: now + 60_000 });
     }
     return persisted;
+  }
+
+  /** 读取内存或 localStorage 中的最近快照（含 F5 刷新期与陈旧宽限期内数据），用于首屏 SWR 秒开。 */
+  function peekStale<T>(key: string, revive?: (raw: unknown) => T): T | undefined {
+    const hit = memory.get(key);
+    if (hit) return hit.value as T;
+    return readPersisted<T>(key, revive, { allowStale: true });
   }
 
   function set<T>(key: string, value: T, { memoryTtlMs, persistTtlMs = 0 }: { memoryTtlMs: number; persistTtlMs?: number }): void {
@@ -256,7 +276,7 @@ export function createApiCache(namespace: string) {
     });
   }
 
-  return { getOrFetch, peek, set };
+  return { getOrFetch, peek, peekStale, set };
 }
 
 /** 读写带到期时间的浏览器本地键值缓存（用于曲目封面/歌词与短期播放解析）。 */

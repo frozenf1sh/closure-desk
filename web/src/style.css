@@ -5780,9 +5780,15 @@ a.pager-card:hover {
   animation-delay: 85ms;
 }
 
-/* 静态无 JS 回退页 */
-.has-static-page > .stage, .has-static-page > .top-bar, .has-static-page > .closure-guide { visibility: hidden; }
+/* 静态无 JS 回退页：仅在无脚本或前端主动回退时展示，启用 JS 时首帧直接渲染应用壳 */
+html:not([data-js="1"]) .has-static-page > .stage,
+html:not([data-js="1"]) .has-static-page > .top-bar,
+html:not([data-js="1"]) .has-static-page > .closure-guide { visibility: hidden; }
 .static-page { position: fixed; inset: 0; overflow: auto; padding: 28px 16px; background: var(--reading-bg); }
+html[data-js="1"] .static-page { display: none; }
+html[data-boot-space="friends"] #space-desk,
+html[data-boot-space="articles"] #space-desk,
+html[data-boot-space="projects"] #space-desk { opacity: 0; pointer-events: none; }
 .static-inner { max-width: 760px; margin: 0 auto; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--paper); overflow: hidden; }
 .static-nav { display: flex; gap: 18px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--paper-soft); }
 .static-nav a { color: var(--muted); text-decoration: none; }
