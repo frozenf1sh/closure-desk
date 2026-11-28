@@ -576,6 +576,11 @@ function syncNavSlider(instant = false) {
   }
 }
 window.addEventListener("resize", () => syncNavSlider(true));
+const spaceNavEl = $("#space-nav");
+if (spaceNavEl && typeof ResizeObserver === "function") {
+  new ResizeObserver(() => syncNavSlider(true)).observe(spaceNavEl);
+}
+document.fonts?.ready?.then(() => syncNavSlider(true));
 
 async function commitSpace(spaceId, route, { snapshot, fragment = "", animateSection = false, instantNav = false } = {}) {
   const reqId = ++activeRouteSeq;

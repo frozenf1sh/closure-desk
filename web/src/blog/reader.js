@@ -51,6 +51,7 @@ export function mountReadingRoom({
         <div class="archive-top-actions">
           <span class="archive-count" id="archive-count">0 篇</span>
           <button class="zen-toggle-btn" type="button" id="toggle-zen-btn" title="专注阅读（收起侧栏）" aria-label="专注阅读模式">${SIDEBAR_ICON}</button>
+          <button class="archive-drawer-close" type="button" id="archive-drawer-close" aria-label="收起文章归档">×</button>
         </div>
       </div>
       <div class="archive-search-box" id="archive-search-box">
@@ -117,11 +118,35 @@ export function mountReadingRoom({
   const footFill = archiveRoot.querySelector("#archive-foot-fill");
   const footMeta = archiveRoot.querySelector("#archive-foot-meta");
   const zenBtn = archiveRoot.querySelector("#toggle-zen-btn");
+  const drawerCloseBtn = archiveRoot.querySelector("#archive-drawer-close");
 
-  archiveRoot.querySelector("#back-desk-btn").addEventListener("click", () => onBackToDesk?.());
+  archiveRoot.querySelector("#back-desk-btn").addEventListener("click", () => {
+    setMobileArchiveOpen(false);
+    onBackToDesk?.();
+  });
+
+  let mobileBackdrop = roomEl?.querySelector(".mobile-archive-backdrop");
+  if (roomEl && !mobileBackdrop) {
+    mobileBackdrop = document.createElement("button");
+    mobileBackdrop.type = "button";
+    mobileBackdrop.className = "mobile-archive-backdrop";
+    mobileBackdrop.setAttribute("aria-label", "关闭文章归档");
+    mobileBackdrop.tabIndex = -1;
+    roomEl.insertBefore(mobileBackdrop, readerRoot);
+  }
 
   readerRoot.innerHTML = `<canvas class="desk-canvas reading-canvas" id="reading-canvas" aria-hidden="true"></canvas>
     <div class="reading-progress-track" aria-hidden="true"><i class="reading-progress-fill" id="reading-progress-fill"></i></div>
+    <div class="mobile-reader-bar" id="mobile-reader-bar">
+      <button class="mobile-archive-btn" type="button" id="mobile-archive-btn" aria-expanded="false" aria-controls="reading-archive">
+        ${SIDEBAR_ICON}
+        <span>文章归档</span>
+        <span class="mobile-archive-count" id="mobile-archive-count">0 篇</span>
+      </button>
+      <button class="mobile-back-desk-btn" type="button" id="mobile-back-desk-btn">
+        <span class="back-desk-arrow" aria-hidden="true">←</span><span>书桌</span>
+      </button>
+    </div>
     <button class="zen-restore-btn" type="button" id="exit-zen-btn" title="展开文章目录" aria-label="展开文章目录">${SIDEBAR_ICON}<span>目录</span></button>
     <div class="reader-frame">
       <div class="reader-scroll" data-scroll></div>
@@ -143,6 +168,9 @@ export function mountReadingRoom({
   mountDeskCanvas(readingCanvas, readerRoot, { count: 64, speed: 0.92 });
   const progressFill = readerRoot.querySelector("#reading-progress-fill");
   const exitZenBtn = readerRoot.querySelector("#exit-zen-btn");
+  const mobileArchiveBtn = readerRoot.querySelector("#mobile-archive-btn");
+  const mobileArchiveCount = readerRoot.querySelector("#mobile-archive-count");
+  const mobileBackDeskBtn = readerRoot.querySelector("#mobile-back-desk-btn");
   const imgLightbox = readerRoot.querySelector("#article-img-lightbox");
   const imgLbImg = readerRoot.querySelector("#img-lb-img");
   const imgLbCap = readerRoot.querySelector("#img-lb-caption");
@@ -168,19 +196,48 @@ export function mountReadingRoom({
   let postSeq = 0;
   let searchTimer = null;
   let zenMode = readSetting("reader-zen", "0") === "1";
+  let mobileArchiveOpen = false;
   const compactMedia = matchMedia("(max-width: 980px)");
+
+  function setMobileArchiveOpen(next) {
+    mobileArchiveOpen = Boolean(next) && compactMedia.matches;
+    roomEl?.classList.toggle("is-mobile-archive-open", mobileArchiveOpen);
+    mobileArchiveBtn?.setAttribute("aria-expanded", String(mobileArchiveOpen));
+    if (compactMedia.matches) {
+      archiveRoot.inert = !mobileArchiveOpen;
+    } else {
+      archiveRoot.inert = zenMode;
+    }
+    if (mobileArchiveOpen) scheduleTagDeckLayout();
+  }
 
   function applyZen(next, persist = true) {
     zenMode = Boolean(next);
     roomEl?.classList.toggle("is-zen", zenMode);
-    archiveRoot.inert = zenMode;
+    if (!compactMedia.matches) {
+      archiveRoot.inert = zenMode;
+    }
     zenBtn?.setAttribute("aria-pressed", String(zenMode));
     if (persist) writeSetting("reader-zen", zenMode ? "1" : "0");
   }
   applyZen(zenMode, false);
+  setMobileArchiveOpen(false);
 
   zenBtn?.addEventListener("click", () => applyZen(!zenMode));
   exitZenBtn?.addEventListener("click", () => applyZen(false));
+  mobileArchiveBtn?.addEventListener("click", () => setMobileArchiveOpen(!mobileArchiveOpen));
+  mobileBackDeskBtn?.addEventListener("click", () => {
+    setMobileArchiveOpen(false);
+    onBackToDesk?.();
+  });
+  drawerCloseBtn?.addEventListener("click", () => setMobileArchiveOpen(false));
+  mobileBackdrop?.addEventListener("click", () => setMobileArchiveOpen(false));
+  compactMedia.addEventListener("change", () => setMobileArchiveOpen(false));
+  listEl.addEventListener("click", (event) => {
+    if (compactMedia.matches && event.target.closest("a[data-post]")) {
+      setMobileArchiveOpen(false);
+    }
+  });
 
   const { setHeadings, jumpTo, scheduleProgress } = mountReaderOutline(scrollEl, "reader", navigateSection, {
     onProgress(pct) {
@@ -317,11 +374,11 @@ export function mountReadingRoom({
   function renderArchiveDOM() {
     const query = searchInput.value.trim();
     const isFiltered = Boolean(query || activeTag);
-    if (countEl) {
-      countEl.textContent = isFiltered && globalTotal > 0
-        ? `${totalMatches} / ${globalTotal} 篇`
-        : `${totalMatches} 篇`;
-    }
+    const countLabel = isFiltered && globalTotal > 0
+      ? `${totalMatches} / ${globalTotal} 篇`
+      : `${totalMatches} 篇`;
+    if (countEl) countEl.textContent = countLabel;
+    if (mobileArchiveCount) mobileArchiveCount.textContent = countLabel;
     if (!currentPost && footMeta) {
       footMeta.textContent = `共 ${globalTotal || totalMatches} 篇手账`;
     }
@@ -559,6 +616,7 @@ export function mountReadingRoom({
       if (document.activeElement instanceof HTMLElement && archiveRoot.contains(document.activeElement)) {
         document.activeElement.blur();
       }
+      if (mobileArchiveOpen) setMobileArchiveOpen(false);
       return;
     }
 
@@ -632,6 +690,7 @@ export function mountReadingRoom({
     const tagBtn = event.target.closest("[data-filter-tag]");
     if (tagBtn && scrollEl.contains(tagBtn)) {
       if (zenMode) applyZen(false);
+      if (compactMedia.matches) setMobileArchiveOpen(true);
       activeTag = tagBtn.dataset.filterTag;
       syncTagChips();
       listEl.scrollTop = 0;

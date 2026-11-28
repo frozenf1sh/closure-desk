@@ -127,7 +127,7 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
       if (isOpen) expandedCard = card;
     }
 
-    if (expandedCard) {
+    if (expandedCard && trackEl.scrollWidth > trackEl.clientWidth + 2) {
       window.setTimeout(() => {
         if (!expandedCard.classList.contains("is-expanded")) return;
         const cardLeft = expandedCard.offsetLeft;
@@ -277,6 +277,7 @@ export function mountProjectsSpace(root, { postHref, loadProjects, loadTimeline,
   let dragged = false;
 
   trackEl.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch" || trackEl.scrollWidth <= trackEl.clientWidth + 2) return;
     if (event.button !== 0 || event.target.closest("a, button")) return;
     dragging = true;
     dragged = false;

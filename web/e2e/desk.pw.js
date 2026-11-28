@@ -878,3 +878,66 @@ test("刷新无静态回退页闪屏、SWR 本地快照秒开与无脚本回退�
     await noJsContext.close();
   }
 });
+
+test("移动端（375px）四空间无挤压溢出、阅览室抽屉与项目纵向展开", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await installRpcMock(page);
+  await page.goto("/");
+
+  // 1. 顶栏双行排版：品牌单行不折字、导航条与音乐条/右侧按钮无碰撞
+  const brandBox = await page.locator("#brand-home").boundingBox();
+  const musicBox = await page.locator("#bar-music").boundingBox();
+  const navBox = await page.locator("#space-nav").boundingBox();
+  expect(brandBox.height).toBeLessThan(30);
+  expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(musicBox.x + 1);
+  expect(navBox.y).toBeGreaterThanOrEqual(brandBox.y + brandBox.height);
+
+  // 2. 书桌无横向溢出：最新文章 → 提交记录 → 终端 → 社交图标排 → 日历+便利贴并排小方块，且 CD 盒不裁切
+  const deskOverflow = await page.locator("#space-desk").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(deskOverflow).toBeLessThanOrEqual(1);
+  const notesBox = await page.locator("#desk-notes-slot").boundingBox();
+  const ghBox = await page.locator("#desk-github-slot").boundingBox();
+  const termBox = await page.locator("#desk-terminal").boundingBox();
+  const socialBox = await page.locator("#desk-card-slot").boundingBox();
+  const calBox = await page.locator("#desk-calendar-slot").boundingBox();
+  const stickyBox = await page.locator("#desk-sticky-slot").boundingBox();
+  expect(notesBox.y).toBeLessThan(ghBox.y);
+  expect(ghBox.y).toBeLessThan(termBox.y);
+  expect(termBox.y).toBeLessThan(socialBox.y);
+  expect(socialBox.y).toBeLessThan(calBox.y);
+  expect(Math.abs(calBox.y - stickyBox.y)).toBeLessThan(6);
+  expect(calBox.x + calBox.width).toBeLessThan(stickyBox.x + 2);
+  const cdBox = await page.locator("#desk-cd-slot .cd-case").boundingBox();
+  expect(cdBox.x + cdBox.width).toBeLessThanOrEqual(375);
+
+  // 3. 阅览室全宽正文 + 可收起左侧归档抽屉
+  await page.locator('[data-space-nav="articles"]').click();
+  await expect(page.locator("#space-articles")).toHaveClass(/is-active/);
+  await expect(page.locator("#mobile-archive-btn")).toBeVisible();
+  const postBox = await page.locator("#reading-article .post").boundingBox();
+  expect(postBox.width).toBeGreaterThan(320);
+
+  await page.locator("#mobile-archive-btn").click();
+  await expect(page.locator(".reading-room")).toHaveClass(/is-mobile-archive-open/);
+  await page.locator("#reading-archive .archive-entry").nth(1).click();
+  await expect(page).toHaveURL(/\/articles\/browser-terminal\/$/);
+  await expect(page.locator(".reading-room")).not.toHaveClass(/is-mobile-archive-open/);
+
+  // 4. 项目页纵向卡片与向下展开详情（不横向撑出屏幕）
+  await page.locator('[data-space-nav="projects"]').click();
+  await expect(page.locator("#space-projects")).toHaveClass(/is-active/);
+  const card = page.locator('.shop-card[data-project-id="closure-desk"]');
+  const beforeH = Math.round((await card.boundingBox()).height);
+  await card.locator(".shop-cover").click();
+  await expect(card).toHaveClass(/is-expanded/);
+  await page.waitForTimeout(420);
+  const afterBox = await card.boundingBox();
+  expect(afterBox.height).toBeGreaterThan(beforeH + 100);
+  expect(afterBox.x + afterBox.width).toBeLessThanOrEqual(375);
+
+  // 5. 友链空间无横向溢出
+  await page.locator('[data-space-nav="friends"]').click();
+  await expect(page.locator("#space-friends")).toHaveClass(/is-active/);
+  const friendsOverflow = await page.locator("#space-friends").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(friendsOverflow).toBeLessThanOrEqual(1);
+});
