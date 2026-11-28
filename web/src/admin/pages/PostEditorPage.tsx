@@ -5,6 +5,7 @@
  * - 双重自动保存防丢：本地 localStorage 即时兜底 + 停顿 2 秒静默保存草稿到服务端 + 离开页提醒；
  * - 已发布文章支持随时一键「放弃改动」恢复到当前线上快照。
  */
+import { memo } from "preact/compat";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Asset } from "../../gen/closuredesk/media/v1/admin_pb.ts";
 import type { EditorialPost } from "../../gen/closuredesk/publishing/v1/editorial_pb.ts";
@@ -79,6 +80,73 @@ function AttachmentMiniThumb({ assetId }: { assetId: string }) {
   );
 }
 
+const PreviewPane = memo(function PreviewPane({
+  date,
+  title,
+  tags,
+  isDirty,
+  previewLoading,
+  saving,
+  previewHeadings,
+  previewHtml,
+  onRefresh,
+}: {
+  date: string;
+  title: string;
+  tags: string[];
+  isDirty: boolean;
+  previewLoading: boolean;
+  saving: boolean;
+  previewHeadings: Array<{ id: string; label: string; level: number }>;
+  previewHtml: string;
+  onRefresh: () => void;
+}) {
+  return (
+    <aside class="adm-preview-pane" aria-label="阅览室真预览" data-preview-pane>
+      <div class="adm-preview-tape" aria-hidden="true" />
+      <div class="adm-toolbar">
+        <div class="adm-row">
+          <strong>阅览室预览</strong>
+          {isDirty && <span class="adm-pill is-warning">停顿后自动同步预览</span>}
+        </div>
+        <button
+          type="button"
+          class="adm-btn is-xs"
+          disabled={previewLoading || saving}
+          onClick={onRefresh}
+          data-refresh-preview
+        >
+          {previewLoading ? "渲染中…" : isDirty ? "保存并刷新预览" : "刷新预览"}
+        </button>
+      </div>
+
+      <div class="adm-preview-article-head">
+        <div class="adm-subtle">{date}</div>
+        <h1>{title}</h1>
+        {tags.length > 0 && (
+          <div class="adm-row" style="gap:6px">
+            {tags.map((t) => <span key={t} class="adm-pill is-accent"># {t}</span>)}
+          </div>
+        )}
+      </div>
+
+      {previewHeadings.length > 0 && (
+        <div class="adm-alert is-info" style="font-size:12px">
+          目录：{previewHeadings.map((h) => h.label).join(" · ")}
+        </div>
+      )}
+
+      {previewHtml ? (
+        <div class="post-body" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+      ) : (
+        <p class="adm-empty">
+          {previewLoading ? "正在生成阅览室预览…" : "保存草稿后即可查看与线上一致的排版效果"}
+        </p>
+      )}
+    </aside>
+  );
+});
+
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 export function PostEditorPage({ id }: { id: string }) {
@@ -113,6 +181,8 @@ export function PostEditorPage({ id }: { id: string }) {
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [pendingBackup, setPendingBackup] = useState<LocalDraftBackup | null>(null);
+  const [docResetKey, setDocResetKey] = useState(0);
+  const [editorDirty, setEditorDirty] = useState(false);
 
   const editorRef = useRef<MarkdownEditorHandle | null>(null);
   const previewAbortRef = useRef<AbortController | null>(null);
@@ -145,6 +215,17 @@ export function PostEditorPage({ id }: { id: string }) {
     setExtraLines(parsed.extraLines);
     setBody(parsed.body);
     setRawSource(sourceText);
+    setEditorDirty(false);
+    setDocResetKey((k) => k + 1);
+  }
+
+  function getLiveEditorText(): string {
+    return editorRef.current?.getValue() ?? (rawMode ? rawSource : body);
+  }
+
+  function getLiveComposedSource(): string {
+    const live = getLiveEditorText();
+    return rawMode ? live : composePostSource(meta, live, extraLines);
   }
 
   const composedSource = useMemo(
@@ -159,7 +240,8 @@ export function PostEditorPage({ id }: { id: string }) {
   );
 
   const isDirty = Boolean(post) && (
-    (rawMode
+    editorDirty
+    || (rawMode
       ? rawSource !== savedSource
       : (!deepEqual(meta, savedParsed.meta) || body !== savedParsed.body))
     || !deepEqual(attachments, savedAttachments)
@@ -182,7 +264,7 @@ export function PostEditorPage({ id }: { id: string }) {
     if (!isDirty || !post?.summary) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       writeDraftBackup(post.summary!.id, {
-        sourceMarkdown: latestComposedRef.current,
+        sourceMarkdown: getLiveComposedSource(),
         attachments: latestAttachmentsRef.current,
         baseDraftRevision: post.summary!.draftRevision,
         savedAt: Date.now(),
@@ -211,7 +293,7 @@ export function PostEditorPage({ id }: { id: string }) {
     const baseRev = post.summary.draftRevision;
     backupTimerRef.current = window.setTimeout(() => {
       writeDraftBackup(postId, {
-        sourceMarkdown: latestComposedRef.current,
+        sourceMarkdown: getLiveComposedSource(),
         attachments: latestAttachmentsRef.current,
         baseDraftRevision: baseRev,
         savedAt: Date.now(),
@@ -252,11 +334,13 @@ export function PostEditorPage({ id }: { id: string }) {
   }, [isDirty, composedSource, attachments, post, loading, conflictMsg, publishing, discarding, saving, showPreview, pendingBackup]);
 
   function toggleRawMode() {
+    const liveText = getLiveEditorText();
     if (!rawMode) {
-      setRawSource(composePostSource(meta, body, extraLines));
+      setRawSource(composePostSource(meta, liveText, extraLines));
       setRawMode(true);
+      setDocResetKey((k) => k + 1);
     } else {
-      syncFromSource(rawSource);
+      syncFromSource(liveText);
       setRawMode(false);
     }
   }
@@ -360,7 +444,7 @@ export function PostEditorPage({ id }: { id: string }) {
     if (saveInFlightRef.current) return null;
     clearPendingTimers();
 
-    const sentSource = latestComposedRef.current;
+    const sentSource = getLiveComposedSource();
     const sentAttachments = latestAttachmentsRef.current;
     const currentlyDirty =
       sentSource !== (post.draft?.sourceMarkdown ?? "")
@@ -394,7 +478,7 @@ export function PostEditorPage({ id }: { id: string }) {
 
       // 仅当用户在保存请求往返期间未继续键入新内容时，同步表单并清理本地防丢缓存
       const unchangedWhileSaving =
-        latestComposedRef.current === sentSource
+        getLiveComposedSource() === sentSource
         && deepEqual(latestAttachmentsRef.current, sentAttachments);
       if (unchangedWhileSaving) {
         syncFromSource(res.post.draft?.sourceMarkdown ?? sentSource);
@@ -583,15 +667,17 @@ export function PostEditorPage({ id }: { id: string }) {
   }
 
   function bindAssetToPost(asset: Asset, insertMarkdown = true) {
-    setAttachments((prev) => {
-      const existing = prev.find((a) => a.assetId === asset.id);
-      const path = existing ? existing.path : allocateAttachmentPath(asset.filename, prev);
-      if (insertMarkdown) {
-        const alt = asset.filename.replace(/\.[^.]+$/, "");
-        editorRef.current?.insertAtCursor(`\n![${alt}](${path})\n`);
-      }
-      return existing ? prev : [...prev, { path, assetId: asset.id }];
-    });
+    const existing = attachments.find((a) => a.assetId === asset.id);
+    const path = existing ? existing.path : allocateAttachmentPath(asset.filename, attachments);
+    if (!existing) {
+      setAttachments((prev) =>
+        prev.some((a) => a.assetId === asset.id) ? prev : [...prev, { path, assetId: asset.id }],
+      );
+    }
+    if (insertMarkdown) {
+      const alt = asset.filename.replace(/\.[^.]+$/, "");
+      editorRef.current?.insertAtCursor(`\n![${alt}](${path})\n`);
+    }
   }
 
   async function handleInlineFiles(files: File[]) {
@@ -813,7 +899,19 @@ export function PostEditorPage({ id }: { id: string }) {
               {EditorComponent ? (
                 <EditorComponent
                   value={rawMode ? rawSource : body}
-                  onChange={(val) => (rawMode ? setRawSource(val) : setBody(val))}
+                  resetKey={docResetKey}
+                  onDocActivity={() => {
+                    if (!editorDirty) setEditorDirty(true);
+                  }}
+                  onChange={(val) => {
+                    if (rawMode) {
+                      setRawSource(val);
+                      setEditorDirty(val !== savedSource);
+                    } else {
+                      setBody(val);
+                      setEditorDirty(val !== savedParsed.body);
+                    }
+                  }}
                   onSaveShortcut={() => void saveDraft({ refreshPreview: true, silent: false })}
                   onDropOrPasteFiles={(files) => void handleInlineFiles(files)}
                   editorRef={editorRef}
@@ -862,51 +960,20 @@ export function PostEditorPage({ id }: { id: string }) {
             </div>
 
             {showPreview && (
-              <aside class="adm-preview-pane" aria-label="阅览室真预览" data-preview-pane>
-                <div class="adm-preview-tape" aria-hidden="true" />
-                <div class="adm-toolbar">
-                  <div class="adm-row">
-                    <strong>阅览室预览</strong>
-                    {isDirty && <span class="adm-pill is-warning">停顿后自动同步预览</span>}
-                  </div>
-                  <button
-                    type="button"
-                    class="adm-btn is-xs"
-                    disabled={previewLoading || saving}
-                    onClick={() => {
-                      if (isDirty) void saveDraft({ refreshPreview: true, silent: false });
-                      else if (post) void runPreview(post, { force: true });
-                    }}
-                    data-refresh-preview
-                  >
-                    {previewLoading ? "渲染中…" : isDirty ? "保存并刷新预览" : "刷新预览"}
-                  </button>
-                </div>
-
-                <div class="adm-preview-article-head">
-                  <div class="adm-subtle">{meta.date || todayISO()}</div>
-                  <h1>{meta.title || summary?.draftLink?.title || "未命名文章"}</h1>
-                  {meta.tags.length > 0 && (
-                    <div class="adm-row" style="gap:6px">
-                      {meta.tags.map((t) => <span key={t} class="adm-pill is-accent"># {t}</span>)}
-                    </div>
-                  )}
-                </div>
-
-                {previewHeadings.length > 0 && (
-                  <div class="adm-alert is-info" style="font-size:12px">
-                    目录：{previewHeadings.map((h) => h.label).join(" · ")}
-                  </div>
-                )}
-
-                {previewHtml ? (
-                  <div class="post-body" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-                ) : (
-                  <p class="adm-empty">
-                    {previewLoading ? "正在生成阅览室预览…" : "保存草稿后即可查看与线上一致的排版效果"}
-                  </p>
-                )}
-              </aside>
+              <PreviewPane
+                date={meta.date || todayISO()}
+                title={meta.title || summary?.draftLink?.title || "未命名文章"}
+                tags={meta.tags}
+                isDirty={isDirty}
+                previewLoading={previewLoading}
+                saving={saving}
+                previewHeadings={previewHeadings}
+                previewHtml={previewHtml}
+                onRefresh={() => {
+                  if (isDirty) void saveDraft({ refreshPreview: true, silent: false });
+                  else if (post) void runPreview(post, { force: true });
+                }}
+              />
             )}
           </div>
         </>
