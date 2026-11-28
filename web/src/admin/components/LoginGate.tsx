@@ -3,13 +3,15 @@
  */
 import { useState } from "preact/hooks";
 import closureIcon from "../../assets/closure/closure-icon.webp";
-import { loginWithDevMode, loadSession, startOidcLogin, type AuthState } from "../lib/auth.ts";
+import { loginWithDevMode, loginWithPassword, loadSession, startOidcLogin, type AuthState } from "../lib/auth.ts";
 import { resolveSiteUrl } from "../lib/base.ts";
 import { AdminIcon } from "./AdminIcons.tsx";
 
 export function LoginGate({ auth }: { auth: AuthState }) {
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
   async function handleDevLogin() {
     setBusy(true);
@@ -18,6 +20,24 @@ export function LoginGate({ auth }: { auth: AuthState }) {
       await loginWithDevMode();
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : "本地登录失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePasswordLogin(ev: Event) {
+    ev.preventDefault();
+    if (!username.trim() || !password) {
+      setLocalError("请输入账号和密码");
+      return;
+    }
+    setBusy(true);
+    setLocalError("");
+    try {
+      await loginWithPassword(username, password);
+      setPassword("");
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "账号或密码错误");
     } finally {
       setBusy(false);
     }
@@ -57,9 +77,53 @@ export function LoginGate({ auth }: { auth: AuthState }) {
           <div class="adm-alert is-warning">
             <strong>后端尚未启用管理员认证</strong>
             <p>
-              本地联调请设置 <code>DEV_ADMIN_AUTH=1</code>；线上部署请配置 HTTPS OIDC 参数。
+              本地联调请设置 <code>DEV_ADMIN_AUTH=1</code>；线上部署请配置账号密码或 HTTPS OIDC 参数。
             </p>
           </div>
+        )}
+
+        {auth.status === "unauthenticated" && auth.authMode === "password" && (
+          <form class="adm-login-actions" onSubmit={handlePasswordLogin}>
+            {localError && <div class="adm-alert is-danger">{localError}</div>}
+            <div class="adm-field">
+              <label for="adm-login-username">管理员账号</label>
+              <input
+                id="adm-login-username"
+                name="username"
+                type="text"
+                class="adm-input"
+                autoComplete="username"
+                placeholder="输入管理员账号"
+                value={username}
+                onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)}
+                disabled={busy}
+                required
+              />
+            </div>
+            <div class="adm-field">
+              <label for="adm-login-password">密码</label>
+              <input
+                id="adm-login-password"
+                name="password"
+                type="password"
+                class="adm-input"
+                autoComplete="current-password"
+                placeholder="输入登录密码"
+                value={password}
+                onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)}
+                disabled={busy}
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              class="adm-btn is-primary is-lg is-block"
+              disabled={busy}
+              data-password-login
+            >
+              {busy ? "正在验证身份…" : "登录工作台"}
+            </button>
+          </form>
         )}
 
         {auth.status === "unauthenticated" && auth.authMode === "dev" && (

@@ -7,7 +7,7 @@
 import { resolveSiteUrl } from "./base.ts";
 import { clearAdminSessionCaches } from "./cache.ts";
 
-export type AuthMode = "oidc" | "dev" | "disabled" | "unknown";
+export type AuthMode = "oidc" | "password" | "dev" | "disabled" | "unknown";
 
 export interface AdminSession {
   displayName: string;
@@ -52,7 +52,7 @@ export function subscribeAuth(listener: (next: AuthState) => void): () => void {
 }
 
 function parseAuthMode(raw: string | null | undefined): AuthMode {
-  if (raw === "dev" || raw === "oidc") return raw;
+  if (raw === "dev" || raw === "oidc" || raw === "password") return raw;
   return "unknown";
 }
 
@@ -146,6 +146,36 @@ export function markUnauthenticated(): void {
 /** 触发生产 OIDC 浏览器整页跳转登录。 */
 export function startOidcLogin(): void {
   globalThis.location.assign(resolveSiteUrl("auth/login"));
+}
+
+/** 账号密码登录（ADMIN_USERNAME + ADMIN_PASSWORD_HASH），成功后直接复用会话与 CSRF token。 */
+export async function loginWithPassword(username: string, password: string): Promise<AuthState> {
+  const res = await fetch(resolveSiteUrl("auth/password-login"), {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ username: username.trim(), password }),
+  });
+  if (!res.ok) {
+    const text = (await res.text()).trim();
+    throw new Error(text || `登录失败（HTTP ${res.status}）`);
+  }
+  const data = (await res.json()) as { displayName?: string; csrfToken?: string; authMode?: string };
+  const mode = parseAuthMode(data.authMode) === "unknown" ? "password" : parseAuthMode(data.authMode);
+  return emit({
+    status: "authenticated",
+    session: {
+      displayName: data.displayName || username.trim() || "站主",
+      csrfToken: data.csrfToken || "",
+      authMode: mode,
+    },
+    authMode: mode,
+    error: "",
+  });
 }
 
 /** 本地开发模式（DEV_ADMIN_AUTH=1）一键登录，直接复用响应中的会话与 CSRF token。 */
