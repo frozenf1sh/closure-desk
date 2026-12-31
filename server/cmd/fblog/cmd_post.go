@@ -397,25 +397,59 @@ func runPostPull(ctx context.Context, args []string) error {
 	if st.Assets == nil {
 		st.Assets = map[string]AssetCache{}
 	}
+
+	downloadedImages := 0
 	for _, a := range post.GetDraft().GetAttachments() {
-		prev := st.Assets[a.GetPath()]
-		prev.AssetID = a.GetAssetId()
-		st.Assets[a.GetPath()] = prev
+		relPath, err := normalizeAttachmentPath(a.GetPath())
+		if err != nil {
+			return fmt.Errorf("远端附件路径无效 %q：%w", a.GetPath(), err)
+		}
+		destPath := filepath.Join(targetDir, filepath.FromSlash(relPath))
+		cached := st.Assets[relPath]
+		needDownload := true
+		if cached.AssetID == a.GetAssetId() && cached.SHA256 != "" {
+			if existingBytes, err := os.ReadFile(destPath); err == nil {
+				sum := sha256.Sum256(existingBytes)
+				if hex.EncodeToString(sum[:]) == cached.SHA256 {
+					needDownload = false
+				}
+			}
+		}
+		if needDownload {
+			data, err := client.downloadPrivateMedia(ctx, a.GetAssetId())
+			if err != nil {
+				return fmt.Errorf("拉取附件 %s 失败：%w", relPath, err)
+			}
+			if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(destPath, data, 0o644); err != nil {
+				return err
+			}
+			sum := sha256.Sum256(data)
+			st.Assets[relPath] = AssetCache{
+				AssetID: a.GetAssetId(),
+				SHA256:  hex.EncodeToString(sum[:]),
+			}
+			downloadedImages++
+		}
 	}
 	if err := savePostState(mdPath, st); err != nil {
 		return err
 	}
 	if *asJSON {
 		return printJSON(map[string]any{
-			"id":     st.PostID,
-			"slug":   slug,
-			"etag":   st.Etag,
-			"status": editorialStatus(post.GetSummary()),
-			"path":   mdPath,
+			"id":                st.PostID,
+			"slug":              slug,
+			"etag":              st.Etag,
+			"status":            editorialStatus(post.GetSummary()),
+			"path":              mdPath,
+			"attachments_total": len(post.GetDraft().GetAttachments()),
+			"downloaded_images": downloadedImages,
 		})
 	}
-	fmt.Fprintf(os.Stdout, "已拉取文章到：%s\n  Slug:   %s\n  Status: %s\n  ETag:   %s\n",
-		mdPath, slug, editorialStatus(post.GetSummary()), st.Etag)
+	fmt.Fprintf(os.Stdout, "已拉取文章到：%s\n  Slug:   %s\n  Status: %s\n  ETag:   %s\n  Images: 共 %d 张（本次下载 %d 张）\n",
+		mdPath, slug, editorialStatus(post.GetSummary()), st.Etag, len(post.GetDraft().GetAttachments()), downloadedImages)
 	return nil
 }
 
@@ -444,12 +478,9 @@ func runPostPush(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("读取文章文件 %s 失败：%w", mdPath, err)
 	}
-	source := string(rawBytes)
-	if *obsidian {
-		source = convertObsidianMarkdown(source)
-	}
+	rawSource := string(rawBytes)
 
-	meta, err := parseFrontMatter(source)
+	meta, err := parseFrontMatter(rawSource)
 	if err != nil {
 		return err
 	}
@@ -471,11 +502,38 @@ func runPostPush(ctx context.Context, args []string) error {
 	}
 	client := newAPIClient(cfg)
 
-	// 1. 查找远端是否已有该文章，并做乐观锁冲突检查。
+	// 1. 拉取远端文章列表，用于查重、冲突检查，以及把 Obsidian 站内互链 [[slug]] 自动映射为 /articles/<slug>/。
+	allEditorial, err := client.listAllEditorial(ctx)
+	if err != nil {
+		return err
+	}
+	knownPosts := make(map[string]string, len(allEditorial)+1)
+	var foundBySlug *publishingv1.EditorialSummary
+	for _, item := range allEditorial {
+		itemSlug := item.GetDraftLink().GetSlug()
+		if itemSlug != "" {
+			knownPosts[itemSlug] = item.GetDraftLink().GetTitle()
+			if itemSlug == slug {
+				foundBySlug = item
+			}
+		}
+	}
+	knownPosts[slug] = meta.Title
+
+	source := rawSource
+	var linkWarnings []string
+	if *obsidian {
+		source, linkWarnings = convertObsidianMarkdownWithLinks(rawSource, knownPosts)
+	}
+
 	var remoteSummary *publishingv1.EditorialSummary
 	var remoteAttachments map[string]string
-	if state.PostID != "" {
-		resp, getErr := client.editorial.GetEditorialPost(ctx, connect.NewRequest(&publishingv1.GetEditorialPostRequest{Id: state.PostID}))
+	targetID := state.PostID
+	if targetID == "" && foundBySlug != nil {
+		targetID = foundBySlug.GetId()
+	}
+	if targetID != "" {
+		resp, getErr := client.editorial.GetEditorialPost(ctx, connect.NewRequest(&publishingv1.GetEditorialPostRequest{Id: targetID}))
 		if getErr == nil {
 			remoteSummary = resp.Msg.GetPost().GetSummary()
 			remoteAttachments = map[string]string{}
@@ -486,21 +544,15 @@ func runPostPush(ctx context.Context, args []string) error {
 			return wrapRPCError(getErr)
 		}
 	}
-	if remoteSummary == nil {
-		found, err := client.findEditorialBySlug(ctx, slug)
+	if remoteSummary == nil && foundBySlug != nil && foundBySlug.GetId() != targetID {
+		resp, err := client.editorial.GetEditorialPost(ctx, connect.NewRequest(&publishingv1.GetEditorialPostRequest{Id: foundBySlug.GetId()}))
 		if err != nil {
-			return err
+			return wrapRPCError(err)
 		}
-		if found != nil {
-			resp, err := client.editorial.GetEditorialPost(ctx, connect.NewRequest(&publishingv1.GetEditorialPostRequest{Id: found.GetId()}))
-			if err != nil {
-				return wrapRPCError(err)
-			}
-			remoteSummary = resp.Msg.GetPost().GetSummary()
-			remoteAttachments = map[string]string{}
-			for _, a := range resp.Msg.GetPost().GetDraft().GetAttachments() {
-				remoteAttachments[a.GetPath()] = a.GetAssetId()
-			}
+		remoteSummary = resp.Msg.GetPost().GetSummary()
+		remoteAttachments = map[string]string{}
+		for _, a := range resp.Msg.GetPost().GetDraft().GetAttachments() {
+			remoteAttachments[a.GetPath()] = a.GetAssetId()
 		}
 	}
 
@@ -647,6 +699,7 @@ func runPostPush(ctx context.Context, args []string) error {
 			"published":       published,
 			"uploaded_images": uploadedCount,
 			"headings_count":  len(previewResp.Msg.GetHeadings()),
+			"link_warnings":   linkWarnings,
 			"admin_url":       adminURL,
 			"public_url":      publicURL,
 		})
@@ -656,6 +709,9 @@ func runPostPush(ctx context.Context, args []string) error {
 	fmt.Fprintf(os.Stdout, "  Slug:    %s\n", slug)
 	fmt.Fprintf(os.Stdout, "  Status:  %s (etag=%s)\n", editorialStatus(saved), newEtag)
 	fmt.Fprintf(os.Stdout, "  Preview: 渲染校验通过（%d 个目录标题，新上传图片 %d 张）\n", len(previewResp.Msg.GetHeadings()), uploadedCount)
+	if len(linkWarnings) > 0 {
+		fmt.Fprintf(os.Stdout, "  警告：发现未映射到站内文章的 Obsidian 双链：%s\n", strings.Join(linkWarnings, ", "))
+	}
 	if published {
 		fmt.Fprintf(os.Stdout, "  Live:    %s\n", publicURL)
 	} else {

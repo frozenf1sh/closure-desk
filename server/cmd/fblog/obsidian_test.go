@@ -99,3 +99,33 @@ func TestParseFrontMatterAndInferSlug(t *testing.T) {
 		t.Fatal("非法 slug 应当被拒绝")
 	}
 }
+
+func TestConvertObsidianWikiAndRelativePostLinks(t *testing.T) {
+	known := map[string]string{
+		"hello-world":   "你好世界",
+		"pg-mvcc-notes": "PostgreSQL MVCC 笔记",
+	}
+	input := strings.Join([]string{
+		"参考 [[hello-world]] 和 [[posts/pg-mvcc-notes/index|MVCC 详解]]。",
+		"锚点 [[hello-world#背景|建站背景]] 与相对路径 [旧文](../hello-world/index.md#尾巴)。",
+		"行内代码 `[[hello-world]]` 和 `[a](../hello-world/index.md)` 保持原样。",
+		"私人笔记 [[内部草稿]] 应触发警告。",
+	}, "\n")
+
+	got, warnings := convertObsidianMarkdownWithLinks(input, known)
+
+	wants := []string{
+		"参考 [你好世界](/articles/hello-world/) 和 [MVCC 详解](/articles/pg-mvcc-notes/)。",
+		"锚点 [建站背景](/articles/hello-world/#背景) 与相对路径 [旧文](/articles/hello-world/#尾巴)。",
+		"行内代码 `[[hello-world]]` 和 `[a](../hello-world/index.md)` 保持原样。",
+		"私人笔记 [[内部草稿]] 应触发警告。",
+	}
+	for _, want := range wants {
+		if !strings.Contains(got, want) {
+			t.Fatalf("链接转换缺少预期片段 %q\n实际输出：\n%s", want, got)
+		}
+	}
+	if !slices.Equal(warnings, []string{"[[内部草稿]]"}) {
+		t.Fatalf("悬空双链警告不符：%v", warnings)
+	}
+}

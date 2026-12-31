@@ -50,6 +50,13 @@ func TestFblogPushAndPublishFlow(t *testing.T) {
 					"liveRevision":  liveRev,
 				}},
 			})
+		case "/auth/media/asset-img-1":
+			if capturedAuth != "Bearer cd_pat_test_token" {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("fake-png-bytes"))
 		case "/rpc/closuredesk.publishing.v1.EditorialAdminService/GetEditorialPost":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"post": map[string]any{
@@ -60,7 +67,10 @@ func TestFblogPushAndPublishFlow(t *testing.T) {
 						"draftRevision": draftRev,
 						"liveRevision":  liveRev,
 					},
-					"draft": map[string]any{"sourceMarkdown": capturedMarkdown},
+					"draft": map[string]any{
+						"sourceMarkdown": capturedMarkdown,
+						"attachments":    []map[string]any{{"path": "diagram.png", "assetId": "asset-img-1"}},
+					},
 				},
 			})
 		case "/rpc/closuredesk.publishing.v1.EditorialAdminService/CreatePost":
@@ -162,5 +172,19 @@ func TestFblogPushAndPublishFlow(t *testing.T) {
 	st, ok, err := loadPostState(mdPath)
 	if err != nil || !ok || st.Etag != "2" {
 		t.Fatalf("publish 后未刷新本地状态 etag：ok=%v st=%+v err=%v", ok, st, err)
+	}
+
+	// 5. 拉取文章到本地新目录，验证附件图片自动下载并写入 SHA-256 缓存。
+	pullDir := filepath.Join(tmp, "pulled")
+	if err := run(t.Context(), []string{"post", "pull", "pg-mvcc-notes", "--out", pullDir, "--json"}); err != nil {
+		t.Fatalf("post pull 失败：%v", err)
+	}
+	imgBytes, err := os.ReadFile(filepath.Join(pullDir, "diagram.png"))
+	if err != nil || string(imgBytes) != "fake-png-bytes" {
+		t.Fatalf("pull 未自动下载附件图片：bytes=%q err=%v", string(imgBytes), err)
+	}
+	pullState, ok, err := loadPostState(filepath.Join(pullDir, "index.md"))
+	if err != nil || !ok || pullState.Assets["diagram.png"].SHA256 == "" || pullState.Assets["diagram.png"].AssetID != "asset-img-1" {
+		t.Fatalf("pull 未缓存附件 SHA-256：%+v", pullState.Assets)
 	}
 }

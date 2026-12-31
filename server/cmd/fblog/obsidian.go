@@ -18,6 +18,8 @@ var (
 	slugPattern          = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 	frontMatterBlockRe   = regexp.MustCompile(`^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)`)
 	obsidianImageEmbedRe = regexp.MustCompile(`!\[\[([^\]|\r\n]+?)(?:\|([^\]\r\n]*))?\]\]`)
+	obsidianWikiLinkRe   = regexp.MustCompile(`\[\[([^\]|\r\n]+?)(?:\|([^\]\r\n]*))?\]\]`)
+	relativePostLinkRe   = regexp.MustCompile(`\[([^\]\r\n]+)\]\(\.\./([a-z0-9]+(?:-[a-z0-9]+)*)/(?:index\.md)?(#[^)\s]+)?\)`)
 	obsidianCalloutRe    = regexp.MustCompile(`^>\s*\[!([a-zA-Z]+)\][+-]?\s*(.*)$`)
 	markdownImageRe      = regexp.MustCompile(`!\[[^\]]*\]\(([^)\r\n]+)\)`)
 	htmlImageSrcRe       = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc=["']([^"']+)["']`)
@@ -98,13 +100,29 @@ func parseFrontMatter(source string) (frontMatterMeta, error) {
 // convertObsidianMarkdown 在内存中将 Obsidian 常见写法无损转为 closure-desk 支持的标准语法：
 // 1. ![[image.png]] / ![[image.png|说明]] / ![[image.png|600]] -> ![说明](image.png)
 // 2. > [!note|tip|warning|danger|info|caution|important] 标题 -> ::: <variant> 标题 ... :::
-// 围栏代码块（``` / ~~~）内部内容保持原样不转换。
+// 3. 站内文章互链 [[posts/<slug>/index|标题]] / [[<已知slug>|标题]] / [标题](../<slug>/index.md) -> [标题](/articles/<slug>/)
+// 围栏代码块（``` / ~~~）与行内代码（`...`）内部内容保持原样不转换。
 func convertObsidianMarkdown(source string) string {
+	converted, _ := convertObsidianMarkdownWithLinks(source, nil)
+	return converted
+}
+
+// convertObsidianMarkdownWithLinks 执行 Obsidian 语法转换，并返回未能映射到站内文章的悬空 wikilink 警告列表。
+// knownPosts 为 slug -> title 的已知文章映射表（可为 nil）。
+func convertObsidianMarkdownWithLinks(source string, knownPosts map[string]string) (string, []string) {
 	lines := strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n")
 	out := make([]string, 0, len(lines))
 	inFence := false
 	fenceChar := byte(0)
 	fenceLen := 0
+	var warnings []string
+	warnSeen := map[string]bool{}
+	addWarn := func(w string) {
+		if !warnSeen[w] {
+			warnSeen[w] = true
+			warnings = append(warnings, w)
+		}
+	}
 
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
@@ -144,15 +162,154 @@ func convertObsidianMarkdown(source string) string {
 				i++
 				bodyLine := strings.TrimPrefix(nextTrim, ">")
 				bodyLine = strings.TrimPrefix(bodyLine, " ")
-				out = append(out, convertObsidianEmbedsInLine(bodyLine))
+				convertedLine, ws := convertObsidianLineOutsideCode(bodyLine, knownPosts)
+				for _, w := range ws {
+					addWarn(w)
+				}
+				out = append(out, convertedLine)
 			}
 			out = append(out, ":::")
 			continue
 		}
 
-		out = append(out, convertObsidianEmbedsInLine(line))
+		convertedLine, ws := convertObsidianLineOutsideCode(line, knownPosts)
+		for _, w := range ws {
+			addWarn(w)
+		}
+		out = append(out, convertedLine)
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(out, "\n"), warnings
+}
+
+// convertObsidianLineOutsideCode 跳过行内代码片段（`...`），转换普通文本中的嵌图与文章互链。
+func convertObsidianLineOutsideCode(line string, knownPosts map[string]string) (string, []string) {
+	var b strings.Builder
+	var warnings []string
+	i := 0
+	for i < len(line) {
+		if line[i] == '`' {
+			ticks := 0
+			for i+ticks < len(line) && line[i+ticks] == '`' {
+				ticks++
+			}
+			closeIdx := strings.Index(line[i+ticks:], strings.Repeat("`", ticks))
+			if closeIdx >= 0 {
+				end := i + ticks + closeIdx + ticks
+				b.WriteString(line[i:end])
+				i = end
+				continue
+			}
+		}
+		nextTick := strings.IndexByte(line[i:], '`')
+		var seg string
+		if nextTick < 0 {
+			seg = line[i:]
+			i = len(line)
+		} else if nextTick == 0 {
+			b.WriteByte('`')
+			i++
+			continue
+		} else {
+			seg = line[i : i+nextTick]
+			i += nextTick
+		}
+		seg = convertObsidianEmbedsInLine(seg)
+		seg = convertRelativePostLinks(seg)
+		seg, ws := convertObsidianWikiLinks(seg, knownPosts)
+		warnings = append(warnings, ws...)
+		b.WriteString(seg)
+	}
+	return b.String(), warnings
+}
+
+// convertRelativePostLinks 将 [标题](../<slug>/index.md#锚点) 转为 [标题](/articles/<slug>/#锚点)。
+func convertRelativePostLinks(seg string) string {
+	return relativePostLinkRe.ReplaceAllStringFunc(seg, func(match string) string {
+		m := relativePostLinkRe.FindStringSubmatch(match)
+		if len(m) < 3 {
+			return match
+		}
+		label, slug := m[1], m[2]
+		anchor := ""
+		if len(m) >= 4 {
+			anchor = m[3]
+		}
+		return fmt.Sprintf("[%s](/articles/%s/%s)", label, slug, anchor)
+	})
+}
+
+// convertObsidianWikiLinks 将指向站内文章的 [[...]] 转为标准 Markdown 链接，并收集未解析的双链警告。
+func convertObsidianWikiLinks(seg string, knownPosts map[string]string) (string, []string) {
+	var warnings []string
+	var out strings.Builder
+	last := 0
+	for _, loc := range obsidianWikiLinkRe.FindAllStringSubmatchIndex(seg, -1) {
+		start, end := loc[0], loc[1]
+		// 跳过图片嵌入 ![[...]]（非图片嵌入保留原样，前面已有 !）。
+		if start > 0 && seg[start-1] == '!' {
+			continue
+		}
+		out.WriteString(seg[last:start])
+		rawTarget := strings.TrimSpace(seg[loc[2]:loc[3]])
+		alias := ""
+		if loc[4] >= 0 && loc[5] >= 0 {
+			alias = strings.TrimSpace(seg[loc[4]:loc[5]])
+		}
+		slug, anchor, ok := resolveWikiPostTarget(rawTarget, knownPosts)
+		if !ok {
+			warnings = append(warnings, seg[start:end])
+			out.WriteString(seg[start:end])
+		} else {
+			label := alias
+			if label == "" {
+				if title := strings.TrimSpace(knownPosts[slug]); title != "" {
+					label = title
+				} else {
+					label = slug
+				}
+			}
+			urlAnchor := ""
+			if anchor != "" {
+				urlAnchor = "#" + anchor
+			}
+			out.WriteString(fmt.Sprintf("[%s](/articles/%s/%s)", label, slug, urlAnchor))
+		}
+		last = end
+	}
+	out.WriteString(seg[last:])
+	return out.String(), warnings
+}
+
+// resolveWikiPostTarget 识别 posts/<slug>(/index(.md)?) 或已知站内 <slug>，可选带 #锚点。
+func resolveWikiPostTarget(raw string, knownPosts map[string]string) (slug, anchor string, ok bool) {
+	target := strings.TrimSpace(raw)
+	if before, after, hasHash := strings.Cut(target, "#"); hasHash {
+		target = strings.TrimSpace(before)
+		anchor = strings.TrimSpace(after)
+	}
+	target = strings.TrimPrefix(target, "./")
+	target = strings.TrimPrefix(target, "/")
+
+	explicitPostsPrefix := false
+	if strings.HasPrefix(target, "posts/") {
+		explicitPostsPrefix = true
+		target = strings.TrimPrefix(target, "posts/")
+	}
+	target = strings.TrimSuffix(target, "/index.md")
+	target = strings.TrimSuffix(target, "/index")
+	target = strings.TrimSuffix(target, ".md")
+	target = strings.TrimSuffix(target, "/")
+
+	if !slugPattern.MatchString(target) {
+		return "", "", false
+	}
+	if explicitPostsPrefix {
+		return target, anchor, true
+	}
+	if _, exists := knownPosts[target]; exists {
+		return target, anchor, true
+	}
+	return "", "", false
 }
 
 func mapObsidianCalloutKind(kind string) string {

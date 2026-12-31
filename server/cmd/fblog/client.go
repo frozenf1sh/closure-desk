@@ -213,6 +213,34 @@ func (c *apiClient) findEditorialBySlug(ctx context.Context, slug string) (*publ
 	return nil, nil
 }
 
+// downloadPrivateMedia 通过管理员私有预览入口 GET /auth/media/{id} 下载附件原始字节。
+func (c *apiClient) downloadPrivateMedia(ctx context.Context, assetID string) ([]byte, error) {
+	endpoint := strings.TrimSuffix(c.cfg.SiteURL, "/") + "/auth/media/" + assetID
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	applyAuthHeaders(c.cfg, req.Header, false)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("下载媒体 %s 失败：%w", assetID, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("下载媒体 %s 返回 HTTP %d：%s", assetID, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	// 与后端最大媒体上限对齐（64 MiB）。
+	data, err := io.ReadAll(io.LimitReader(resp.Body, (64<<20)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > 64<<20 {
+		return nil, fmt.Errorf("媒体 %s 超出 64 MiB 下载上限", assetID)
+	}
+	return data, nil
+}
+
 // uploadMediaFile 执行 BeginUpload -> HTTP PUT -> CompleteUpload 三步上传，返回就绪的 Asset。
 func (c *apiClient) uploadMediaFile(ctx context.Context, filePath string) (*mediav1.Asset, string, error) {
 	data, err := os.ReadFile(filePath)
