@@ -48,6 +48,7 @@ mise exec -- go -C server run ./cmd/desk serve
 - 开启管理 RPC 需要配置 HTTPS 的 `SITE_URL`、`OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_SUBJECT`，以及提供方要求的 `OIDC_CLIENT_SECRET`。回调是站点基址下的 `auth/callback`。浏览器从 `auth/login` 登录并在 `auth/session` 读取 CSRF token，写 RPC 将其放在 `X-CSRF-Token`，同时携带同源 `Origin` 和会话 Cookie。没有 OIDC 配置时公开读取仍可用，管理 RPC 返回未认证。
 - 可观测性与维护：所有请求自动透传或签发 `X-Request-Id` 并写入结构化日志；提供 `/healthz`（存活）与 `/readyz`（数据库及迁移就绪）探针；设置 `METRICS_LISTEN_ADDR`（如 `127.0.0.1:9090`）可在内部端口暴露 Prometheus `/metrics`（包含 RPC 耗时/Code、权限失败、发布耗时、连接池等待、待确认上传数、GitHub 快照年龄与塞壬上游结果）。后台自动执行媒体过期/对象回收、GitHub 贡献定时同步（需 `DESK_GITHUB_TOKEN`）以及 24 小时写入回执与过期会话清理。
 - 拆分构建与反代部署文件位于 [deploy/](deploy/)（`Dockerfile.server`、`nginx.conf`、`compose.yaml`）。
+- 个人访问令牌与 `fblog` CLI：应用迁移后可用 `desk token create --name antigravity` 签发受控的 Scoped Bearer Token（默认仅授予 `publishing:read,publishing:write,media:read,media:write`，不含删除权限），配合 `server/cmd/fblog`（可编译安装为 `fblog`）实现本地 Obsidian Markdown 到站点草稿/发布的同步、自动上传本地图片及渲染校验。
 - `mise exec -- go -C server test ./...` 运行 Go 单元测试。设置 `DESK_TEST_DATABASE_URL` 可使用临时 schema 验证数据库与模拟 OIDC 流程；另设置 `DESK_TEST_S3_ENDPOINT` 指向本地 Adobe S3Mock（提前创建 `closure-desk-test` 桶），可运行媒体与全站导入端到端测试。
 
 ### 私有媒体

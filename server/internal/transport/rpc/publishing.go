@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -204,17 +205,41 @@ func (h *publishingHandler) DeletePost(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&publishingv1.DeletePostResponse{}), nil
 }
 
-// authorizeAdmin 整组保护管理 RPC，新方法默认校验写入凭据。
+// authorizeAdmin 整组保护管理 RPC，新方法默认校验写入凭据与对应领域 Scope。
 func authorizeAdmin(sessions *auth.Service, readOnly ...string) connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			principal, err := sessions.Authorize(ctx, req.Header(), !slices.Contains(readOnly, req.Spec().Procedure))
+			procedure := req.Spec().Procedure
+			isRead := slices.Contains(readOnly, procedure)
+			scope := scopeForProcedure(procedure, isRead)
+			principal, err := sessions.AuthorizeScope(ctx, req.Header(), !isRead, scope)
 			if err != nil {
 				return nil, err
 			}
 			return next(context.WithValue(ctx, principalKey{}, principal), req)
 		}
 	}
+}
+
+// scopeForProcedure 按 "/closuredesk.<domain>.v1.<Service>/<Method>" 推导所需最小权限范围。
+func scopeForProcedure(procedure string, readOnly bool) string {
+	trimmed := strings.TrimPrefix(procedure, "/")
+	service, method, ok := strings.Cut(trimmed, "/")
+	if !ok {
+		return auth.ScopeAll
+	}
+	parts := strings.Split(service, ".")
+	if len(parts) < 2 || parts[0] != "closuredesk" {
+		return auth.ScopeAll
+	}
+	domain := parts[1]
+	if (domain == "publishing" || domain == "media") && strings.HasPrefix(method, "Delete") {
+		return domain + ":delete"
+	}
+	if readOnly {
+		return domain + ":read"
+	}
+	return domain + ":write"
 }
 
 // currentPrincipal 返回由管理中间件验证过的站主会话。

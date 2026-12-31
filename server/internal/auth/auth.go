@@ -66,12 +66,13 @@ type Service struct {
 	secureCookie bool
 }
 
-// Principal 表示验证过的白名单站主。CSRF 由会话端点提供给同源管理台。
+// Principal 表示验证过的白名单站主或受限 API 令牌主体。CSRF 由会话端点提供给同源管理台。
 type Principal struct {
 	Actor       string    `json:"-"`
 	DisplayName string    `json:"displayName"`
-	CSRF        string    `json:"csrfToken"`
+	CSRF        string    `json:"csrfToken,omitempty"`
 	AuthMode    string    `json:"authMode,omitempty"`
+	Scopes      []string  `json:"scopes,omitempty"`
 	ExpiresAt   time.Time `json:"-"`
 }
 
@@ -158,10 +159,18 @@ func (s *Service) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/logout", s.logout)
 }
 
-// Authorize 读取会话并在写操作上校验 Origin 和 CSRF token。
+// Authorize 读取会话（或 Bearer 令牌）并在写操作上校验会话的 Origin 和 CSRF token。
 func (s *Service) Authorize(ctx context.Context, headers http.Header, write bool) (Principal, error) {
+	return s.AuthorizeScope(ctx, headers, write, "")
+}
+
+// AuthorizeScope 验证 Cookie 会话或 Bearer API 令牌；对 API 令牌额外强制校验目标权限范围。
+func (s *Service) AuthorizeScope(ctx context.Context, headers http.Header, write bool, requiredScope string) (Principal, error) {
 	if s == nil {
 		return Principal{}, ErrUnauthenticated
+	}
+	if token, ok := extractBearerToken(headers); ok {
+		return s.authorizeToken(ctx, token, requiredScope)
 	}
 	req := &http.Request{Header: headers}
 	cookie, err := req.Cookie(sessionCookie)
@@ -324,7 +333,7 @@ func (s *Service) startSession(ctx context.Context, w http.ResponseWriter, r *ht
 	}, nil
 }
 
-// session 供同源管理台读取显示身份、认证模式和绑定到会话的 CSRF token。
+// session 供同源管理台或 CLI 读取显示身份、认证模式及绑定到会话的 CSRF token。
 func (s *Service) session(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Desk-Auth-Mode", s.authMode())
@@ -333,16 +342,22 @@ func (s *Service) session(w http.ResponseWriter, r *http.Request) {
 		s.failure(w, r, err)
 		return
 	}
-	principal.AuthMode = s.authMode()
+	if principal.AuthMode == "" {
+		principal.AuthMode = s.authMode()
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(principal); err != nil {
 		s.logger.Warn("写入会话响应失败", "error", err)
 	}
 }
 
-// logout 校验同源写请求后撤销服务端会话。
+// logout 校验同源写请求后撤销服务端会话（仅适用于 Cookie 会话）。
 func (s *Service) logout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	if _, ok := extractBearerToken(r.Header); ok {
+		s.failure(w, r, ErrPermission)
+		return
+	}
 	if _, err := s.Authorize(r.Context(), r.Header, true); err != nil {
 		s.failure(w, r, err)
 		return

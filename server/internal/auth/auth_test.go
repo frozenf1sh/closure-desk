@@ -74,3 +74,25 @@ func TestNewPasswordRejectsUnsafeConfig(t *testing.T) {
 		t.Fatal("缺少数据库连接池时应拒绝初始化")
 	}
 }
+
+func TestNormalizeAndHasScope(t *testing.T) {
+	got, err := NormalizeScopes([]string{"media:write", "publishing:read", "media:write"})
+	if err != nil {
+		t.Fatalf("合法 scope 校验失败：%v", err)
+	}
+	if len(got) != 2 || got[0] != "media:write" || got[1] != "publishing:read" {
+		t.Fatalf("去重排序结果异常：%v", got)
+	}
+	if !HasScope(got, ScopePublishingRead) || HasScope(got, ScopePublishingDelete) {
+		t.Fatalf("Scope 判定逻辑错误：%v", got)
+	}
+	if !HasScope([]string{ScopeAll}, ScopePublishingDelete) {
+		t.Fatal("通配 Scope 应匹配任意权限")
+	}
+	if _, err := NormalizeScopes(nil); err == nil {
+		t.Fatal("空 scope 列表应被拒绝")
+	}
+	if _, err := NormalizeScopes([]string{"unknown:scope"}); err == nil {
+		t.Fatal("未知 scope 应被拒绝")
+	}
+}

@@ -51,7 +51,7 @@ func main() {
 // run 根据子命令装配实际需要的数据库和外部依赖。
 func run(ctx context.Context, args []string, logger *slog.Logger) error {
 	if len(args) == 0 {
-		return errors.New("用法：desk serve | migrate | hash-password | import-content | import-site")
+		return errors.New("用法：desk serve | migrate | hash-password | token | import-content | import-site")
 	}
 	switch args[0] {
 	case "hash-password":
@@ -72,6 +72,8 @@ func run(ctx context.Context, args []string, logger *slog.Logger) error {
 		}
 		_, err = fmt.Fprintln(os.Stdout, hash)
 		return err
+	case "token":
+		return manageTokens(ctx, args[1:])
 	case "import-content":
 		return importContent(ctx, args[1:])
 	case "import-site":

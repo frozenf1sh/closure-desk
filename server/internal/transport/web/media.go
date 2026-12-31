@@ -36,11 +36,11 @@ func (h *mediaPages) public(w http.ResponseWriter, r *http.Request) {
 	h.serve(w, r, false)
 }
 
-// private 在管理员会话范围内读取草稿图片。
+// private 在管理员会话或带 media:read 权限的令牌范围内读取草稿图片。
 func (h *mediaPages) private(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if _, err := h.sessions.Authorize(r.Context(), r.Header, false); err != nil {
-		if errors.Is(err, auth.ErrUnauthenticated) {
+	if _, err := h.sessions.AuthorizeScope(r.Context(), r.Header, false, auth.ScopeMediaRead); err != nil {
+		if errors.Is(err, auth.ErrUnauthenticated) || errors.Is(err, auth.ErrPermission) {
 			http.NotFound(w, r)
 		} else {
 			h.fail(w, r, err)
