@@ -129,3 +129,50 @@ func TestConvertObsidianWikiAndRelativePostLinks(t *testing.T) {
 		t.Fatalf("悬空双链警告不符：%v", warnings)
 	}
 }
+
+func TestSiteToObsidianRoundTrip(t *testing.T) {
+	siteMD := strings.Join([]string{
+		"---",
+		"title: 往返测试",
+		"date: 2026-12-31",
+		"description: 验证 pull 与 push 双向幂等",
+		"tags: [测试]",
+		"---",
+		"",
+		"::: tip 碎碎念",
+		"第一段内容。",
+		"",
+		"第二段带站内链接 [你好世界](/articles/hello-world/#背景)。",
+		":::",
+		"",
+		"行内代码 `[x](/articles/hello-world/)` 保持不变。",
+		"",
+		"```md",
+		"::: warning 代码块里的提示块不转换",
+		"原样保留",
+		":::",
+		"```",
+	}, "\n")
+
+	obsMD := convertSiteToObsidianMarkdown(siteMD)
+	for _, want := range []string{
+		"> [!tip] 碎碎念",
+		"> 第一段内容。",
+		">",
+		"> 第二段带站内链接 [你好世界](../hello-world/index.md#背景)。",
+		"行内代码 `[x](/articles/hello-world/)` 保持不变。",
+		"::: warning 代码块里的提示块不转换",
+	} {
+		if !strings.Contains(obsMD, want) {
+			t.Fatalf("Site -> Obsidian 缺少预期片段 %q\n实际输出：\n%s", want, obsMD)
+		}
+	}
+
+	backToSite, warnings := convertObsidianMarkdownWithLinks(obsMD, nil)
+	if len(warnings) != 0 {
+		t.Fatalf("往返不应产生警告：%v", warnings)
+	}
+	if backToSite != siteMD {
+		t.Fatalf("Obsidian -> Site 往返不一致：\n--- got ---\n%s\n--- want ---\n%s", backToSite, siteMD)
+	}
+}

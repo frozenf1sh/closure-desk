@@ -20,7 +20,9 @@ var (
 	obsidianImageEmbedRe = regexp.MustCompile(`!\[\[([^\]|\r\n]+?)(?:\|([^\]\r\n]*))?\]\]`)
 	obsidianWikiLinkRe   = regexp.MustCompile(`\[\[([^\]|\r\n]+?)(?:\|([^\]\r\n]*))?\]\]`)
 	relativePostLinkRe   = regexp.MustCompile(`\[([^\]\r\n]+)\]\(\.\./([a-z0-9]+(?:-[a-z0-9]+)*)/(?:index\.md)?(#[^)\s]+)?\)`)
+	sitePostLinkRe       = regexp.MustCompile(`\[([^\]\r\n]+)\]\(/articles/([a-z0-9]+(?:-[a-z0-9]+)*)/?(#[^)\s]+)?\)`)
 	obsidianCalloutRe    = regexp.MustCompile(`^>\s*\[!([a-zA-Z]+)\][+-]?\s*(.*)$`)
+	siteCalloutOpenRe    = regexp.MustCompile(`^(:{3,})\s*(note|tip|warning|danger)(?:\s+(.*))?$`)
 	markdownImageRe      = regexp.MustCompile(`!\[[^\]]*\]\(([^)\r\n]+)\)`)
 	htmlImageSrcRe       = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc=["']([^"']+)["']`)
 	dateYYYYMMDDRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -179,6 +181,124 @@ func convertObsidianMarkdownWithLinks(source string, knownPosts map[string]strin
 		out = append(out, convertedLine)
 	}
 	return strings.Join(out, "\n"), warnings
+}
+
+// convertSiteToObsidianMarkdown 在 pull 时将站点 Markdown 转为 Obsidian 友好格式：
+// 1. ::: note|tip|warning|danger [标题] ... ::: -> > [!kind] [标题]
+// 2. [标题](/articles/<slug>/#锚点) -> [标题](../<slug>/index.md#锚点)
+// 围栏代码块与行内代码内部保持原样；与 convertObsidianMarkdownWithLinks 构成幂等往返。
+func convertSiteToObsidianMarkdown(source string) string {
+	lines := strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n")
+	out := make([]string, 0, len(lines))
+	inFence := false
+	fenceChar := byte(0)
+	fenceLen := 0
+
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		trimmed := strings.TrimLeft(line, " \t")
+		if isFenceToggle(trimmed, inFence, fenceChar, fenceLen) {
+			if !inFence {
+				inFence = true
+				fenceChar = trimmed[0]
+				fenceLen = countLeading(trimmed, fenceChar)
+			} else {
+				inFence = false
+				fenceChar = 0
+				fenceLen = 0
+			}
+			out = append(out, line)
+			continue
+		}
+		if inFence {
+			out = append(out, line)
+			continue
+		}
+
+		if m := siteCalloutOpenRe.FindStringSubmatch(trimmed); m != nil {
+			colons := len(m[1])
+			kind := strings.ToLower(m[2])
+			title := strings.TrimSpace(m[3])
+
+			// 向后找到匹配的闭合 ::: 围栏，若未闭合则保持原样避免误改。
+			closeIdx := -1
+			for j := i + 1; j < len(lines); j++ {
+				t := strings.TrimSpace(lines[j])
+				if len(t) >= colons && strings.Trim(t, ":") == "" {
+					closeIdx = j
+					break
+				}
+			}
+			if closeIdx > i {
+				header := "> [!" + kind + "]"
+				if title != "" {
+					header += " " + title
+				}
+				out = append(out, header)
+				for j := i + 1; j < closeIdx; j++ {
+					body := convertSiteLinksOutsideCode(lines[j])
+					if strings.TrimSpace(body) == "" {
+						out = append(out, ">")
+					} else {
+						out = append(out, "> "+body)
+					}
+				}
+				i = closeIdx
+				continue
+			}
+		}
+
+		out = append(out, convertSiteLinksOutsideCode(line))
+	}
+	return strings.Join(out, "\n")
+}
+
+// convertSiteLinksOutsideCode 跳过行内代码，将 [标题](/articles/<slug>/) 转为 [标题](../<slug>/index.md)。
+func convertSiteLinksOutsideCode(line string) string {
+	var b strings.Builder
+	i := 0
+	for i < len(line) {
+		if line[i] == '`' {
+			ticks := 0
+			for i+ticks < len(line) && line[i+ticks] == '`' {
+				ticks++
+			}
+			closeIdx := strings.Index(line[i+ticks:], strings.Repeat("`", ticks))
+			if closeIdx >= 0 {
+				end := i + ticks + closeIdx + ticks
+				b.WriteString(line[i:end])
+				i = end
+				continue
+			}
+		}
+		nextTick := strings.IndexByte(line[i:], '`')
+		var seg string
+		if nextTick < 0 {
+			seg = line[i:]
+			i = len(line)
+		} else if nextTick == 0 {
+			b.WriteByte('`')
+			i++
+			continue
+		} else {
+			seg = line[i : i+nextTick]
+			i += nextTick
+		}
+		seg = sitePostLinkRe.ReplaceAllStringFunc(seg, func(match string) string {
+			m := sitePostLinkRe.FindStringSubmatch(match)
+			if len(m) < 3 {
+				return match
+			}
+			label, slug := m[1], m[2]
+			anchor := ""
+			if len(m) >= 4 {
+				anchor = m[3]
+			}
+			return fmt.Sprintf("[%s](../%s/index.md%s)", label, slug, anchor)
+		})
+		b.WriteString(seg)
+	}
+	return b.String()
 }
 
 // convertObsidianLineOutsideCode 跳过行内代码片段（`...`），转换普通文本中的嵌图与文章互链。

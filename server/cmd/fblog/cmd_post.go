@@ -340,6 +340,7 @@ func runPostView(ctx context.Context, args []string) error {
 func runPostPull(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("post pull", flag.ContinueOnError)
 	outDir := fs.String("out", "", "输出目录（默认 <vault>/posts/<slug>）")
+	obsidian := fs.Bool("obsidian", true, "拉取时将站点 ::: 提示块与 /articles/ 链接转为 Obsidian 原生语法")
 	asJSON := fs.Bool("json", false, "以 JSON 格式输出结果")
 	if err := parseFlagsFlexible(fs, args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -386,7 +387,11 @@ func runPostPull(ctx context.Context, args []string) error {
 		return err
 	}
 	mdPath := filepath.Join(targetDir, "index.md")
-	if err := os.WriteFile(mdPath, []byte(post.GetDraft().GetSourceMarkdown()), 0o644); err != nil {
+	localContent := post.GetDraft().GetSourceMarkdown()
+	if *obsidian {
+		localContent = convertSiteToObsidianMarkdown(localContent)
+	}
+	if err := os.WriteFile(mdPath, []byte(localContent), 0o644); err != nil {
 		return err
 	}
 
