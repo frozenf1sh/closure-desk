@@ -313,3 +313,43 @@ func TestRenderLatexMath(t *testing.T) {
 		}
 	}
 }
+
+// TestRenderImageCustomSize 校验 Obsidian 管道符尺寸语法、原生 HTML width/height 兼容、边界裁剪与防注入。
+func TestRenderImageCustomSize(t *testing.T) {
+	renderer := New()
+	source := "---\ntitle: 图片尺寸\ndate: 2026-11-13\ndescription: 验证图片自定义尺寸\n---\n\n" +
+		"![架构图|480](https://example.org/a.png)\n\n" +
+		"![比例图|60%](https://example.org/b.png)\n\n" +
+		"![双尺寸|400x260](https://example.org/c.png)\n\n" +
+		"![|320](https://example.org/d.png)\n\n" +
+		"![A | B 普通管道符](https://example.org/e.png)\n\n" +
+		"![越界忽略|9999](https://example.org/f.png)\n\n" +
+		"<img src=\"https://example.org/g.png\" alt=\"原生像素\" width=\"520\" style=\"position:fixed;background:red\">\n\n" +
+		"<img src=\"https://example.org/h.png\" alt=\"原生百分比\" width=\"75%\">\n\n" +
+		"<img src=\"https://example.org/i.png\" alt=\"原生纯高\" height=\"240\">\n"
+
+	out, err := renderer.Render(source, nil)
+	if err != nil {
+		t.Fatalf("渲染图片尺寸失败：%v", err)
+	}
+	for _, expected := range []string{
+		`<img src="https://example.org/a.png" alt="架构图" width="480" style="width:480px" loading="lazy"/>`,
+		`<img src="https://example.org/b.png" alt="比例图" style="width:60%" loading="lazy"/>`,
+		`<img src="https://example.org/c.png" alt="双尺寸" width="400" height="260" style="width:400px;aspect-ratio:400/260" loading="lazy"/>`,
+		`<img src="https://example.org/d.png" alt="" width="320" style="width:320px" loading="lazy"/>`,
+		`<img src="https://example.org/e.png" alt="A | B 普通管道符" loading="lazy"/>`,
+		`<img src="https://example.org/f.png" alt="越界忽略|9999" loading="lazy"/>`,
+		`<img src="https://example.org/g.png" alt="原生像素" width="520" style="width:520px" loading="lazy"/>`,
+		`<img src="https://example.org/h.png" alt="原生百分比" style="width:75%" loading="lazy"/>`,
+		`<img src="https://example.org/i.png" alt="原生纯高" height="240" style="width:auto;height:240px" loading="lazy"/>`,
+	} {
+		if !strings.Contains(out.HTML, expected) {
+			t.Errorf("缺少预期图片输出 %q\n实际 HTML：\n%s", expected, out.HTML)
+		}
+	}
+	for _, forbidden := range []string{"position:fixed", "background:red", `width="9999"`} {
+		if strings.Contains(out.HTML, forbidden) {
+			t.Errorf("存在未拦截样式或非法尺寸 %q\n实际 HTML：\n%s", forbidden, out.HTML)
+		}
+	}
+}

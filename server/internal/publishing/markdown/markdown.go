@@ -42,6 +42,7 @@ func New() *Renderer {
 	policy.AllowAttrs("open").OnElements("details")
 	policy.AllowAttrs("href").OnElements("a")
 	policy.AllowAttrs("src", "alt").OnElements("img")
+	policy.AllowAttrs("width", "height").Matching(imgDimAttrPattern).OnElements("img")
 	policy.AllowAttrs("title").OnElements("a", "img")
 	policy.AllowAttrs("start").Matching(regexp.MustCompile(`^\d+$`)).OnElements("ol")
 	policy.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[a-zA-Z0-9_+#.\-]+$`)).OnElements("code")
@@ -284,6 +285,7 @@ func decorate(node *html.Node, resolve publishing.ResolveImage) error {
 		} else if (address.Scheme != "https" && address.Scheme != "http") || address.Host == "" || address.User != nil {
 			return fmt.Errorf("%w：图片需要完整的 HTTP 或 HTTPS URL", publishing.ErrInvalid)
 		}
+		applyImageSize(node)
 		node.Attr = append(node.Attr, html.Attribute{Key: "loading", Val: "lazy"})
 	case atom.Table:
 		wrap(node, newElement("div", "class", "post-table-wrap", "tabindex", "0", "role", "region", "aria-label", "表格，可横向滚动"))

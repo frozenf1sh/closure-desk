@@ -8,6 +8,21 @@ export const AUTO_SAVE_DEBOUNCE_MS = 2000;
 
 export type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
+export type ImageSizePreset = "" | "75%" | "50%" | "360";
+
+export const IMAGE_SIZE_PRESETS: ReadonlyArray<{ value: ImageSizePreset; label: string }> = [
+  { value: "", label: "原宽" },
+  { value: "75%", label: "75%" },
+  { value: "50%", label: "50%" },
+  { value: "360", label: "360px" },
+];
+
+/** 按所选尺寸预设生成插图 Markdown 语法（`![alt](path)` 或 `![alt|size](path)`）。 */
+export function formatImageMarkdown(alt: string, path: string, size: ImageSizePreset = ""): string {
+  const cleanAlt = alt.trim();
+  return size ? `![${cleanAlt}|${size}](${path})` : `![${cleanAlt}](${path})`;
+}
+
 export function formatClock(date: Date): string {
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");

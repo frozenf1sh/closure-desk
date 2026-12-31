@@ -37,8 +37,10 @@ import {
   allocateAttachmentPath,
   AUTO_SAVE_DEBOUNCE_MS,
   formatClock,
+  formatImageMarkdown,
   LOCAL_BACKUP_DEBOUNCE_MS,
   type AutoSaveStatus,
+  type ImageSizePreset,
 } from "./editor-utils.ts";
 import { PostMetaDrawer } from "./PostMetaDrawer.tsx";
 import { AttachmentsBar, PreviewPane } from "./PreviewPane.tsx";
@@ -69,6 +71,7 @@ export function PostEditorPage({ id }: { id: string }) {
   const [conflictMsg, setConflictMsg] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploadState, setUploadState] = useState<UploadProgress | null>(null);
+  const [imageSizePreset, setImageSizePreset] = useState<ImageSizePreset>("");
 
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
@@ -560,7 +563,7 @@ export function PostEditorPage({ id }: { id: string }) {
     }
     if (insertMarkdown) {
       const alt = asset.filename.replace(/\.[^.]+$/, "");
-      editorRef.current?.insertAtCursor(`\n![${alt}](${path})\n`);
+      editorRef.current?.insertAtCursor(`\n${formatImageMarkdown(alt, path, imageSizePreset)}\n`);
     }
   }
 
@@ -808,8 +811,13 @@ export function PostEditorPage({ id }: { id: string }) {
 
               <AttachmentsBar
                 attachments={attachments}
+                imageSizePreset={imageSizePreset}
+                onChangeImageSizePreset={setImageSizePreset}
                 onOpenPicker={() => setPickerOpen(true)}
-                onInsert={(path) => editorRef.current?.insertAtCursor(`![${path}](${path})`)}
+                onInsert={(path) => {
+                  const alt = path.replace(/\.[^.]+$/, "");
+                  editorRef.current?.insertAtCursor(formatImageMarkdown(alt, path, imageSizePreset));
+                }}
                 onRemove={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
               />
             </div>

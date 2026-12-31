@@ -7,6 +7,7 @@ import { renderMathInElement } from "../../../domains/publishing/math.ts";
 import type { DraftAttachmentSnapshot } from "../../shared/lib/draft-backup.ts";
 import { resolveAdminAssetPreview } from "../../shared/lib/media-preview.ts";
 import { AdminIcon } from "../../shared/ui/AdminIcons.tsx";
+import { IMAGE_SIZE_PRESETS, type ImageSizePreset } from "./editor-utils.ts";
 
 export function AttachmentMiniThumb({ assetId }: { assetId: string }) {
   const [url, setUrl] = useState("");
@@ -24,26 +25,45 @@ export function AttachmentMiniThumb({ assetId }: { assetId: string }) {
 
 export function AttachmentsBar({
   attachments,
+  imageSizePreset,
+  onChangeImageSizePreset,
   onOpenPicker,
   onInsert,
   onRemove,
 }: {
   attachments: DraftAttachmentSnapshot[];
+  imageSizePreset: ImageSizePreset;
+  onChangeImageSizePreset: (size: ImageSizePreset) => void;
   onOpenPicker: () => void;
   onInsert: (path: string) => void;
   onRemove: (idx: number) => void;
 }) {
   return (
     <div class="adm-attachments-bar">
-      <div class="adm-toolbar" style="margin-bottom:0">
-        <div class="adm-row">
+      <div class="adm-toolbar" style="margin-bottom:0;gap:8px;flex-wrap:wrap">
+        <div class="adm-row" style="flex-wrap:wrap">
           <strong>文中插图（{attachments.length}）</strong>
-          <span class="adm-subtle">可直接拖拽或粘贴图片到正文区</span>
+          <span class="adm-subtle">支持拖拽/粘贴图片，以及 <code>![说明|50%](图)</code> / <code>|480</code> 自定义尺寸</span>
         </div>
-        <button type="button" class="adm-btn is-xs" onClick={onOpenPicker}>
-          <AdminIcon name="plus" size={13} />
-          <span>上传 / 选择插图</span>
-        </button>
+        <div class="adm-row" style="gap:8px;flex-wrap:wrap">
+          <div class="adm-img-size-group" role="group" aria-label="插图默认宽度预设">
+            {IMAGE_SIZE_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                class={`adm-img-size-btn${imageSizePreset === preset.value ? " is-active" : ""}`}
+                aria-pressed={imageSizePreset === preset.value}
+                onClick={() => onChangeImageSizePreset(preset.value)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" class="adm-btn is-xs" onClick={onOpenPicker}>
+            <AdminIcon name="plus" size={13} />
+            <span>上传 / 选择插图</span>
+          </button>
+        </div>
       </div>
       {attachments.length > 0 && (
         <div class="adm-attach-chips">

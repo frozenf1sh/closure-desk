@@ -151,6 +151,57 @@ markdown.renderer.rules.math_inline = (tokens, index) =>
 markdown.renderer.rules.math_inline_display = (tokens, index) =>
   `<span class="post-math-block">${escapeHtml(tokens[index].content)}</span>`;
 
+const ALT_SIZE_RE = /^(.*?)\|\s*(\d{1,4}(?:px|%)?)(?:\s*[xX×]\s*(\d{1,4}(?:px)?))?\s*$/;
+
+function parseImageDim(raw, allowPercent) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s) return null;
+  if (s.endsWith("%")) {
+    if (!allowPercent) return null;
+    const n = Number(s.slice(0, -1));
+    if (!Number.isInteger(n) || n < 10 || n > 100) return null;
+    return { value: n, isPercent: true };
+  }
+  const n = Number(s.replace(/px$/, ""));
+  if (!Number.isInteger(n) || n < 16 || n > 2400) return null;
+  return { value: n, isPercent: false };
+}
+
+function applyImageSize(token) {
+  const altText = (token.children ?? []).map((child) => child.content).join("");
+  const match = altText.match(ALT_SIZE_RE);
+  if (!match) return;
+  const [, cleanAlt, wRaw, hRaw] = match;
+  let widthDim = null;
+  let heightDim = null;
+  if (!hRaw) {
+    widthDim = parseImageDim(wRaw, true);
+    if (!widthDim) return;
+  } else {
+    widthDim = parseImageDim(wRaw, false);
+    heightDim = parseImageDim(hRaw, false);
+    if (!widthDim || !heightDim) return;
+  }
+
+  const trimmedAlt = cleanAlt.trim();
+  if (token.children && token.children.length > 0) {
+    token.children[0].content = trimmedAlt;
+    token.children.length = 1;
+  }
+  token.content = trimmedAlt;
+
+  if (widthDim && heightDim) {
+    token.attrSet("width", String(widthDim.value));
+    token.attrSet("height", String(heightDim.value));
+    token.attrSet("style", `width:${widthDim.value}px;aspect-ratio:${widthDim.value}/${heightDim.value}`);
+  } else if (widthDim.isPercent) {
+    token.attrSet("style", `width:${widthDim.value}%`);
+  } else {
+    token.attrSet("width", String(widthDim.value));
+    token.attrSet("style", `width:${widthDim.value}px`);
+  }
+}
+
 function rewriteImages(tokens, slug) {
   for (const token of tokens) {
     if (token.type === "image") {
@@ -163,6 +214,7 @@ function rewriteImages(tokens, slug) {
         }
         token.attrSet("src", `__POST_SITE_ROOT__${url.pathname.slice(1)}${url.search}${url.hash}`);
       }
+      applyImageSize(token);
       token.attrSet("loading", "lazy");
     }
     if (token.children) rewriteImages(token.children, slug);
