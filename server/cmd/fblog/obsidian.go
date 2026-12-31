@@ -21,8 +21,6 @@ var (
 	obsidianWikiLinkRe   = regexp.MustCompile(`\[\[([^\]|\r\n]+?)(?:\|([^\]\r\n]*))?\]\]`)
 	relativePostLinkRe   = regexp.MustCompile(`\[([^\]\r\n]+)\]\(\.\./([a-z0-9]+(?:-[a-z0-9]+)*)/(?:index\.md)?(#[^)\s]+)?\)`)
 	sitePostLinkRe       = regexp.MustCompile(`\[([^\]\r\n]+)\]\(/articles/([a-z0-9]+(?:-[a-z0-9]+)*)/?(#[^)\s]+)?\)`)
-	obsidianCalloutRe    = regexp.MustCompile(`^>\s*\[!([a-zA-Z]+)\][+-]?\s*(.*)$`)
-	siteCalloutOpenRe    = regexp.MustCompile(`^(:{3,})\s*(note|tip|warning|danger)(?:\s+(.*))?$`)
 	markdownImageRe      = regexp.MustCompile(`!\[[^\]]*\]\(([^)\r\n]+)\)`)
 	htmlImageSrcRe       = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc=["']([^"']+)["']`)
 	dateYYYYMMDDRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -99,17 +97,17 @@ func parseFrontMatter(source string) (frontMatterMeta, error) {
 	return meta, nil
 }
 
-// convertObsidianMarkdown 在内存中将 Obsidian 常见写法无损转为 closure-desk 支持的标准语法：
+// convertObsidianMarkdown 在内存中将 Obsidian 嵌图与站内互链转为 closure-desk 支持的标准语法：
 // 1. ![[image.png]] / ![[image.png|说明]] / ![[image.png|600]] -> ![说明](image.png)
-// 2. > [!note|tip|warning|danger|info|caution|important] 标题 -> ::: <variant> 标题 ... :::
-// 3. 站内文章互链 [[posts/<slug>/index|标题]] / [[<已知slug>|标题]] / [标题](../<slug>/index.md) -> [标题](/articles/<slug>/)
+// 2. 站内文章互链 [[posts/<slug>/index|标题]] / [[<slug>|标题]] / [标题](../<slug>/index.md) -> [标题](/articles/<slug>/)
+// 提示块 > [!note|tip|warning|danger] 已由网站原生支持，保持原样无需转换。
 // 围栏代码块（``` / ~~~）与行内代码（`...`）内部内容保持原样不转换。
 func convertObsidianMarkdown(source string) string {
 	converted, _ := convertObsidianMarkdownWithLinks(source, nil)
 	return converted
 }
 
-// convertObsidianMarkdownWithLinks 执行 Obsidian 语法转换，并返回未能映射到站内文章的悬空 wikilink 警告列表。
+// convertObsidianMarkdownWithLinks 执行 Obsidian 嵌图与文章互链转换，并返回悬空 wikilink 警告列表。
 // knownPosts 为 slug -> title 的已知文章映射表（可为 nil）。
 func convertObsidianMarkdownWithLinks(source string, knownPosts map[string]string) (string, []string) {
 	lines := strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n")
@@ -147,33 +145,6 @@ func convertObsidianMarkdownWithLinks(source string, knownPosts map[string]strin
 			continue
 		}
 
-		// 检查 Obsidian Callout 块：> [!type] title
-		if m := obsidianCalloutRe.FindStringSubmatch(trimmed); m != nil {
-			variant := mapObsidianCalloutKind(m[1])
-			title := strings.TrimSpace(m[2])
-			header := "::: " + variant
-			if title != "" {
-				header += " " + title
-			}
-			out = append(out, header)
-			for i+1 < len(lines) {
-				nextTrim := strings.TrimLeft(lines[i+1], " \t")
-				if !strings.HasPrefix(nextTrim, ">") {
-					break
-				}
-				i++
-				bodyLine := strings.TrimPrefix(nextTrim, ">")
-				bodyLine = strings.TrimPrefix(bodyLine, " ")
-				convertedLine, ws := convertObsidianLineOutsideCode(bodyLine, knownPosts)
-				for _, w := range ws {
-					addWarn(w)
-				}
-				out = append(out, convertedLine)
-			}
-			out = append(out, ":::")
-			continue
-		}
-
 		convertedLine, ws := convertObsidianLineOutsideCode(line, knownPosts)
 		for _, w := range ws {
 			addWarn(w)
@@ -183,9 +154,7 @@ func convertObsidianMarkdownWithLinks(source string, knownPosts map[string]strin
 	return strings.Join(out, "\n"), warnings
 }
 
-// convertSiteToObsidianMarkdown 在 pull 时将站点 Markdown 转为 Obsidian 友好格式：
-// 1. ::: note|tip|warning|danger [标题] ... ::: -> > [!kind] [标题]
-// 2. [标题](/articles/<slug>/#锚点) -> [标题](../<slug>/index.md#锚点)
+// convertSiteToObsidianMarkdown 在 pull 时将站点 /articles/<slug>/ 链接转为 Obsidian 可点击的相对路径 ../<slug>/index.md。
 // 围栏代码块与行内代码内部保持原样；与 convertObsidianMarkdownWithLinks 构成幂等往返。
 func convertSiteToObsidianMarkdown(source string) string {
 	lines := strings.Split(strings.ReplaceAll(source, "\r\n", "\n"), "\n")
@@ -214,40 +183,6 @@ func convertSiteToObsidianMarkdown(source string) string {
 			out = append(out, line)
 			continue
 		}
-
-		if m := siteCalloutOpenRe.FindStringSubmatch(trimmed); m != nil {
-			colons := len(m[1])
-			kind := strings.ToLower(m[2])
-			title := strings.TrimSpace(m[3])
-
-			// 向后找到匹配的闭合 ::: 围栏，若未闭合则保持原样避免误改。
-			closeIdx := -1
-			for j := i + 1; j < len(lines); j++ {
-				t := strings.TrimSpace(lines[j])
-				if len(t) >= colons && strings.Trim(t, ":") == "" {
-					closeIdx = j
-					break
-				}
-			}
-			if closeIdx > i {
-				header := "> [!" + kind + "]"
-				if title != "" {
-					header += " " + title
-				}
-				out = append(out, header)
-				for j := i + 1; j < closeIdx; j++ {
-					body := convertSiteLinksOutsideCode(lines[j])
-					if strings.TrimSpace(body) == "" {
-						out = append(out, ">")
-					} else {
-						out = append(out, "> "+body)
-					}
-				}
-				i = closeIdx
-				continue
-			}
-		}
-
 		out = append(out, convertSiteLinksOutsideCode(line))
 	}
 	return strings.Join(out, "\n")
@@ -430,19 +365,6 @@ func resolveWikiPostTarget(raw string, knownPosts map[string]string) (slug, anch
 		return target, anchor, true
 	}
 	return "", "", false
-}
-
-func mapObsidianCalloutKind(kind string) string {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "tip", "hint", "success", "check", "done":
-		return "tip"
-	case "warning", "caution", "attention", "important":
-		return "warning"
-	case "danger", "error", "fail", "failure", "bug":
-		return "danger"
-	default:
-		return "note"
-	}
 }
 
 func convertObsidianEmbedsInLine(line string) string {

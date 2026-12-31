@@ -340,7 +340,7 @@ func runPostView(ctx context.Context, args []string) error {
 func runPostPull(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("post pull", flag.ContinueOnError)
 	outDir := fs.String("out", "", "输出目录（默认 <vault>/posts/<slug>）")
-	obsidian := fs.Bool("obsidian", true, "拉取时将站点 ::: 提示块与 /articles/ 链接转为 Obsidian 原生语法")
+	obsidian := fs.Bool("obsidian", true, "拉取时将站点 /articles/ 站内链接转为 Obsidian 相对路径")
 	asJSON := fs.Bool("json", false, "以 JSON 格式输出结果")
 	if err := parseFlagsFlexible(fs, args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -463,7 +463,7 @@ func runPostPush(ctx context.Context, args []string) error {
 	explicitSlug := fs.String("slug", "", "显式指定 slug（默认自动从状态/front matter/目录名推断）")
 	publish := fs.Bool("publish", false, "推送草稿后立即发布上线（默认仅保存草稿）")
 	force := fs.Bool("force", false, "忽略本地与远端 etag 差异，强制覆盖远端草稿")
-	obsidian := fs.Bool("obsidian", true, "推送前在内存中转换 Obsidian 嵌图与 callout 语法（不改动本地原文件）")
+	obsidian := fs.Bool("obsidian", true, "推送前在内存中转换 Obsidian 嵌图与站内互链（不改动本地原文件）")
 	asJSON := fs.Bool("json", false, "以 JSON 格式输出结果")
 	if err := parseFlagsFlexible(fs, args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {

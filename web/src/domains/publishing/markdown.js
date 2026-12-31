@@ -1,5 +1,4 @@
 import MarkdownIt from "markdown-it";
-import container from "markdown-it-container";
 import markdownItShiki from "@shikijs/markdown-it";
 import { parse } from "yaml";
 import { escapeHtml } from "../../shared/dom/html.ts";
@@ -17,15 +16,67 @@ markdown.use(await markdownItShiki({
   trimEndingNewline: false,
 }));
 
-for (const [kind, label] of Object.entries({ note: "提示", tip: "小贴士", warning: "注意", danger: "警告" })) {
-  markdown.use(container, kind, {
-    render(tokens, index) {
-      if (tokens[index].nesting === -1) return "</div>\n";
-      const title = tokens[index].info.trim().slice(kind.length).trim() || label;
-      return `<div class="post-callout post-callout-${kind}"><div class="post-callout-title">${escapeHtml(title)}</div>\n`;
-    },
-  });
-}
+const CALLOUT_LABELS = { note: "提示", tip: "小贴士", warning: "注意", danger: "警告" };
+const CALLOUT_ALIASES = {
+  note: "note", info: "note", abstract: "note", summary: "note", tldr: "note",
+  tip: "tip", hint: "tip", success: "tip", check: "tip", done: "tip",
+  warning: "warning", caution: "warning", attention: "warning", important: "warning",
+  danger: "danger", error: "danger", fail: "danger", failure: "danger", bug: "danger",
+};
+const CALLOUT_HEADER_RE = /^\[!([a-zA-Z]+)\][+-]?(?:[ \t]+(.*))?$/;
+
+// 将 Obsidian / GFM 风格的 > [!note|tip|warning|danger] 引用块转换为受控提示块 token。
+markdown.core.ruler.after("block", "callout_blockquote", (state) => {
+  const tokens = state.tokens;
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== "blockquote_open") continue;
+    const pOpen = tokens[i + 1];
+    const inline = tokens[i + 2];
+    const pClose = tokens[i + 3];
+    if (!pOpen || pOpen.type !== "paragraph_open" || !inline || inline.type !== "inline" || !pClose || pClose.type !== "paragraph_close") {
+      continue;
+    }
+    const lines = inline.content.split(/\r?\n/);
+    const match = lines[0].trim().match(CALLOUT_HEADER_RE);
+    if (!match) continue;
+    const variant = CALLOUT_ALIASES[match[1].toLowerCase()];
+    if (!variant) continue;
+
+    // 寻找配对的 blockquote_close。
+    let depth = 0;
+    let closeIdx = -1;
+    for (let j = i; j < tokens.length; j++) {
+      if (tokens[j].type === "blockquote_open") depth++;
+      else if (tokens[j].type === "blockquote_close") {
+        depth--;
+        if (depth === 0) {
+          closeIdx = j;
+          break;
+        }
+      }
+    }
+    if (closeIdx < 0) continue;
+
+    const title = (match[2] || "").trim() || CALLOUT_LABELS[variant];
+    tokens[i].type = "callout_open";
+    tokens[i].tag = "div";
+    tokens[i].meta = { variant, title };
+    tokens[closeIdx].type = "callout_close";
+    tokens[closeIdx].tag = "div";
+
+    if (lines.length === 1) {
+      tokens.splice(i + 1, 3);
+    } else {
+      inline.content = lines.slice(1).join("\n");
+    }
+  }
+});
+
+markdown.renderer.rules.callout_open = (tokens, index) => {
+  const { variant, title } = tokens[index].meta;
+  return `<div class="post-callout post-callout-${variant}"><div class="post-callout-title">${escapeHtml(title)}</div>\n`;
+};
+markdown.renderer.rules.callout_close = () => "</div>\n";
 
 const renderFence = markdown.renderer.rules.fence;
 markdown.renderer.rules.fence = (tokens, index, options, env, renderer) => {

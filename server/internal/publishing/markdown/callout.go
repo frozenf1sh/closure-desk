@@ -1,7 +1,7 @@
 package markdown
 
 import (
-	"bytes"
+	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -11,7 +11,7 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// calloutLabels 定义四种受支持提示块的默认中文标题，与旧前端 markdown.js 对齐。
+// calloutLabels 定义四种受支持提示块的默认中文标题。
 var calloutLabels = map[string]string{
 	"note":    "提示",
 	"tip":     "小贴士",
@@ -19,15 +19,22 @@ var calloutLabels = map[string]string{
 	"danger":  "警告",
 }
 
+// calloutHeaderRe 匹配 Obsidian / GFM 标准告警块首行：[!note] / [!TIP] 自定义标题 / [!warning]+ 标题。
+var calloutHeaderRe = regexp.MustCompile(`^\[!([a-zA-Z]+)\][+-]?(?:[ \t]+(.*))?$`)
+
+const (
+	attrCalloutVariant = "_callout_variant"
+	attrCalloutTitle   = "_callout_title"
+)
+
 // KindCallout 是提示块容器的 goldmark AST 节点类型。
 var KindCallout = ast.NewNodeKind("Callout")
 
-// Callout 表示 Markdown 中的 ::: note/tip/warning/danger 容器块。
+// Callout 表示 Markdown 中的 > [!note|tip|warning|danger] 提示块。
 type Callout struct {
 	ast.BaseBlock
-	Variant  string
-	Title    string
-	fenceLen int
+	Variant string
+	Title   string
 }
 
 // Dump 输出调试用的 AST 结构信息。
@@ -41,73 +48,99 @@ func (n *Callout) Dump(source []byte, level int) {
 // Kind 实现 ast.Node 接口，返回提示块节点的固定类型标识。
 func (n *Callout) Kind() ast.NodeKind { return KindCallout }
 
-type calloutParser struct{}
+// normalizeCalloutVariant 将 Obsidian / GFM 常见提示块类型归一到站点四种视觉变体。
+func normalizeCalloutVariant(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "note", "info", "abstract", "summary", "tldr":
+		return "note", true
+	case "tip", "hint", "success", "check", "done":
+		return "tip", true
+	case "warning", "caution", "attention", "important":
+		return "warning", true
+	case "danger", "error", "fail", "failure", "bug":
+		return "danger", true
+	default:
+		return "", false
+	}
+}
 
-// Trigger 只在行首遇到冒号时尝试解析提示块围栏。
-func (p *calloutParser) Trigger() []byte { return []byte{':'} }
+// calloutParagraphTransformer 在行内解析前识别 blockquote 首行的 [!kind] 标记，
+// 裁剪掉首行标记并在父 blockquote 上记录提示块元数据，保证首行标题与正文行内解析完全解耦。
+type calloutParagraphTransformer struct{}
 
-// Open 识别形如 "::: note" 或 "::: tip 自定义标题" 的起始围栏。
-func (p *calloutParser) Open(_ ast.Node, reader text.Reader, _ parser.Context) (ast.Node, parser.State) {
-	line, _ := reader.PeekLine()
-	indent, pos := util.IndentWidth(line, reader.LineOffset())
-	if indent > 3 || pos >= len(line) || line[pos] != ':' {
-		return nil, parser.NoChildren
+func (t *calloutParagraphTransformer) Transform(node *ast.Paragraph, reader text.Reader, _ parser.Context) {
+	bq, ok := node.Parent().(*ast.Blockquote)
+	if !ok || bq.FirstChild() != node || node.Lines().Len() == 0 {
+		return
 	}
-	colons := 0
-	for pos+colons < len(line) && line[pos+colons] == ':' {
-		colons++
+	seg := node.Lines().At(0)
+	firstLine := strings.TrimSpace(string(seg.Value(reader.Source())))
+	m := calloutHeaderRe.FindStringSubmatch(firstLine)
+	if m == nil {
+		return
 	}
-	if colons < 3 {
-		return nil, parser.NoChildren
-	}
-	info := strings.TrimSpace(string(line[pos+colons:]))
-	if info == "" {
-		return nil, parser.NoChildren
-	}
-	kind, custom, _ := strings.Cut(info, " ")
-	defaultTitle, ok := calloutLabels[kind]
+	variant, ok := normalizeCalloutVariant(m[1])
 	if !ok {
-		return nil, parser.NoChildren
+		return
 	}
-	title := strings.TrimSpace(custom)
+	title := strings.TrimSpace(m[2])
 	if title == "" {
-		title = defaultTitle
+		title = calloutLabels[variant]
 	}
-	reader.AdvanceToEOL()
-	return &Callout{Variant: kind, Title: title, fenceLen: colons}, parser.HasChildren
+
+	bq.SetAttributeString(attrCalloutVariant, variant)
+	bq.SetAttributeString(attrCalloutTitle, title)
+
+	if node.Lines().Len() == 1 {
+		bq.RemoveChild(bq, node)
+	} else {
+		node.Lines().SetSliced(1, node.Lines().Len())
+	}
 }
 
-// Continue 检查当前行是否为匹配的闭合围栏，否则继续解析块内 Markdown。
-func (p *calloutParser) Continue(node ast.Node, reader text.Reader, _ parser.Context) parser.State {
-	callout := node.(*Callout)
-	line, _ := reader.PeekLine()
-	indent, pos := util.IndentWidth(line, reader.LineOffset())
-	if indent <= 3 && pos < len(line) && line[pos] == ':' {
-		colons := 0
-		for pos+colons < len(line) && line[pos+colons] == ':' {
-			colons++
+// calloutASTTransformer 将标记过的 Blockquote 替换为受控的 Callout 块节点（自底向上支持嵌套）。
+type calloutASTTransformer struct{}
+
+func (t *calloutASTTransformer) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
+	var targets []*ast.Blockquote
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			if bq, ok := n.(*ast.Blockquote); ok {
+				if _, ok := bq.AttributeString(attrCalloutVariant); ok {
+					targets = append(targets, bq)
+				}
+			}
 		}
-		if colons >= callout.fenceLen && len(bytes.TrimSpace(line[pos+colons:])) == 0 {
-			reader.AdvanceToEOL()
-			return parser.Close
+		return ast.WalkContinue, nil
+	})
+	for _, bq := range targets {
+		parent := bq.Parent()
+		if parent == nil {
+			continue
 		}
+		vRaw, _ := bq.AttributeString(attrCalloutVariant)
+		tRaw, _ := bq.AttributeString(attrCalloutTitle)
+		variant, _ := vRaw.(string)
+		title, _ := tRaw.(string)
+
+		callout := &Callout{Variant: variant, Title: title}
+		for child := bq.FirstChild(); child != nil; {
+			next := child.NextSibling()
+			bq.RemoveChild(bq, child)
+			callout.AppendChild(callout, child)
+			child = next
+		}
+		parent.ReplaceChild(parent, bq, callout)
 	}
-	return parser.Continue | parser.HasChildren
 }
 
-// Close 结束提示块解析，无需额外收尾状态。
-func (p *calloutParser) Close(ast.Node, text.Reader, parser.Context) {}
-
-// CanInterruptParagraph 允许提示块在紧邻段落之后直接开启，与 markdown-it-container 行为一致。
-func (p *calloutParser) CanInterruptParagraph() bool { return true }
-
-// CanAcceptIndentedLine 允许子块自行处理缩进语义。
-func (p *calloutParser) CanAcceptIndentedLine() bool { return false }
-
-// calloutExtension 将提示块解析器挂载到 goldmark 实例。
+// calloutExtension 将 Obsidian / GFM 风格的提示块转换器挂载到 goldmark 实例。
 type calloutExtension struct{}
 
-// Extend 注册高优先级的提示块块级解析器。
+// Extend 注册段落与 AST 转换器，使 > [!note|tip|warning|danger] 直接渲染为受控提示块。
 func (calloutExtension) Extend(m goldmark.Markdown) {
-	m.Parser().AddOptions(parser.WithBlockParsers(util.Prioritized(&calloutParser{}, 100)))
+	m.Parser().AddOptions(
+		parser.WithParagraphTransformers(util.Prioritized(&calloutParagraphTransformer{}, 100)),
+		parser.WithASTTransformers(util.Prioritized(&calloutASTTransformer{}, 100)),
+	)
 }

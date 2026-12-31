@@ -149,8 +149,8 @@ func TestFblogPushAndPublishFlow(t *testing.T) {
 	if err := run(t.Context(), []string{"post", "push", postDir, "--json"}); err != nil {
 		t.Fatalf("post push 失败：%v", err)
 	}
-	if !strings.Contains(capturedMarkdown, "::: tip 重点") {
-		t.Fatalf("服务端未收到转换后的 callout 语法：\n%s", capturedMarkdown)
+	if !strings.Contains(capturedMarkdown, "> [!tip] 重点") {
+		t.Fatalf("服务端应原样收到原生 Obsidian callout 语法：\n%s", capturedMarkdown)
 	}
 	// 验证本地原文件未被改写。
 	rawAfter, err := os.ReadFile(mdPath)

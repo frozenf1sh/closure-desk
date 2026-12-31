@@ -44,7 +44,7 @@ mise exec -- go -C server run ./cmd/desk serve
 
 - 默认监听 `127.0.0.1:8081`。`LISTEN_ADDR` 设置监听地址，`SITE_URL` 设置生成公开链接的 HTTPS 或 HTTP 基址（支持子目录），`DESK_SHELL_HTML` 可选指向 Vite 构建产出的 `index.html` 以启用页面壳动态注入。另可用 `MIGRATION_DATABASE_URL` 单独指定迁移角色，并用 `DATABASE_MAX_CONNS` 调整运行连接池上限。
 - `import-content` 按文件名导入单篇或多篇文章草稿；`import-site` 按 `web/content/legacy-site.json`、原稿、文章附件与图库相片执行全站迁移，支持 `-dry-run`、`-publish`、幂等重跑、断点恢复、人工编辑冲突检测，以及通过 `-preferences-out` 导出旧相片 ID 与旧歌单名到 UUID 的一次性偏好映射表。
-- 公共入口包括 `/`、`/articles/`、`/articles/<slug>/`、`/projects/`、`/rss.xml`、`/interests.json` 以及 `/rpc/closuredesk.<domain>.v1.<Service>/<Method>`（同时兼容反代剥离 `/rpc/` 后的路径）。文章渲染支持 `::: note / tip / warning / danger` 提示块与 Chroma 双主题语法高亮（`github` / `github-dark`）。
+- 公共入口包括 `/`、`/articles/`、`/articles/<slug>/`、`/projects/`、`/rss.xml`、`/interests.json` 以及 `/rpc/closuredesk.<domain>.v1.<Service>/<Method>`（同时兼容反代剥离 `/rpc/` 后的路径）。文章渲染支持 Obsidian / GFM 风格的 `> [!note]` / `> [!tip]` / `> [!warning]` / `> [!danger]` 提示块与 Chroma 双主题语法高亮（`github` / `github-dark`）。
 - 开启管理 RPC 需要配置 HTTPS 的 `SITE_URL`、`OIDC_ISSUER`、`OIDC_CLIENT_ID`、`OIDC_SUBJECT`，以及提供方要求的 `OIDC_CLIENT_SECRET`。回调是站点基址下的 `auth/callback`。浏览器从 `auth/login` 登录并在 `auth/session` 读取 CSRF token，写 RPC 将其放在 `X-CSRF-Token`，同时携带同源 `Origin` 和会话 Cookie。没有 OIDC 配置时公开读取仍可用，管理 RPC 返回未认证。
 - 可观测性与维护：所有请求自动透传或签发 `X-Request-Id` 并写入结构化日志；提供 `/healthz`（存活）与 `/readyz`（数据库及迁移就绪）探针；设置 `METRICS_LISTEN_ADDR`（如 `127.0.0.1:9090`）可在内部端口暴露 Prometheus `/metrics`（包含 RPC 耗时/Code、权限失败、发布耗时、连接池等待、待确认上传数、GitHub 快照年龄与塞壬上游结果）。后台自动执行媒体过期/对象回收、GitHub 贡献定时同步（需 `DESK_GITHUB_TOKEN`）以及 24 小时写入回执与过期会话清理。
 - 拆分构建与反代部署文件位于 [deploy/](deploy/)（`Dockerfile.server`、`nginx.conf`、`compose.yaml`）。

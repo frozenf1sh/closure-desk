@@ -53,14 +53,14 @@ func TestRenderRejectsUnboundImages(t *testing.T) {
 	}
 }
 
-// TestRenderCalloutsAndSafety 校验四种提示块的默认/自定义标题、内嵌 Markdown 与防伪造/防 XSS 边界。
+// TestRenderCalloutsAndSafety 校验四种 Obsidian/GFM 提示块的默认/自定义标题、内嵌 Markdown 与防伪造/防 XSS 边界。
 func TestRenderCalloutsAndSafety(t *testing.T) {
 	renderer := New()
 	source := "---\ntitle: 提示块\ndate: 2026-11-13\ndescription: 提示块验证\n---\n\n" +
-		"::: note\n默认提示 **加粗** 与 `code`。\n:::\n\n" +
-		"::: tip <script>alert(1)</script> 小技巧\n包含列表：\n\n- 第一条\n- 第二条\n:::\n\n" +
-		"::: warning 注意\n~~~go\nvar x = 1\n~~~\n:::\n\n" +
-		"::: danger\n<img src=\"x.png\" onerror=\"alert(2)\">\n:::\n\n" +
+		"> [!note]\n> 默认提示 **加粗** 与 `code`。\n\n" +
+		"> [!tip] <script>alert(1)</script> 小技巧\n> 包含列表：\n>\n> - 第一条\n> - 第二条\n\n" +
+		"> [!WARNING] 注意\n> ~~~go\n> var x = 1\n> ~~~\n\n" +
+		"> [!danger]\n> <img src=\"x.png\" onerror=\"alert(2)\">\n\n" +
 		"<div class=\"post-callout post-callout-danger\"><div class=\"post-callout-title\">伪造</div></div>\n"
 
 	result, err := renderer.Render(source, func(p string) (string, error) {
@@ -149,10 +149,10 @@ func TestRenderExistingPosts(t *testing.T) {
 				`<summary>展开查看</summary>`,
 			},
 			wantNoSubstr: []string{
-				"::: note",
-				"::: tip",
-				"::: warning",
-				"::: danger",
+				"[!note]",
+				"[!tip]",
+				"[!warning]",
+				"[!danger]",
 			},
 		},
 	}
@@ -278,10 +278,9 @@ func TestRenderLatexMath(t *testing.T) {
 		"$$E = mc^2$$\n\n" +
 		"多行矩阵：\n\n" +
 		"$$\n\\begin{aligned}\n  f(x) &= \\int_0^\\infty e^{-x^2}\\,dx \\\\\n       &= \\frac{\\sqrt{\\pi}}{2}\n\\end{aligned}\n$$\n\n" +
-		"::: tip 公式提示\n" +
-		"提示块内支持 $e^{i\\pi} + 1 = 0$ 与块级公式：\n\n" +
-		"$$\n\\sum_{k=1}^n k = \\frac{n(n+1)}{2}\n$$\n" +
-		":::\n\n" +
+		"> [!tip] 公式提示\n" +
+		"> 提示块内支持 $e^{i\\pi} + 1 = 0$ 与块级公式：\n>\n" +
+		"> $$\n> \\sum_{k=1}^n k = \\frac{n(n+1)}{2}\n> $$\n\n" +
 		"> 引用内公式：\n>\n> $$\n> a^2 + b^2 = c^2\n> $$\n\n" +
 		"<span class=\"post-math-inline\"><script>alert(1)</script>x_1</span>\n"
 

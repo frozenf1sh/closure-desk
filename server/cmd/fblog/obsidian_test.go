@@ -37,10 +37,9 @@ func TestConvertObsidianMarkdown(t *testing.T) {
 		"![数据流向](flow.webp)",
 		"![](wide.jpg)",
 		"![[other-note]]",
-		"::: tip 实战经验",
-		"尽量避免长事务。",
-		"参考 ![事务图](tx.png)",
-		":::",
+		"> [!tip] 实战经验",
+		"> 尽量避免长事务。",
+		"> 参考 ![事务图](tx.png)",
 		"![[code-block-should-not-change.png]]",
 		"> [!warning] 代码块内原样保留",
 	}
@@ -139,29 +138,19 @@ func TestSiteToObsidianRoundTrip(t *testing.T) {
 		"tags: [测试]",
 		"---",
 		"",
-		"::: tip 碎碎念",
-		"第一段内容。",
-		"",
-		"第二段带站内链接 [你好世界](/articles/hello-world/#背景)。",
-		":::",
+		"> [!tip] 碎碎念",
+		"> 第一段内容。",
+		">",
+		"> 第二段带站内链接 [你好世界](/articles/hello-world/#背景)。",
 		"",
 		"行内代码 `[x](/articles/hello-world/)` 保持不变。",
-		"",
-		"```md",
-		"::: warning 代码块里的提示块不转换",
-		"原样保留",
-		":::",
-		"```",
 	}, "\n")
 
 	obsMD := convertSiteToObsidianMarkdown(siteMD)
 	for _, want := range []string{
 		"> [!tip] 碎碎念",
-		"> 第一段内容。",
-		">",
 		"> 第二段带站内链接 [你好世界](../hello-world/index.md#背景)。",
 		"行内代码 `[x](/articles/hello-world/)` 保持不变。",
-		"::: warning 代码块里的提示块不转换",
 	} {
 		if !strings.Contains(obsMD, want) {
 			t.Fatalf("Site -> Obsidian 缺少预期片段 %q\n实际输出：\n%s", want, obsMD)

@@ -773,7 +773,7 @@ export function PostEditorPage({ id }: { id: string }) {
                   <button type="button" class="adm-btn is-xs is-ghost" onClick={() => editorRef.current?.insertAtCursor("**加粗文字**")}>B</button>
                   <button type="button" class="adm-btn is-xs is-ghost" onClick={() => editorRef.current?.insertAtCursor("\n```go\n\n```\n")}>代码块</button>
                   <button type="button" class="adm-btn is-xs is-ghost" onClick={() => editorRef.current?.insertAtCursor("\n$$\nE = mc^2\n$$\n")}>公式</button>
-                  <button type="button" class="adm-btn is-xs is-ghost" onClick={() => editorRef.current?.insertAtCursor("\n::: tip 提示\n这里写补充说明\n:::\n")}>提示块</button>
+                  <button type="button" class="adm-btn is-xs is-ghost" onClick={() => editorRef.current?.insertAtCursor("\n> [!tip] 提示\n> 这里写补充说明\n")}>提示块</button>
                   <button type="button" class="adm-btn is-xs is-ghost" onClick={() => setPickerOpen(true)}>
                     <AdminIcon name="image" size={13} />
                     <span>插图</span>
