@@ -1,0 +1,153 @@
+/* ==========================================================================
+   3. 音乐歌单：双栏歌单中心工作台（MONSTER SIREN // DECK）
+   ========================================================================== */
+.adm-music-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.adm-playlist-panel {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  padding: 14px;
+  box-shadow: var(--adm-shadow-sm);
+}
+.adm-playlist-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.adm-playlist-card {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1.5px solid var(--adm-border);
+  background: var(--adm-surface-matte);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  transition: all 0.15s var(--adm-ease);
+}
+.adm-playlist-card:hover { border-color: var(--adm-accent); }
+.adm-playlist-card.is-active {
+  background: var(--adm-accent-soft);
+  border-color: var(--adm-accent);
+  box-shadow: 0 4px 14px rgba(76, 88, 226, 0.14);
+}
+.adm-playlist-cover-mini {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b2247, #323cb0);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--adm-border);
+}
+.adm-playlist-cover-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-playlist-info { flex: 1; min-width: 0; }
+.adm-playlist-info strong { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-playlist-info span { display: block; font-size: 11.5px; color: var(--adm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.adm-track-list { display: flex; flex-direction: column; gap: 8px; }
+.adm-track-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-matte);
+  transition: border-color 0.14s, background 0.14s, opacity 0.14s;
+}
+.adm-track-row:hover { border-color: var(--adm-border-strong); background: var(--adm-surface-soft); }
+.adm-track-row.is-playing { border-color: var(--adm-accent); background: var(--adm-accent-soft); }
+.adm-track-row.is-dragging { opacity: 0.45; border-style: dashed; }
+.adm-track-idx { width: 22px; text-align: center; font-family: var(--adm-mono); font-size: 11.5px; color: var(--adm-subtle); flex-shrink: 0; }
+
+.adm-track-cover-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--adm-border-strong);
+  background: linear-gradient(135deg, #1b2247, #353fb3);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.adm-track-cover-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-track-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 18, 34, 0.56);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.adm-track-row:hover .adm-track-play-overlay,
+.adm-track-row.is-playing .adm-track-play-overlay { opacity: 1; }
+
+.adm-track-meta { flex: 1; min-width: 0; }
+.adm-track-meta strong { display: block; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-track-meta span { display: block; font-size: 12px; color: var(--adm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 塞壬 CID 实时预览卡 */
+.adm-siren-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(86, 98, 240, 0.08), rgba(30, 216, 204, 0.09));
+  border: 1px solid var(--adm-border-strong);
+  margin: 12px 0;
+}
+.adm-siren-cover {
+  width: 72px;
+  height: 72px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #1b2247;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--adm-shadow-sm);
+}
+.adm-siren-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-siren-info { flex: 1; min-width: 0; }
+.adm-siren-info strong { display: block; font-size: 15px; }
+.adm-siren-info p { margin: 3px 0 0; font-size: 12.5px; color: var(--adm-muted); }
+
+/* 吸底试听播放器 */
+.adm-audition-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 18;
+  margin-top: 18px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--adm-bar-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--adm-border-strong);
+  box-shadow: var(--adm-shadow-lift);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.adm-audition-info { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.adm-audition-cover { width: 38px; height: 38px; border-radius: 8px; overflow: hidden; background: #1b2247; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.adm-audition-cover img { width: 100%; height: 100%; object-fit: cover; }
+

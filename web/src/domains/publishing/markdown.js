@@ -1,0 +1,200 @@
+import MarkdownIt from "markdown-it";
+import container from "markdown-it-container";
+import markdownItShiki from "@shikijs/markdown-it";
+import { parse } from "yaml";
+import { escapeHtml } from "../../shared/dom/html.ts";
+import { postSlug } from "./routes.ts";
+
+const markdown = new MarkdownIt({ html: true });
+markdown.use(await markdownItShiki({
+  themes: {
+    light: "github-light",
+    dark: "github-dark",
+  },
+  defaultColor: false,
+  langs: ["javascript", "typescript", "json", "bash", "shellscript", "go", "rust", "python", "java", "c", "cpp", "csharp", "css", "html", "xml", "yaml", "toml", "sql", "diff", "dockerfile", "markdown"],
+  fallbackLanguage: "text",
+  trimEndingNewline: false,
+}));
+
+for (const [kind, label] of Object.entries({ note: "提示", tip: "小贴士", warning: "注意", danger: "警告" })) {
+  markdown.use(container, kind, {
+    render(tokens, index) {
+      if (tokens[index].nesting === -1) return "</div>\n";
+      const title = tokens[index].info.trim().slice(kind.length).trim() || label;
+      return `<div class="post-callout post-callout-${kind}"><div class="post-callout-title">${escapeHtml(title)}</div>\n`;
+    },
+  });
+}
+
+const renderFence = markdown.renderer.rules.fence;
+markdown.renderer.rules.fence = (tokens, index, options, env, renderer) => {
+  const language = tokens[index].info.trim().split(/\s+/)[0] || "text";
+  const highlighted = renderFence(tokens, index, options, env, renderer);
+  return `<div class="post-code"><div class="post-code-bar"><span>${escapeHtml(language)}</span><button type="button" class="post-code-copy" hidden>复制</button></div>${highlighted}</div>\n`;
+};
+markdown.renderer.rules.table_open = () => '<div class="post-table-wrap" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>\n';
+markdown.renderer.rules.table_close = () => '</table></div>\n';
+
+/** 与后端 Go goldmark 扩展对齐的 LaTeX 块级（$$...$$）与行内（$...$）解析规则。 */
+function hasUnescapedDoubleDollarSuffix(text) {
+  if (!text.endsWith("$$")) return false;
+  let backslashes = 0;
+  for (let i = text.length - 3; i >= 0 && text[i] === "\\"; i--) backslashes += 1;
+  return backslashes % 2 === 0;
+}
+
+markdown.block.ruler.before("fence", "math_block", (state, startLine, endLine, silent) => {
+  const startPos = state.bMarks[startLine] + state.tShift[startLine];
+  const maxPos = state.eMarks[startLine];
+  if (state.sCount[startLine] - state.blkIndent > 3) return false;
+  const firstLine = state.src.slice(startPos, maxPos);
+  if (!firstLine.startsWith("$$") || firstLine.startsWith("$$$")) return false;
+  if (silent) return true;
+
+  const rest = firstLine.slice(2);
+  const trimmed = rest.trim();
+  const lines = [];
+  let nextLine = startLine + 1;
+
+  if (trimmed && hasUnescapedDoubleDollarSuffix(trimmed)) {
+    const inner = trimmed.slice(0, -2).trim();
+    if (!inner) return false;
+    lines.push(inner);
+  } else {
+    if (trimmed) lines.push(rest);
+    for (; nextLine < endLine; nextLine++) {
+      const lineStart = state.bMarks[nextLine] + state.tShift[nextLine];
+      const lineEnd = state.eMarks[nextLine];
+      const rawLine = state.src.slice(lineStart, lineEnd);
+      const trimmedRight = rawLine.trimEnd();
+      if (state.sCount[nextLine] - state.blkIndent <= 3 && trimmedRight.trim() === "$$") {
+        nextLine += 1;
+        break;
+      }
+      if (hasUnescapedDoubleDollarSuffix(trimmedRight)) {
+        const before = trimmedRight.slice(0, -2);
+        if (before.trim()) lines.push(before);
+        nextLine += 1;
+        break;
+      }
+      lines.push(rawLine);
+    }
+  }
+
+  const content = lines.join("\n").trim();
+  if (!content) return false;
+  const token = state.push("math_block", "div", 0);
+  token.block = true;
+  token.content = content;
+  token.map = [startLine, nextLine];
+  state.line = nextLine;
+  return true;
+}, { alt: ["paragraph", "reference", "blockquote", "list"] });
+
+markdown.inline.ruler.after("backticks", "math_inline", (state, silent) => {
+  const src = state.src;
+  const start = state.pos;
+  const max = state.posMax;
+  if (src[start] !== "$" || start + 2 > max) return false;
+
+  const display = src[start + 1] === "$";
+  if (display && src[start + 2] === "$") return false;
+  if (!display && /\s/.test(src[start + 1])) return false;
+
+  let pos = start + (display ? 2 : 1);
+  let found = -1;
+  while (pos < max) {
+    const ch = src[pos];
+    if (ch === "\\" && pos + 1 < max && src[pos + 1] !== "\n") {
+      pos += 2;
+      continue;
+    }
+    if (ch === "`" && src.indexOf("`", pos + 1) !== -1) return false;
+    if (ch === "\n" && (pos + 1 >= max || src[pos + 1] === "\n")) return false;
+    if (ch === "$") {
+      if (display) {
+        if (src[pos + 1] === "$") {
+          found = pos;
+          break;
+        }
+        return false;
+      }
+      const nextCh = src[pos + 1] || "";
+      const prevCh = src[pos - 1] || "";
+      if (nextCh !== "$" && !/[0-9]/.test(nextCh) && !/\s/.test(prevCh) && pos > start + 1) {
+        found = pos;
+        break;
+      }
+      return false;
+    }
+    pos += 1;
+  }
+
+  if (found < 0) return false;
+  const content = src.slice(start + (display ? 2 : 1), found);
+  const normalized = display ? content.trim() : content;
+  if (!normalized) return false;
+
+  if (!silent) {
+    const token = state.push(display ? "math_inline_display" : "math_inline", "span", 0);
+    token.content = normalized;
+  }
+  state.pos = found + (display ? 2 : 1);
+  return true;
+});
+
+markdown.renderer.rules.math_block = (tokens, index) =>
+  `<div class="post-math-block">${escapeHtml(tokens[index].content)}</div>\n`;
+markdown.renderer.rules.math_inline = (tokens, index) =>
+  `<span class="post-math-inline">${escapeHtml(tokens[index].content)}</span>`;
+markdown.renderer.rules.math_inline_display = (tokens, index) =>
+  `<span class="post-math-block">${escapeHtml(tokens[index].content)}</span>`;
+
+function rewriteImages(tokens, slug) {
+  for (const token of tokens) {
+    if (token.type === "image") {
+      const src = token.attrGet("src");
+      if (src && !/^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(src)) {
+        const base = new URL(`https://local.invalid/post-assets/${slug}/`);
+        const url = new URL(src, base);
+        if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
+          throw new Error(`${slug}.md 的图片路径必须位于对应的文章图片目录`);
+        }
+        token.attrSet("src", `__POST_SITE_ROOT__${url.pathname.slice(1)}${url.search}${url.hash}`);
+      }
+      token.attrSet("loading", "lazy");
+    }
+    if (token.children) rewriteImages(token.children, slug);
+  }
+}
+
+export function compilePost(slug, source) {
+  const frontMatter = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!postSlug.test(slug) || !frontMatter) throw new Error(`${slug}.md 需要使用英文文件名和 YAML front matter`);
+  const { title, date, description, tags = [] } = parse(frontMatter[1]) ?? {};
+  if (typeof title !== "string" || !title.trim() || typeof description !== "string" || !description.trim()
+      || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || !Array.isArray(tags) || tags.some((tag) => typeof tag !== "string" || !tag.trim())) {
+    throw new Error(`${slug}.md 的 title、date、description 或 tags 格式不正确`);
+  }
+  const env = {};
+  const tokens = markdown.parse(source.slice(frontMatter[0].length), env);
+  const headings = [];
+  const usedIds = new Set();
+  for (const [index, token] of tokens.entries()) {
+    if (token.type !== "heading_open" || token.level !== 0) continue;
+    const label = tokens[index + 1].children.map(({ content }) => content).join("").trim();
+    if (!label) continue;
+    const base = label.toLowerCase().trim().replace(/[^\p{L}\p{N}_\-\s]/gu, "").replace(/\s+/g, "-") || "section";
+    let id = base;
+    for (let suffix = 2; usedIds.has(id); suffix++) id = `${base}-${suffix}`;
+    usedIds.add(id);
+    token.attrSet("id", id);
+    headings.push({ id, label, level: Number(token.tag.slice(1)) });
+  }
+  rewriteImages(tokens, slug);
+  const html = markdown.renderer.render(tokens, markdown.options, env);
+  if (!html.trim()) throw new Error(`${slug}.md 缺少正文`);
+  return { slug, title: title.trim(), date, description: description.trim(), tags, html, headings, source };
+}

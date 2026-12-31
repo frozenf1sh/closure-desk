@@ -1,0 +1,126 @@
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  --bar-h: 42px;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: var(--ease);
+
+  /* 全站统一：清透浅雾紫白纸桌 × 可露希尔卫戍协议柔和配色 */
+  --desk-bg: #eceffa;
+  --desk-dot: rgba(74, 84, 178, 0.105);
+  --bar-bg: rgba(246, 247, 255, 0.90);
+  --paper: #ffffff;
+  --paper-soft: #f3f5fe;
+  --paper-matte: #fafbff;
+  --reading-bg: #f1f3fc;
+  --reading-side: #e6eaf9;
+  --sticky-bg: #eaf3ff;
+  --sticky-bg-end: #eff0ff;
+  --sticky-border: #bdd0f8;
+  --sticky-ink: #222d54;
+
+  --ink: #1b213b;
+  --muted: #5a6385;
+  --subtle: #8891b2;
+  --line: rgba(68, 79, 172, 0.12);
+  --line-strong: rgba(68, 79, 172, 0.23);
+
+  /* 默认（阿米娅蓝紫调）与可露希尔卫戍协议完美融合 */
+  --accent: #4c58e2;
+  --accent-soft: rgba(76, 88, 226, 0.10);
+  --accent-line: rgba(76, 88, 226, 0.36);
+  --on-accent: #ffffff;
+
+  /* 可露希尔 · 卫戍协议核心视觉色 */
+  --closure-top: #5662f0;
+  --closure-mid: #404ad8;
+  --closure-deep: #2d35ad;
+  --closure-soft: #dfe3fc;
+  --closure-mist: #eef0fe;
+  --closure-pink: #ff3e9d;
+  --closure-cyan: #1ed8cc;
+  --closure-yellow: #f5cc2e;
+  --closure-border: #4651d8;
+
+  --shadow-card: 0 1px 2px rgba(32, 38, 96, 0.06), 0 10px 26px rgba(42, 48, 120, 0.08);
+  --shadow-photo: 0 2px 6px rgba(30, 36, 92, 0.09), 0 16px 34px rgba(38, 44, 114, 0.13);
+  --shadow-lift: 0 6px 14px rgba(30, 36, 92, 0.11), 0 22px 46px rgba(38, 44, 114, 0.16);
+}
+
+:root[data-accent="theresa"] {
+  --accent: #d4468a;
+  --accent-soft: rgba(212, 70, 138, 0.10);
+  --accent-line: rgba(212, 70, 138, 0.36);
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --desk-bg: #0f1222;
+  --desk-dot: rgba(146, 158, 255, 0.085);
+  --bar-bg: rgba(16, 19, 36, 0.90);
+  --paper: #161a2e;
+  --paper-soft: #1c213a;
+  --paper-matte: #1f2541;
+  --reading-bg: #111426;
+  --reading-side: #15192e;
+  --sticky-bg: #17233d;
+  --sticky-bg-end: #1c2244;
+  --sticky-border: #314a7d;
+  --sticky-ink: #dce9ff;
+
+  --ink: #eceffe;
+  --muted: #98a2c6;
+  --subtle: #697398;
+  --line: rgba(166, 178, 255, 0.12);
+  --line-strong: rgba(166, 178, 255, 0.23);
+
+  --accent: #4de2da;
+  --accent-soft: rgba(77, 226, 218, 0.13);
+  --accent-line: rgba(77, 226, 218, 0.44);
+  --on-accent: #091820;
+
+  --closure-top: #4750e0;
+  --closure-mid: #3239ba;
+  --closure-deep: #212687;
+  --closure-soft: #232957;
+  --closure-mist: #1a1f42;
+  --closure-border: #616bf4;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.32), 0 14px 32px rgba(6, 8, 24, 0.44);
+  --shadow-photo: 0 4px 10px rgba(0, 0, 0, 0.40), 0 18px 40px rgba(6, 8, 24, 0.52);
+  --shadow-lift: 0 8px 18px rgba(0, 0, 0, 0.46), 0 26px 52px rgba(6, 8, 24, 0.62);
+}
+
+:root[data-mode="dark"][data-accent="theresa"] {
+  --accent: #ff6cb6;
+  --accent-soft: rgba(255, 108, 182, 0.14);
+  --accent-line: rgba(255, 108, 182, 0.44);
+  --on-accent: #240a17;
+}
+
+/* 全局隐藏所有滚动条 */
+* { box-sizing: border-box; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { color: var(--ink); background: var(--desk-bg); transition: background-color 280ms var(--ease), color 280ms var(--ease); }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: transparent; cursor: pointer; padding: 0; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.svg-library { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+

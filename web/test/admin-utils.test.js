@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { diffFieldMask, normalizeMaskPaths } from "../src/admin/lib/field-mask.ts";
-import { invalidatePublicCache } from "../src/admin/lib/cache.ts";
-import { composePostSource, parsePostSource } from "../src/admin/lib/frontmatter.ts";
+import { diffFieldMask, normalizeMaskPaths } from "../src/admin/shared/lib/field-mask.ts";
+import { invalidatePublicCache } from "../src/admin/shared/lib/cache.ts";
+import { composePostSource, parsePostSource } from "../src/admin/shared/lib/frontmatter.ts";
 import {
   clearDraftBackup,
   hasMeaningfulBackup,
   readDraftBackup,
   writeDraftBackup,
-} from "../src/admin/lib/draft-backup.ts";
+} from "../src/admin/shared/lib/draft-backup.ts";
 import {
   detectArtworkPlatform,
   extractSirenCid,
   generateDateSlug,
   isValidSlug,
   slugifyTitle,
-} from "../src/admin/lib/slug.ts";
+} from "../src/admin/shared/lib/slug.ts";
+import { createEditorialStore } from "../src/admin/shared/stores/editorial-store-core.ts";
 
 test("diffFieldMask 生成去重且无父子重叠的 snake_case 字段掩码", () => {
   const initial = {
@@ -141,4 +142,30 @@ test("draft-backup 本地防丢暂存读写、差异判断与清理", () => {
   );
   clearDraftBackup("post-1", mockStorage);
   assert.equal(readDraftBackup("post-1", mockStorage), null);
+});
+
+test("createEditorialStore 在并发 force 刷新时不丢失新请求且丢弃过期响应", async () => {
+  const resolvers = [];
+  let calls = 0;
+  const store = createEditorialStore((token) => {
+    calls += 1;
+    const seq = calls;
+    return new Promise((resolve) => {
+      resolvers.push({ seq, token, resolve });
+    });
+  });
+
+  const p1 = store.load();
+  const p2 = store.load({ force: true });
+  assert.equal(calls, 2);
+
+  // 后发起的 force 请求先返回，先发起的旧请求后返回也不得覆盖新数据
+  resolvers[1].resolve({ posts: [{ id: "fresh" }], nextPageToken: "tok-2" });
+  await p2;
+  assert.deepEqual(store.getState().items.map((x) => x.id), ["fresh"]);
+
+  resolvers[0].resolve({ posts: [{ id: "stale" }], nextPageToken: "tok-old" });
+  await p1;
+  assert.deepEqual(store.getState().items.map((x) => x.id), ["fresh"]);
+  assert.equal(store.getState().nextPageToken, "tok-2");
 });

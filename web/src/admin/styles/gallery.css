@@ -1,0 +1,97 @@
+/* ==========================================================================
+   2. 画廊展陈：拍立得画廊墙与焦点预览
+   ========================================================================== */
+.adm-polaroid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+}
+.adm-polaroid-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 13px;
+  padding: 10px 10px 12px;
+  box-shadow: var(--adm-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s var(--adm-ease), box-shadow 0.2s var(--adm-ease), border-color 0.16s;
+  cursor: grab;
+}
+.adm-polaroid-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--adm-shadow);
+  border-color: var(--adm-accent);
+}
+.adm-polaroid-card.is-dragging { opacity: 0.42; border-style: dashed; }
+.adm-polaroid-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--adm-surface-soft);
+}
+.adm-polaroid-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-polaroid-index {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 18, 34, 0.7);
+  color: #fff;
+  font-family: var(--adm-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+.adm-polaroid-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
+.adm-polaroid-artist { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-polaroid-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+/* 焦点可视化选择器 + 迷你拍立得预览 */
+.adm-focal-layout { display: grid; grid-template-columns: minmax(0, 1fr) 172px; gap: 14px; align-items: start; }
+.adm-focal-coord { font-family: var(--adm-mono); font-size: 11px; color: var(--adm-accent); margin-left: 6px; }
+.adm-focal-stage {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1.5px solid var(--adm-border-strong);
+  cursor: crosshair;
+  max-height: 290px;
+  background: var(--adm-surface-soft);
+  user-select: none;
+}
+.adm-focal-stage img { display: block; width: 100%; max-height: 290px; object-fit: contain; pointer-events: none; }
+.adm-focal-marker {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2.5px solid #fff;
+  background: rgba(86, 98, 240, 0.72);
+  box-shadow: 0 0 0 2px #5662f0, 0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.adm-focal-polaroid-wrap { display: flex; flex-direction: column; gap: 6px; }
+.adm-live-polaroid-mini {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 10px;
+  padding: 7px 7px 8px;
+  box-shadow: var(--adm-shadow-sm);
+  transform: rotate(-1.4deg);
+}
+.adm-live-polaroid-frame { aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; background: var(--adm-surface-soft); }
+.adm-live-polaroid-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-live-polaroid-cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--adm-muted);
+}
+.adm-live-polaroid-cap em { font-style: normal; font-family: var(--adm-mono); font-size: 10px; }
+

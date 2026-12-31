@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSolarTermsForYear, latestUpdateInfo, upcomingSolarTerm } from "../src/desk/desk-widgets.js";
+import { getSolarTermsForYear, latestUpdateInfo, upcomingSolarTerm } from "../src/domains/site/calendar-math.ts";
 
 function iso(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;

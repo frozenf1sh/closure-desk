@@ -267,3 +267,49 @@ func TestHighlightCSSDualTheme(t *testing.T) {
 		t.Errorf("token 样式不应写入 background-color 干扰代码块容器底色")
 	}
 }
+
+// TestRenderLatexMath 校验行内公式、块级公式、嵌套容器保护、货币不误判与 XSS 边界。
+func TestRenderLatexMath(t *testing.T) {
+	renderer := New()
+	source := "---\ntitle: 公式测试\ndate: 2026-11-13\ndescription: LaTeX 数学公式校验\n---\n\n" +
+		"行内公式 $a_1 + b_2 = c_{1,2}$ 与比较 $x < y$ 以及转义 $\\$5 + \\$3$。\n\n" +
+		"普通货币价格是 $5 到 $10 之间，且行内代码 `$E=mc^2$` 不应被当作公式。\n\n" +
+		"单行块级公式：\n\n" +
+		"$$E = mc^2$$\n\n" +
+		"多行矩阵：\n\n" +
+		"$$\n\\begin{aligned}\n  f(x) &= \\int_0^\\infty e^{-x^2}\\,dx \\\\\n       &= \\frac{\\sqrt{\\pi}}{2}\n\\end{aligned}\n$$\n\n" +
+		"::: tip 公式提示\n" +
+		"提示块内支持 $e^{i\\pi} + 1 = 0$ 与块级公式：\n\n" +
+		"$$\n\\sum_{k=1}^n k = \\frac{n(n+1)}{2}\n$$\n" +
+		":::\n\n" +
+		"> 引用内公式：\n>\n> $$\n> a^2 + b^2 = c^2\n> $$\n\n" +
+		"<span class=\"post-math-inline\"><script>alert(1)</script>x_1</span>\n"
+
+	out, err := renderer.Render(source, nil)
+	if err != nil {
+		t.Fatalf("渲染 LaTeX 失败：%v", err)
+	}
+	for _, expected := range []string{
+		`<span class="post-math-inline">a_1 + b_2 = c_{1,2}</span>`,
+		`<span class="post-math-inline">x &lt; y</span>`,
+		`<span class="post-math-inline">\$5 + \$3</span>`,
+		`价格是 $5 到 $10 之间`,
+		`<code>$E=mc^2$</code>`,
+		`<div class="post-math-block">E = mc^2</div>`,
+		`<div class="post-math-block">\begin{aligned}`,
+		`f(x) &amp;= \int_0^\infty e^{-x^2}\,dx \\`,
+		`<span class="post-math-inline">e^{i\pi} + 1 = 0</span>`,
+		`<div class="post-math-block">\sum_{k=1}^n k = \frac{n(n+1)}{2}</div>`,
+		"<blockquote><p>引用内公式：</p>\n<div class=\"post-math-block\">a^2 + b^2 = c^2</div></blockquote>",
+		`<span class="post-math-inline">x_1</span>`,
+	} {
+		if !strings.Contains(out.HTML, expected) {
+			t.Errorf("缺少预期公式输出 %q\n实际 HTML：\n%s", expected, out.HTML)
+		}
+	}
+	for _, forbidden := range []string{"<em>", "<script>", "alert(1)"} {
+		if strings.Contains(out.HTML, forbidden) {
+			t.Errorf("存在意外输出 %q\n实际 HTML：\n%s", forbidden, out.HTML)
+		}
+	}
+}

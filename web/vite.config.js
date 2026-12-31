@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
-import { blogPages } from "./src/blog/vite-blog.js";
+import { blogPages } from "./src/site/app/vite-blog.js";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 const backendTarget = process.env.DESK_API_TARGET || "http://127.0.0.1:8081";

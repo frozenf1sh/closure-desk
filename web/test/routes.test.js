@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readRoute, routePath } from "../src/blog/routes.js";
+import { readRoute, routePath } from "../src/domains/publishing/routes.ts";
 
 test("书桌、友链与文章路由可以正确解析与生成", () => {
   assert.deepEqual(readRoute("/", "/"), { space: "desk" });

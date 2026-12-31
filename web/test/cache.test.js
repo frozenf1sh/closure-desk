@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createApiCache } from "../src/api/cache.ts";
+import { createApiCache } from "../src/shared/api/cache.ts";
 
 function installMockStorage() {
   const map = new Map();

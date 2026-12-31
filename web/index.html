@@ -11,8 +11,8 @@
   <script>
     (function(){var r=document.documentElement;r.dataset.js="1";try{var m=JSON.parse(localStorage.getItem("niri-desktop:color-mode")||"null");if(m==="dark"||m==="light"){r.dataset.mode=m;var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",m==="dark"?"#0f1222":"#eceffa")}}catch(e){}try{var b=new URL((document.querySelector('meta[name="site-root"]')||{}).content||"./",location.href).pathname;var p=location.pathname.startsWith(b)?location.pathname.slice(b.length).replace(/(^|\/)index\.html$/,"").replace(/\/$/,""):"";var s=p==="friends"?"friends":p==="projects"?"projects":p==="articles"||p.startsWith("articles/")?"articles":"desk";if(s!=="desk")r.dataset.bootSpace=s}catch(e){}})();
   </script>
-  <link rel="stylesheet" href="./src/style.css">
-  <script type="module" src="./src/main.js"></script>
+  <link rel="stylesheet" href="./src/site/styles/index.css">
+  <script type="module" src="./src/site/app/main.js"></script>
 </head>
 <body>
   <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

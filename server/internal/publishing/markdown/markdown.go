@@ -45,12 +45,13 @@ func New() *Renderer {
 	policy.AllowAttrs("title").OnElements("a", "img")
 	policy.AllowAttrs("start").Matching(regexp.MustCompile(`^\d+$`)).OnElements("ol")
 	policy.AllowAttrs("class").Matching(regexp.MustCompile(`^language-[a-zA-Z0-9_+#.\-]+$`)).OnElements("code")
+	policy.AllowAttrs("class").Matching(regexp.MustCompile(`^post-math-(inline|block)$`)).OnElements("span")
 	policy.RequireParseableURLs(true)
 	policy.AllowRelativeURLs(true)
 	policy.AllowURLSchemes("http", "https", "mailto")
 	return &Renderer{
 		markdown: goldmark.New(
-			goldmark.WithExtensions(extension.GFM, calloutExtension{}),
+			goldmark.WithExtensions(extension.GFM, calloutExtension{}, mathExtension{}),
 			goldmark.WithRendererOptions(goldhtml.WithUnsafe()),
 		),
 		policy: policy,
@@ -250,6 +251,17 @@ func decorate(node *html.Node, resolve publishing.ResolveImage) error {
 		child = next
 	}
 	switch node.DataAtom {
+	case atom.Span:
+		cls := attribute(node, "class")
+		if cls == "post-math-inline" || cls == "post-math-block" {
+			// 确保公式容器内只包含纯文本源码，防止原始 HTML 混入子元素。
+			var raw strings.Builder
+			appendText(&raw, node, false)
+			for node.FirstChild != nil {
+				node.RemoveChild(node.FirstChild)
+			}
+			node.AppendChild(&html.Node{Type: html.TextNode, Data: raw.String()})
+		}
 	case atom.Img:
 		address, err := url.Parse(attribute(node, "src"))
 		if err != nil || attribute(node, "src") == "" {
@@ -309,7 +321,7 @@ func decorate(node *html.Node, resolve publishing.ResolveImage) error {
 }
 
 // renderContainer 按 AST 边界渲染块级子节点，保证所有用户内容先经 bluemonday 清洗，
-// 再由服务端安全组装受控的提示块 DOM，防止原始 HTML 伪造提示块或绕过策略。
+// 再由服务端安全组装受控的提示块与块级公式 DOM，防止原始 HTML 伪造受控容器或绕过策略。
 func (r *Renderer) renderContainer(source []byte, container ast.Node) ([]*html.Node, error) {
 	var out []*html.Node
 	var chunk bytes.Buffer
@@ -346,11 +358,22 @@ func (r *Renderer) renderContainer(source []byte, container ast.Node) ([]*html.N
 			out = append(out, box)
 			continue
 		}
-		if hasCallout(child) {
+		if mathBlock, ok := child.(*MathBlock); ok {
 			if err := flush(); err != nil {
 				return nil, err
 			}
-			wrapped, err := r.renderWrappedWithCallout(source, child)
+			if raw := mathBlock.Raw(); raw != "" {
+				box := newElement("div", "class", "post-math-block")
+				box.AppendChild(&html.Node{Type: html.TextNode, Data: raw})
+				out = append(out, box)
+			}
+			continue
+		}
+		if hasManagedBlock(child) {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+			wrapped, err := r.renderWrappedWithManagedBlocks(source, child)
 			if err != nil {
 				return nil, err
 			}
@@ -367,11 +390,11 @@ func (r *Renderer) renderContainer(source []byte, container ast.Node) ([]*html.N
 	return out, nil
 }
 
-// hasCallout 检查子树中是否嵌套了提示块容器。
-func hasCallout(node ast.Node) bool {
+// hasManagedBlock 检查子树中是否嵌套了需要服务端直接组装 DOM 的受控容器（提示块或块级公式）。
+func hasManagedBlock(node ast.Node) bool {
 	found := false
 	_ = ast.Walk(node, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if entering && n.Kind() == KindCallout {
+		if entering && (n.Kind() == KindCallout || n.Kind() == KindMathBlock) {
 			found = true
 			return ast.WalkStop, nil
 		}
@@ -380,8 +403,8 @@ func hasCallout(node ast.Node) bool {
 	return found
 }
 
-// renderWrappedWithCallout 递归处理包含提示块的引用或列表容器，保持嵌套结构和清洗边界完整。
-func (r *Renderer) renderWrappedWithCallout(source []byte, node ast.Node) ([]*html.Node, error) {
+// renderWrappedWithManagedBlocks 递归处理包含提示块或块级公式的引用或列表容器，保持嵌套结构和清洗边界完整。
+func (r *Renderer) renderWrappedWithManagedBlocks(source []byte, node ast.Node) ([]*html.Node, error) {
 	switch n := node.(type) {
 	case *ast.Blockquote:
 		el := newElement("blockquote")

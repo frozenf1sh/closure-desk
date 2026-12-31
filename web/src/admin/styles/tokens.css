@@ -1,0 +1,146 @@
+/* ==========================================================================
+   Closure Desk Studio · 管理工作台美学系统
+   沿用游客页「清透浅雾纸感书桌 × 可露希尔卫戍协议」视觉基因，完整支持浅雾/夜墨双模式
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  --adm-bg: #eceffa;
+  --adm-dot: rgba(74, 84, 178, 0.115);
+  --adm-surface: #ffffff;
+  --adm-surface-soft: #f5f7ff;
+  --adm-surface-matte: #fafbff;
+  --adm-bar-bg: rgba(246, 247, 255, 0.86);
+  --adm-border: rgba(68, 79, 172, 0.13);
+  --adm-border-strong: rgba(68, 79, 172, 0.25);
+
+  --adm-ink: #1b213b;
+  --adm-muted: #5a6385;
+  --adm-subtle: #8891b2;
+
+  /* 可露希尔 · 卫戍协议核心色彩 */
+  --adm-accent: #4c58e2;
+  --adm-accent-deep: #3741c4;
+  --adm-accent-soft: rgba(76, 88, 226, 0.10);
+  --adm-accent-ring: rgba(76, 88, 226, 0.22);
+  --adm-pink: #ff3e9d;
+  --adm-pink-soft: rgba(255, 62, 157, 0.12);
+  --adm-cyan: #16bfb4;
+  --adm-cyan-bright: #1ed8cc;
+  --adm-cyan-soft: rgba(30, 216, 204, 0.14);
+  --adm-yellow: #f5cc2e;
+
+  --adm-success: #0f9d76;
+  --adm-success-soft: rgba(15, 157, 118, 0.12);
+  --adm-warn: #c77b08;
+  --adm-warn-soft: rgba(245, 158, 11, 0.14);
+  --adm-danger: #d93860;
+  --adm-danger-soft: rgba(217, 56, 96, 0.12);
+
+  /* 游客端书桌组件色板 */
+  --adm-sticky-bg: linear-gradient(155deg, #eaf3ff 0%, #eff0ff 100%);
+  --adm-sticky-border: #bdd0f8;
+  --adm-sticky-ink: #222d54;
+  --adm-poster-bg1: #eef0ff;
+  --adm-poster-bg2: #e5f7f8;
+  --adm-poster-card: #ffffff;
+  --adm-poster-soft: #dfe5ff;
+  --adm-poster-bar: #d7defb;
+  --adm-poster-ink: #1b213b;
+  --adm-poster-sub: #667099;
+
+  --adm-shadow-sm: 0 1px 2px rgba(32, 38, 96, 0.05), 0 6px 16px rgba(42, 48, 120, 0.06);
+  --adm-shadow: 0 2px 6px rgba(30, 36, 92, 0.06), 0 14px 32px rgba(42, 48, 120, 0.09);
+  --adm-shadow-lift: 0 6px 14px rgba(30, 36, 92, 0.10), 0 22px 46px rgba(38, 44, 114, 0.14);
+
+  --adm-radius: 14px;
+  --adm-radius-sm: 10px;
+  --adm-ease: cubic-bezier(.22, 1, .36, 1);
+  --adm-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --adm-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --adm-bg: #0f1222;
+  --adm-dot: rgba(146, 158, 255, 0.095);
+  --adm-surface: #161a2e;
+  --adm-surface-soft: #1d223c;
+  --adm-surface-matte: #1a1f36;
+  --adm-bar-bg: rgba(16, 19, 36, 0.88);
+  --adm-border: rgba(166, 178, 255, 0.13);
+  --adm-border-strong: rgba(166, 178, 255, 0.25);
+
+  --adm-ink: #eceffe;
+  --adm-muted: #98a2c6;
+  --adm-subtle: #6e789f;
+
+  --adm-accent: #7f8dff;
+  --adm-accent-deep: #6271f5;
+  --adm-accent-soft: rgba(127, 141, 255, 0.16);
+  --adm-accent-ring: rgba(127, 141, 255, 0.28);
+  --adm-pink: #ff5ca8;
+  --adm-pink-soft: rgba(255, 92, 168, 0.16);
+  --adm-cyan: #4de2da;
+  --adm-cyan-bright: #4de2da;
+  --adm-cyan-soft: rgba(77, 226, 218, 0.15);
+
+  --adm-success: #2dd4a8;
+  --adm-success-soft: rgba(45, 212, 168, 0.15);
+  --adm-warn: #f5b942;
+  --adm-warn-soft: rgba(245, 185, 66, 0.16);
+  --adm-danger: #ff6489;
+  --adm-danger-soft: rgba(255, 100, 137, 0.16);
+
+  --adm-sticky-bg: linear-gradient(155deg, #17233d 0%, #1c2244 100%);
+  --adm-sticky-border: #314a7d;
+  --adm-sticky-ink: #dce9ff;
+  --adm-poster-bg1: #1a2042;
+  --adm-poster-bg2: #15283a;
+  --adm-poster-card: #1f2648;
+  --adm-poster-soft: #28315d;
+  --adm-poster-bar: #343f70;
+  --adm-poster-ink: #eceffe;
+  --adm-poster-sub: #9aa5ce;
+
+  --adm-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --adm-shadow: 0 4px 12px rgba(0, 0, 0, 0.34), 0 18px 36px rgba(5, 7, 20, 0.48);
+  --adm-shadow-lift: 0 8px 20px rgba(0, 0, 0, 0.45), 0 26px 52px rgba(5, 7, 20, 0.62);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--adm-bg);
+  background-image: radial-gradient(var(--adm-dot) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+  color: var(--adm-ink);
+  font-family: var(--adm-font);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--adm-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: var(--adm-mono); }
+button, input, textarea, select { font: inherit; color: inherit; }
+
+.adm-icon { flex: none; display: inline-block; vertical-align: middle; }
+
+/* 标志性可露希尔三色装饰轨 */
+.adm-top-rail {
+  height: 4px;
+  display: flex;
+  gap: 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+.adm-top-rail i { display: block; flex: 1; }
+.adm-top-rail i:nth-child(1) { background: #5662f0; flex: 2.2; }
+.adm-top-rail i:nth-child(2) { background: #ff3e9d; flex: 1; }
+.adm-top-rail i:nth-child(3) { background: #1ed8cc; flex: 1.4; }
+

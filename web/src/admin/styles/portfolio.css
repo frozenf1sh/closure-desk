@@ -1,0 +1,137 @@
+/* ==========================================================================
+   5. 项目与履历：采购部橱窗卡片与时间线预览
+   ========================================================================== */
+.adm-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 18px;
+}
+.adm-shop-card {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-strong);
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: var(--adm-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s var(--adm-ease), box-shadow 0.18s, border-color 0.16s;
+  --poster-bg1: var(--adm-poster-bg1);
+  --poster-bg2: var(--adm-poster-bg2);
+  --poster-card: var(--adm-poster-card);
+  --poster-soft: var(--adm-poster-soft);
+  --poster-bar: var(--adm-poster-bar);
+  --poster-ink: var(--adm-poster-ink);
+  --poster-sub: var(--adm-poster-sub);
+}
+.adm-shop-card:hover { transform: translateY(-2px); box-shadow: var(--adm-shadow); border-color: var(--adm-accent); }
+.adm-shop-card.is-dragging { opacity: 0.45; border-style: dashed; }
+.adm-shop-cover { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--adm-surface-soft); }
+.adm-shop-cover img, .adm-shop-cover svg.shop-poster { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-shop-cover-badges {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  right: 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.adm-shop-sticker {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #ff3e9d, #f57242);
+  color: #fff;
+  font-family: var(--adm-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.adm-shop-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 18, 34, 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+.adm-shop-body { padding: 13px 15px 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.adm-shop-code { font-family: var(--adm-mono); font-size: 10.5px; font-weight: 700; color: var(--adm-accent); }
+.adm-shop-body h4 { margin: 0; font-size: 15.5px; }
+.adm-shop-tagline { margin: 0; font-size: 12.5px; color: var(--adm-muted); line-height: 1.5; }
+.adm-shop-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.adm-shop-tags span { padding: 2px 7px; border-radius: 6px; background: var(--adm-surface-soft); border: 1px solid var(--adm-border); font-size: 11px; color: var(--adm-muted); }
+.adm-shop-foot { padding: 10px 15px; border-top: 1px solid var(--adm-border); display: flex; align-items: center; justify-content: space-between; background: var(--adm-surface-matte); }
+
+/* 4 套示意画可视化选择器 */
+.adm-schematic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.adm-schematic-opt {
+  padding: 0;
+  border-radius: 10px;
+  border: 1.5px solid var(--adm-border);
+  background: var(--adm-surface);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s, transform 0.14s;
+  --poster-bg1: var(--adm-poster-bg1);
+  --poster-bg2: var(--adm-poster-bg2);
+  --poster-card: var(--adm-poster-card);
+  --poster-soft: var(--adm-poster-soft);
+  --poster-bar: var(--adm-poster-bar);
+  --poster-ink: var(--adm-poster-ink);
+  --poster-sub: var(--adm-poster-sub);
+}
+.adm-schematic-opt.is-active { border-color: var(--adm-accent); box-shadow: 0 0 0 3px var(--adm-accent-ring); }
+.adm-schematic-opt-art { aspect-ratio: 16 / 10; overflow: hidden; }
+.adm-schematic-opt-art svg.shop-poster { width: 100%; height: 100%; display: block; }
+.adm-schematic-opt-meta { padding: 6px 8px; }
+.adm-schematic-opt-meta strong { display: block; font-size: 12px; }
+.adm-schematic-opt-meta span { font-size: 10.5px; color: var(--adm-muted); }
+
+/* 横向履历时间线预览 */
+.adm-tl-preview {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  box-shadow: var(--adm-shadow-sm);
+}
+.adm-tl-rail { display: flex; gap: 14px; position: relative; padding-top: 14px; }
+.adm-tl-rail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20px;
+  height: 2px;
+  background: linear-gradient(90deg, #1ed8cc, #5662f0, #ff3e9d);
+  opacity: 0.32;
+}
+.adm-tl-node { flex: 1 0 190px; position: relative; padding-top: 18px; }
+.adm-tl-beacon {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  width: 13px;
+  height: 13px;
+  border-radius: 99px;
+  background: var(--tl-color, #5662f0);
+  box-shadow: 0 0 0 4px var(--adm-surface), 0 0 0 6px rgba(86, 98, 240, 0.18);
+}
+.adm-tl-node.is-current { --tl-color: #1ed8cc; }
+.adm-tl-node.is-pink { --tl-color: #ff3e9d; }
+.adm-tl-node.is-cyan { --tl-color: #16bfb4; }
+.adm-tl-node.is-indigo { --tl-color: #5662f0; }
+.adm-tl-node-card {
+  background: var(--adm-surface-matte);
+  border: 1px solid var(--adm-border);
+  border-radius: 11px;
+  padding: 10px 12px;
+}
+.adm-tl-node-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--adm-muted); margin-bottom: 4px; }
+.adm-tl-node-card strong { display: block; font-size: 13px; }
+.adm-tl-node-card span { display: block; font-size: 11.5px; color: var(--adm-muted); margin-top: 2px; }
+

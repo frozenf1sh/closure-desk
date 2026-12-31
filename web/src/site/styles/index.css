@@ -1,0 +1,8 @@
+/* Closure Desk 公共站样式入口：严格保持原有层叠顺序，由 Vite 构建自动内联为单份 CSS。 */
+@import "./tokens.css";
+@import "./shell.css";
+@import "./desk.css";
+@import "./reader.css";
+@import "./projects.css";
+@import "./friends.css";
+@import "./responsive.css";

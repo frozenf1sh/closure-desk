@@ -7,7 +7,7 @@
     "jsxImportSource": "preact",
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
