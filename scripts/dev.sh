@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Closure Desk 本地全栈一键启动脚本（PostgreSQL + Go 后端 + Vite 前端）
+# Closure Desk 本地全栈一键启动脚本（PostgreSQL + S3Mock + Go 后端 + Vite 前端）
 # 用法：./scripts/dev.sh
 # 可选环境变量：
 #   DATABASE_URL       指定已有 PostgreSQL（默认自动拉起本地 Docker 容器 closure-desk-pg）
+#   R2_ENDPOINT        指定已有 S3 / R2 端点（默认自动拉起本地 Docker 容器 closure-desk-s3）
 #   DEV_BACKEND_PORT   Go 后端端口（默认 8081）
 #   DEV_FRONTEND_PORT  Vite 前端端口（默认 4401）
+#   DEV_S3_PORT        本地 S3Mock 端口（默认 9090）
+#   DEV_S3_BUCKET      本地 S3Mock 默认桶名（默认 closure-desk-dev）
 #   SKIP_DOCKER_PG=1   跳过 Docker Postgres 检查，直接使用外部 DATABASE_URL
+#   SKIP_DOCKER_S3=1   跳过 Docker S3Mock 检查（未配 R2_* 时将禁用媒体上传）
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,19 +47,26 @@ FRONTEND_PORT="${DEV_FRONTEND_PORT:-4401}"
 PG_CONTAINER="${DEV_PG_CONTAINER:-closure-desk-pg}"
 PG_PORT="${DEV_PG_PORT:-5432}"
 PG_PASSWORD="${POSTGRES_PASSWORD:-desk-dev-password}"
+S3_CONTAINER="${DEV_S3_CONTAINER:-closure-desk-s3}"
+S3_PORT="${DEV_S3_PORT:-9090}"
+S3_BUCKET="${DEV_S3_BUCKET:-closure-desk-dev}"
+
+ensure_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "❌ 本机未安装 docker，请先安装 Docker 或通过环境变量提供外部服务。" >&2
+    exit 1
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    echo "❌ Docker 守护进程未启动，请先打开 Docker Desktop / OrbStack。" >&2
+    exit 1
+  fi
+}
 
 # 2. 若未指定外部 DATABASE_URL，则自动启动/复用本地 Docker PostgreSQL 容器
 if [[ -z "${DATABASE_URL:-}" ]]; then
   export DATABASE_URL="postgres://desk:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/closure_desk?sslmode=disable"
   if [[ "${SKIP_DOCKER_PG:-0}" != "1" ]]; then
-    if ! command -v docker >/dev/null 2>&1; then
-      echo "❌ 未检测到 DATABASE_URL，且本机未安装 docker。请先设置 DATABASE_URL 或启动 PostgreSQL。" >&2
-      exit 1
-    fi
-    if ! docker info >/dev/null 2>&1; then
-      echo "❌ Docker 守护进程未启动，请先打开 Docker Desktop / OrbStack，或显式传入 DATABASE_URL。" >&2
-      exit 1
-    fi
+    ensure_docker
     if docker ps -a --format '{{.Names}}' | grep -qx "$PG_CONTAINER"; then
       if ! docker ps --format '{{.Names}}' | grep -qx "$PG_CONTAINER"; then
         echo "▶ 启动已有本地 PostgreSQL 容器：$PG_CONTAINER"
@@ -83,6 +94,47 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
       echo "❌ PostgreSQL 启动超时，请检查容器日志：docker logs $PG_CONTAINER" >&2
       exit 1
     fi
+  fi
+fi
+
+# 2.5 若未配置外部 R2_*，则自动启动/复用本地 adobe/s3mock 容器（数据持久化于 .dev/s3mock）
+if [[ -z "${R2_ENDPOINT:-}" && -z "${R2_BUCKET:-}" && -z "${R2_ACCESS_KEY_ID:-}" && -z "${R2_SECRET_ACCESS_KEY:-}" ]]; then
+  if [[ "${SKIP_DOCKER_S3:-0}" != "1" ]]; then
+    ensure_docker
+    mkdir -p "$ROOT_DIR/.dev/s3mock"
+    if docker ps -a --format '{{.Names}}' | grep -qx "$S3_CONTAINER"; then
+      if ! docker ps --format '{{.Names}}' | grep -qx "$S3_CONTAINER"; then
+        echo "▶ 启动已有本地 S3Mock 容器：$S3_CONTAINER"
+        docker start "$S3_CONTAINER" >/dev/null
+      fi
+    else
+      echo "▶ 创建本地 S3Mock 开发容器：$S3_CONTAINER (127.0.0.1:${S3_PORT}, bucket=${S3_BUCKET})"
+      docker run -d \
+        --name "$S3_CONTAINER" \
+        -e "COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=${S3_BUCKET}" \
+        -e "COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT=true" \
+        -e "COM_ADOBE_TESTING_S3MOCK_STORE_ROOT=/s3mockroot" \
+        -p "127.0.0.1:${S3_PORT}:9090" \
+        -v "${ROOT_DIR}/.dev/s3mock:/s3mockroot" \
+        adobe/s3mock:latest >/dev/null
+    fi
+    echo "⏳ 等待 S3Mock 就绪..."
+    for _ in $(seq 1 40); do
+      if curl -fsS "http://127.0.0.1:${S3_PORT}/" >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.5
+    done
+    if ! curl -fsS "http://127.0.0.1:${S3_PORT}/" >/dev/null 2>&1; then
+      echo "❌ S3Mock 启动超时，请检查容器日志：docker logs $S3_CONTAINER" >&2
+      exit 1
+    fi
+    # 容器复用或自定义桶名时兜底确保桶存在
+    curl -fsS -X PUT "http://127.0.0.1:${S3_PORT}/${S3_BUCKET}" >/dev/null 2>&1 || true
+    export R2_ENDPOINT="http://127.0.0.1:${S3_PORT}"
+    export R2_BUCKET="${S3_BUCKET}"
+    export R2_ACCESS_KEY_ID="dev-s3mock"
+    export R2_SECRET_ACCESS_KEY="dev-s3mock-secret"
   fi
 fi
 
@@ -185,8 +237,9 @@ cat <<EOF
   罗德岛友链：http://127.0.0.1:${FRONTEND_PORT}/friends/
   管理后台：http://127.0.0.1:${FRONTEND_PORT}/admin/  (DEV_ADMIN_AUTH=${DEV_ADMIN_AUTH:-0})
   后端接口：http://127.0.0.1:${BACKEND_PORT}/
+  对象存储：${R2_ENDPOINT:-未配置}${R2_BUCKET:+ (bucket=${R2_BUCKET})}
 ----------------------------------------------------------
-  按 Ctrl+C 同时停止前后端（PostgreSQL 容器保持运行）
+  按 Ctrl+C 同时停止前后端（PostgreSQL 与 S3 容器保持运行）
 ==========================================================
 
 EOF
